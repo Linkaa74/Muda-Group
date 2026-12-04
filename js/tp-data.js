@@ -286,11 +286,10 @@ function tpSave() {
 }
 
 
-/* v10: anak perusahaan di halaman Daftar / Masuk. Hanya Upsociety yang aktif; lainnya hanya efek hover.
-   Deskripsi hanya diisi untuk layanan yang terkonfirmasi; Econ dan Mipo dibiarkan kosong. */
+/* Anak perusahaan di halaman Daftar / Masuk (#/peran). Upsociety menuju pilihan peran internal, sedangkan Econ dan Beerdy mempertahankan tautan situs sebelumnya. */
 const TP_SUBS = [
-  { id: 'upsociety', name: 'Upsociety', mark: 'U', desc: 'Social Media Specialist: pengelolaan media sosial brand, perusahaan, dan kreator.', active: true },
-  { id: 'econ', name: 'Econ', mark: 'E', desc: '', active: false },
-  { id: 'beerdy', name: 'Beerdy', mark: 'B', desc: 'Digital management tools and ecosystem.', active: false },
+  { id: 'upsociety', name: 'Upsociety', mark: 'U', desc: 'Social Media Specialist: pengelolaan media sosial brand, perusahaan, dan kreator.', active: true, href: '#/peran/upsociety', linkLabel: 'Masuk' },
+  { id: 'econ', name: 'Econ', mark: 'E', desc: '', active: false, href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true },
+  { id: 'beerdy', name: 'Beerdy', mark: 'B', desc: 'Digital management tools and ecosystem.', active: false, href: 'https://beerdy.my.id/katalog/biz_219dfacd07af', linkLabel: 'Kunjungi situs', ext: true },
   { id: 'mipo', name: 'Mipo', mark: 'M', desc: '', active: false },
 ]

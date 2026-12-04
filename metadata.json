@@ -1,0 +1,8 @@
+{
+  "name": "Muda Group",
+  "description": "Muda Group: agensi pemasaran digital untuk media sosial, konten, SEO, dan iklan berbayar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

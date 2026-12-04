@@ -20,7 +20,7 @@ Object.assign(ICONS, {
 })
 
 /* ---------- Preferensi pengguna (disimpan di browser) ---------- */
-const TP_PREF_DEFAULT = { size: 'md', font: 'comfortaa', accent: 'tua', look: 'kaca', contrast: 'off', density: 'nyaman', rows: 10, nama: '', start: 'ringkasan', motion: 'normal' }
+const TP_PREF_DEFAULT = { size: 'md', font: 'jakarta', accent: 'tua', look: 'standar', contrast: 'off', density: 'nyaman', rows: 10, nama: '', start: 'ringkasan', motion: 'normal' }
 const TP_PREF_KEY = 'tp_prefs'
 let TP_PREFS = (() => {
   let p = {}
@@ -153,6 +153,7 @@ function tpShell() {
         <button type="button" class="tp-menu-btn" data-tp-act="menu" aria-controls="tp-side" aria-expanded="false">${ic('Menu', 22)}<span>Menu</span></button>
         <p class="tp-crumb">${esc(role)} <span aria-hidden="true">/</span> <strong>${TP_TITLES[TP_UI.tab]}</strong></p>
         <div class="tp-top-r">
+          <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="help-ai">${ic('Sparkles', 16)} Panduan AI</button>
           ${klien ? '' : '<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="invoice">' + ic('Printer', 16) + ' Cetak invoice</button>'}
           <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="undo" ${h.undo.length ? '' : 'disabled'}>${ic('Undo2', 16)} Batalkan (${h.undo.length})</button>
           <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="redo" ${h.redo.length ? '' : 'disabled'}>${ic('Redo2', 16)} Ulangi (${h.redo.length})</button>
@@ -368,7 +369,7 @@ function tpPanelPengaturan() {
         ${opt('size', 'md', 'Biasa', TP_PREFS.size)}${opt('size', 'lg', 'Besar', TP_PREFS.size)}${opt('size', 'xl', 'Sangat besar', TP_PREFS.size)}
       </fieldset>
       <fieldset class="tp-fs"><legend>Jenis huruf</legend>
-        ${opt('font', 'comfortaa', 'Comfortaa (bulat, ramah)', TP_PREFS.font)}${opt('font', 'rounded', 'M PLUS Rounded (tebal)', TP_PREFS.font)}${opt('font', 'sys', 'Sistem (Arial)', TP_PREFS.font)}
+        ${opt('font', 'jakarta', 'Plus Jakarta & DM Sans (standar)', TP_PREFS.font)}${opt('font', 'rounded', 'Plus Jakarta Bold (tebal)', TP_PREFS.font)}${opt('font', 'sys', 'Sistem (Sans-serif)', TP_PREFS.font)}
       </fieldset>
       <fieldset class="tp-fs"><legend>Kontras</legend>
         ${opt('contrast', 'off', 'Normal', TP_PREFS.contrast)}${opt('contrast', 'on', 'Kontras tinggi', TP_PREFS.contrast)}
@@ -376,11 +377,8 @@ function tpPanelPengaturan() {
     </section>
     <section class="tp-card tp-set-card" aria-labelledby="s-col">
       <h2 id="s-col" class="tp-section-t">Warna & tata letak</h2>
-      <fieldset class="tp-fs"><legend>Gaya visual</legend>
-        ${opt('look', 'standar', 'Standar (warna solid)', TP_PREFS.look)}${opt('look', 'kaca', 'Kaca transparan (glassy)', TP_PREFS.look)}
-      </fieldset>
       <fieldset class="tp-fs"><legend>Warna aksen biru</legend>
-        ${opt('accent', 'tua', 'Biru tua (standar)', TP_PREFS.accent)}${opt('accent', 'laut', 'Biru laut', TP_PREFS.accent)}${opt('accent', 'langit', 'Biru langit', TP_PREFS.accent)}
+        ${opt('accent', 'tua', 'Navy Ink (standar)', TP_PREFS.accent)}${opt('accent', 'laut', 'Biru laut', TP_PREFS.accent)}${opt('accent', 'langit', 'Biru azure', TP_PREFS.accent)}
       </fieldset>
       <fieldset class="tp-fs"><legend>Kepadatan tabel</legend>
         ${opt('density', 'nyaman', 'Lega (mudah dibaca)', TP_PREFS.density)}${opt('density', 'ringkas', 'Ringkas (lebih banyak baris)', TP_PREFS.density)}
@@ -542,48 +540,95 @@ const TP_QA = [
   { k: ['login', 'password', 'sandi', 'akun'], a: 'Masuk dengan email (klien) atau username (PIC) dan kata sandi. Akun PIC mendapat jabatan dari Direktur.' },
   { k: ['hilang', 'reset', 'tidak muncul', 'kosong'], a: 'Data tersimpan di browser yang sama. Membuka browser lain atau mode samaran tidak menampilkan data yang sama.' },
 ]
-function tpAnswer(q) {
-  const t = q.toLowerCase()
-  const hit = TP_QA.find((x) => x.k.some((k) => t.includes(k)))
-  return hit ? hit.a : 'Saya belum menemukan jawabannya. Coba kata kunci: impor, ekspor, setujui, kalender, insiden, batalkan, huruf, atau bagikan.'
+const TP_AI_CHIPS = {
+  direktur: ['Ringkas pekerjaan hari ini', 'Cara verifikasi PPh 21', 'Cara cetak invoice', 'Mulai panduan layar'],
+  manajer: ['Ringkas jadwal & tugas saya', 'Cara pindah jadwal kalender', 'Cara setujui pembayaran', 'Mulai panduan layar'],
+  pic_konten: ['Apa tugas PIC Konten?', 'Cara impor Excel konten', 'Kenapa data tidak bisa diubah?', 'Mulai panduan layar'],
+  pic_live: ['Apa tugas PIC Live?', 'Cara catat insiden platform', 'Cara baca Analisis Live Talent', 'Mulai panduan layar'],
+  pic_kol: ['Apa tugas PIC KOL?', 'Cara tambah kampanye KOL', 'Arti skor awareness & prioritas', 'Mulai panduan layar'],
+  pic_desain: ['Apa tugas PIC Desain?', 'Cara kelola Aset Desain', 'Cara cek Performa Brand', 'Mulai panduan layar'],
+  klien: ['Cara setujui & kunci laporan', 'Cara memberi arahan tim', 'Kapan setujui jeda platform?', 'Mulai panduan layar'],
 }
-const TP_HELP_UI = { open: false, tab: 'panduan', msgs: [] }
+function tpFmtAiText(raw) {
+  const safe = esc(String(raw || ''))
+  return safe
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n{2,}/g, '<br><br>')
+    .replace(/\n/g, '<br>')
+}
+function tpPortalContext() {
+  const rk = tpRoleKey()
+  const nav = tpNavIds()
+  const safeLen = (fn) => { try { return fn() } catch { return 0 } }
+  const summary = {
+    brandFilter: tpScope(),
+    periodFilter: TP_UI.period,
+    kontenCount: safeLen(() => tpPosts('cur').length),
+    liveCount: safeLen(() => tpLive('cur').length),
+    kolCount: safeLen(() => tpKol('cur').length),
+    unresolvedDiscussions: safeLen(() => tpUnresolved().length),
+    pendingApprovals: safeLen(() => [...TP.liveSessions, ...TP.postMetrics, ...TP.kolCampaigns].filter((x) => !x.isDeleted && !x.isLocked && x.status === 'recap' && tpBrandOk(x) && tpMayView(x)).length),
+    accountRisk: TP && TP.accountRisk ? TP_RISK[TP.accountRisk.level].label : 'Aman',
+  }
+  return {
+    roleId: rk,
+    roleLabel: tpIsKlien() ? 'Klien · Brand Owner' : tpJobLabel(),
+    activeTab: TP_TITLES[TP_UI.tab] || TP_UI.tab,
+    availableTabs: nav,
+    metricsSummary: summary,
+  }
+}
+const TP_HELP_UI = { open: false, tab: 'tanya', msgs: [], loading: false }
 const TP_TOUR = { i: 0, steps: [] }
 function tpMountHelp() {
   if ($('#tp-help')) return
   const wrap = document.createElement('div')
   wrap.id = 'tp-help'
   wrap.className = 'tp tp-help-wrap'
-  wrap.innerHTML = `<button type="button" id="tp-help-btn" class="tp-help-fab" data-tp-act="help-toggle" aria-expanded="false" aria-controls="tp-help-panel">${ic('MessageCircle', 22)}<span>Bantuan</span></button>
-    <section id="tp-help-panel" class="tp-help-panel" role="dialog" aria-modal="false" aria-label="Asisten bantuan" hidden></section>`
+  wrap.innerHTML = `<button type="button" id="tp-help-btn" class="tp-help-fab" data-tp-act="help-toggle" aria-expanded="false" aria-controls="tp-help-panel">${ic('Sparkles', 20)}<span>Asisten AI</span></button>
+    <section id="tp-help-panel" class="tp-help-panel" role="dialog" aria-modal="false" aria-label="Asisten AI dan Panduan Dashboard" hidden></section>`
   document.body.appendChild(wrap)
 }
 function tpHelpRender() {
   const p = $('#tp-help-panel'); if (!p) return
-  const tabs = [['panduan', 'Panduan', 'Compass'], ['tombol', 'Arti tombol', 'HelpCircle'], ['tanya', 'Tanya', 'MessageSquare'], ['bagikan', 'Bagikan', 'Share2']]
+  const tabs = [['tanya', 'Tanya AI', 'Sparkles'], ['panduan', 'Panduan PIC', 'Compass'], ['tombol', 'Arti tombol', 'HelpCircle'], ['bagikan', 'Bagikan', 'Share2']]
   const role = tpRoleKey()
   const name = tpIsKlien() ? 'Klien' : tpJobLabel()
+  const chips = TP_AI_CHIPS[role] || TP_AI_CHIPS.klien
+  const allowedTabs = tpNavIds()
   let body = ''
   if (TP_HELP_UI.tab === 'panduan') {
     body = `<h3 class="tp-h3">Alur kerja: ${esc(name)}</h3>
       <ol class="tp-help-steps">${(TP_FLOW[role] || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-      <button type="button" class="tp-btn tp-btn--primary tp-btn--block" data-tp-act="tour-start">${ic('Compass', 18)} Mulai panduan interaktif</button>
-      <p class="tp-hint" style="margin-top:.6rem">Panduan ini menyorot tombol satu per satu di layar.</p>`
+      <div class="tp-share-btns">
+        <button type="button" class="tp-btn tp-btn--primary tp-btn--block" data-tp-act="tour-start">${ic('Compass', 18)} Mulai panduan interaktif</button>
+        <button type="button" class="tp-btn tp-btn--ghost tp-btn--block" data-tp-act="help-ask-summary">${ic('Sparkles', 18)} Minta AI ringkas tugas saya</button>
+      </div>
+      <p class="tp-hint" style="margin-top:.6rem">Panduan interaktif menyorot tombol satu per satu langsung di layar.</p>`
   } else if (TP_HELP_UI.tab === 'tombol') {
     body = `<h3 class="tp-h3">Arti tombol</h3><dl class="tp-help-dl">${TP_BTN_GUIDE.filter(([, , c]) => c === null || tpHelpCan(c)).map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>`
   } else if (TP_HELP_UI.tab === 'tanya') {
-    body = `<h3 class="tp-h3">Tanya asisten</h3>
-      <div class="tp-chips">${['Cara impor Excel', 'Cara setujui laporan', 'Cara ubah huruf', 'Data saya hilang'].map((q) => `<button type="button" class="tp-chip-btn" data-tp-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-      <div class="tp-msgs" aria-live="polite">${TP_HELP_UI.msgs.map((m) => `<div class="tp-msg-b tp-msg-b--${m.who}">${esc(m.text)}</div>`).join('') || '<p class="tp-hint">Ketik pertanyaan di bawah, atau pilih contoh di atas.</p>'}</div>
+    const msgsHtml = TP_HELP_UI.msgs.map((m) => {
+      if (m.who === 'me') return `<div class="tp-msg-b tp-msg-b--me">${esc(m.text)}</div>`
+      if (m.who === 'err') return `<div class="tp-msg-b tp-msg-b--err">${esc(m.text)}</div>`
+      const navBtns = (m.tabs || []).filter((id) => allowedTabs.includes(id)).map((id) =>
+        `<button type="button" class="tp-ai-act" data-tp-act="tab" data-id="${esc(id)}">${ic(TP_NAV_ICON[id] || 'ArrowRight', 14)} Buka ${esc(TP_TITLES[id] || id)}</button>`).join('')
+      const tourBtn = m.tour ? `<button type="button" class="tp-ai-act tp-ai-act--accent" data-tp-act="tour-start">${ic('Compass', 14)} Mulai panduan layar</button>` : ''
+      const acts = navBtns || tourBtn ? `<div class="tp-ai-acts">${navBtns}${tourBtn}</div>` : ''
+      return `<div class="tp-msg-b tp-msg-b--bot"><div>${tpFmtAiText(m.text)}</div>${acts}</div>`
+    }).join('')
+    const loadingHtml = TP_HELP_UI.loading ? `<div class="tp-msg-b tp-msg-b--bot tp-msg-b--loading">${ic('Loader2', 15, 'animate-spin')} <span>Menyiapkan panduan untuk ${esc(name)}...</span></div>` : ''
+    body = `<div class="tp-ai-ctx"><span>Peran: <strong>${esc(name)}</strong> · Tab: <strong>${esc(TP_TITLES[TP_UI.tab] || TP_UI.tab)}</strong></span>${TP_HELP_UI.msgs.length ? `<button type="button" class="tp-ai-clear" data-tp-act="help-clear">Reset</button>` : ''}</div>
+      <div class="tp-chips">${chips.map((q) => `<button type="button" class="tp-chip-btn" data-tp-act="ask" data-q="${esc(q)}" ${TP_HELP_UI.loading ? 'disabled' : ''}>${esc(q)}</button>`).join('')}</div>
+      <div class="tp-msgs" aria-live="polite">${msgsHtml || '<p class="tp-hint">Tanyakan apa saja tentang alur kerja, cara impor Excel, arti metrik, atau navigasi dashboard Anda.</p>'}${loadingHtml}</div>
       <form data-tp-form="help-q" class="tp-ask"><label for="tp-ask-in" class="tp-sr">Pertanyaan</label>
-        <input id="tp-ask-in" name="q" class="tp-input" placeholder="Contoh: bagaimana cara mengunduh laporan?" required>
-        <button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">Kirim</button></form>`
+        <input id="tp-ask-in" name="q" class="tp-input" placeholder="Tanya Asisten AI..." ${TP_HELP_UI.loading ? 'disabled' : ''} required>
+        <button type="submit" class="tp-btn tp-btn--primary tp-btn--sm" ${TP_HELP_UI.loading ? 'disabled' : ''}>${TP_HELP_UI.loading ? '...' : 'Kirim'}</button></form>`
   } else {
     const url = location.href.split('#')[0] + location.hash
     body = `<h3 class="tp-h3">Bagikan dashboard</h3>
-      <p class="tp-help-p">Dashboard ini berupa situs statis. Untuk membagikannya:</p>
+      <p class="tp-help-p">Dashboard ini dapat diakses melalui tautan berikut:</p>
       <ol class="tp-help-steps">
-        <li>Unggah seluruh folder situs ke hosting (GitHub Pages, Netlify Drop, atau cPanel).</li>
         <li>Salin tautan lalu kirim lewat WhatsApp atau email.</li>
         <li>Jabatan PIC ditetapkan Direktur. Klien dihubungkan ke brand oleh tim Muda Group.</li>
       </ol>
@@ -592,12 +637,14 @@ function tpHelpRender() {
         <a class="tp-btn tp-btn--ghost tp-btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Dashboard transparansi: ' + url)}">${ic('Send', 16)} Kirim via WhatsApp</a>
         <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="share-copy" data-text="${esc(['Panduan singkat — ' + name, ...(TP_FLOW[role] || []).map((s, i) => (i + 1) + '. ' + s)].join('\n'))}">${ic('Copy', 16)} Salin panduan</button>
       </div>
-      <p class="tp-hint" style="margin-top:.8rem"><strong>Catatan:</strong> data disimpan di browser masing-masing. Untuk berbagi data sungguhan, diperlukan backend.</p>`
+      <p class="tp-hint" style="margin-top:.8rem"><strong>Catatan:</strong> data transaksi contoh disimpan di browser masing-masing.</p>`
   }
-  p.innerHTML = `<header class="tp-help-h"><strong>${ic('MessageCircle', 18)} Asisten bantuan</strong>
+  p.innerHTML = `<header class="tp-help-h"><strong>${ic('Sparkles', 18)} Asisten AI &amp; Panduan PIC</strong>
       <button type="button" class="tp-x-sm" data-tp-act="help-toggle" aria-label="Tutup bantuan">${ic('X', 18)}</button></header>
     <nav class="tp-help-tabs" aria-label="Bagian bantuan">${tabs.map(([id, l, i]) => `<button type="button" class="tp-help-tab" aria-selected="${TP_HELP_UI.tab === id}" data-tp-act="help-tab" data-id="${id}">${ic(i, 16)} ${l}</button>`).join('')}</nav>
-    <div class="tp-help-body">${body}</div>`
+    <div class="tp-help-body" id="tp-help-body">${body}</div>`
+  const hb = $('#tp-help-body')
+  if (hb && TP_HELP_UI.tab === 'tanya') hb.scrollTop = hb.scrollHeight
 }
 function tpHelpCan(c) {
   if (c === 'konten') return tpCan('konten')
@@ -701,6 +748,9 @@ Object.assign(TP_ACTS, {
   'cal-day': (el) => { TP_UI.calDay = el.dataset.id; tpRefresh() },
   logout: () => { setAccount(null); TP_SESS = null; localStorage.removeItem(TP_SESSION_KEY); location.hash = '#beranda' },
   'help-toggle': () => tpHelpToggle(),
+  'help-ai': () => { TP_HELP_UI.tab = 'tanya'; tpHelpToggle(true) },
+  'help-clear': () => { TP_HELP_UI.msgs = []; tpHelpRender() },
+  'help-ask-summary': () => { TP_HELP_UI.tab = 'tanya'; tpAsk('Berdasarkan data dan jabatan saya saat ini, ringkas apa fokus pekerjaan utama dan langkah pertama yang harus saya lakukan di dashboard.') },
   'help-tab': (el) => { TP_HELP_UI.tab = el.dataset.id; tpHelpRender(); const t = $(`.tp-help-tab[data-id="${el.dataset.id}"]`); t && t.focus() },
   'tour-start': () => tpTourStart(),
   'tour-next': () => { if (TP_TOUR.i >= TP_TOUR.steps.length - 1) return tpTourStop(); TP_TOUR.i++; tpTourShow() },
@@ -711,10 +761,45 @@ Object.assign(TP_ACTS, {
   size: (el) => { TP_PREFS.size = el.dataset.id; tpSavePrefs(); tpApplyPrefs(); tpRefresh() },
   'pref-reset': () => { TP_PREFS = { ...TP_PREF_DEFAULT }; tpSavePrefs(); tpApplyPrefs(); tpRefresh(); toast('Pengaturan dikembalikan ke awal.') },
 })
-function tpAsk(q) {
-  TP_HELP_UI.msgs.push({ who: 'me', text: q }, { who: 'bot', text: tpAnswer(q) })
+async function tpAsk(q) {
+  const query = String(q || '').trim()
+  if (!query || TP_HELP_UI.loading) return
+  TP_HELP_UI.tab = 'tanya'
+  if (!TP_HELP_UI.open) tpHelpToggle(true)
+  TP_HELP_UI.msgs.push({ who: 'me', text: query })
   TP_HELP_UI.msgs = TP_HELP_UI.msgs.slice(-12)
+  TP_HELP_UI.loading = true
   tpHelpRender()
+
+  try {
+    const history = TP_HELP_UI.msgs.filter((m) => m.who === 'me' || m.who === 'bot')
+    const res = await fetch('/api/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'portal',
+        messages: history,
+        context: tpPortalContext(),
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      TP_HELP_UI.msgs.push({ who: 'err', text: data.error || 'Terjadi gangguan pada layanan AI. Silakan coba lagi.' })
+    } else {
+      TP_HELP_UI.msgs.push({
+        who: 'bot',
+        text: data.answer || 'Maaf, belum ada respons dari asisten.',
+        tabs: Array.isArray(data.suggestedTabs) ? data.suggestedTabs : [],
+        tour: !!data.suggestTour,
+      })
+    }
+  } catch {
+    TP_HELP_UI.msgs.push({ who: 'err', text: 'Gagal terhubung ke server AI. Periksa koneksi lalu coba lagi.' })
+  } finally {
+    TP_HELP_UI.loading = false
+    TP_HELP_UI.msgs = TP_HELP_UI.msgs.slice(-12)
+    tpHelpRender()
+  }
 }
 /* Pengaturan: pilihan dan teks langsung berlaku */
 document.addEventListener('change', (e) => {

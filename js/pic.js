@@ -427,40 +427,40 @@ let picCharts = []
 const kpiCard = (k) => {
   const up = k.pct == null ? null : k.pct >= 0
   return `
-  <div class="rounded-3xl border border-mist bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-    <div class="flex items-center justify-between"><span class="text-sm font-bold text-deep/70">${k.label}</span><span class="grid size-10 place-items-center rounded-full bg-mist text-azure">${ic(k.icon, 18)}</span></div>
-    <p class="mt-3 font-display text-3xl font-extrabold text-navy">${k.value}</p>
-    <p class="mt-1 flex flex-wrap items-center gap-1 text-sm font-bold ${up === false ? 'text-red-600' : 'text-ocean'}">${up === null ? '' : ic(up ? 'TrendingUp' : 'TrendingDown', 14)} ${fmtPct(k.pct)} <span class="font-normal text-deep/60">${k.note}</span></p>
-    ${k.sub ? `<p class="mt-1 text-xs text-deep/60">${k.sub}</p>` : ''}
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:border-navy/40">
+    <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-600">${k.label}</span><span class="grid size-10 place-items-center rounded-xl bg-mist text-navy">${ic(k.icon, 18)}</span></div>
+    <p class="mt-3 font-display text-3xl font-extrabold tabular-nums text-ink">${k.value}</p>
+    <p class="mt-1 flex flex-wrap items-center gap-1 text-sm font-bold tabular-nums ${up === false ? 'text-red-700' : 'text-emerald-700'}">${up === null ? '' : ic(up ? 'TrendingUp' : 'TrendingDown', 14)} ${fmtPct(k.pct)} <span class="font-normal text-slate-500">${k.note}</span></p>
+    ${k.sub ? `<p class="mt-1 text-xs tabular-nums text-slate-500">${k.sub}</p>` : ''}
   </div>`
 }
 
-const gCell = (p, sub = '') => `<div class="font-bold ${p == null ? 'text-deep/50' : p >= 0 ? 'text-ocean' : 'text-red-600'}">${fmtPct(p)}</div>${sub ? `<div class="text-xs font-normal text-deep/60">${sub}</div>` : ''}`
+const gCell = (p, sub = '') => `<div class="font-bold tabular-nums ${p == null ? 'text-slate-400' : p >= 0 ? 'text-emerald-700' : 'text-red-700'}">${fmtPct(p)}</div>${sub ? `<div class="text-xs font-normal tabular-nums text-slate-500">${sub}</div>` : ''}`
 
 const barList = (title, sub, items) => {
   const max = Math.max(...items.map((i) => i.v), 1)
   return `
-  <div class="rounded-3xl bg-gradient-to-br from-navy to-ocean p-6 text-white shadow-sm">
+  <div class="rounded-2xl bg-gradient-to-br from-ink to-navy p-6 text-white shadow-sm">
     <h3 class="font-display text-lg font-extrabold">${title}</h3>
-    <p class="text-sm text-white/70">${sub}</p>
+    <p class="text-sm text-slate-300">${sub}</p>
     <ul class="mt-5 space-y-4">
       ${items.map((i) => `
         <li>
-          <div class="mb-1 flex justify-between gap-3 text-sm font-bold"><span class="truncate">${esc(i.label)}</span><span class="shrink-0">${i.text}</span></div>
-          <div class="h-3 overflow-hidden rounded-full bg-white/15"><div class="h-full rounded-full bg-gradient-to-r from-sky to-cyan" style="width:${Math.max(4, (Math.max(i.v, 0) / max) * 100)}%"></div></div>
+          <div class="mb-1 flex justify-between gap-3 text-sm font-bold"><span class="truncate">${esc(i.label)}</span><span class="shrink-0 tabular-nums">${i.text}</span></div>
+          <div class="h-2.5 overflow-hidden rounded-full bg-white/15"><div class="h-full rounded-full bg-sky" style="width:${Math.max(4, (Math.max(i.v, 0) / max) * 100)}%"></div></div>
         </li>`).join('')}
     </ul>
   </div>`
 }
 
 const chartCard = (id, title, h, legend = '') => `
-  <div class="rounded-3xl border border-mist bg-white p-6 shadow-sm">
-    <h3 class="font-display text-lg font-extrabold text-deep">${title}</h3>
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h3 class="font-display text-lg font-extrabold text-ink">${title}</h3>
     <div id="${id}" class="relative mt-4 ${h}"></div>
     ${legend}
   </div>`
 
-const legendOf = (xs) => `<div class="mt-3 flex flex-wrap gap-5 text-sm font-bold">${xs.map(([c, t]) => `<span class="flex items-center gap-2" style="color:${c}"><i class="size-3 rounded-full" style="background:${c}"></i> ${t}</span>`).join('')}</div>`
+const legendOf = (xs) => `<div class="mt-3 flex flex-wrap gap-5 text-sm font-bold">${xs.map(([c, t]) => `<span class="flex items-center gap-2 text-ink"><i class="size-3 rounded-sm" style="background:${c}"></i> ${t}</span>`).join('')}</div>`
 
 function sortRows(rows, { k, dir }) {
   return [...rows].sort((a, b) => {
@@ -509,14 +509,14 @@ function tableHtml(kind) {
   const top = sortRows(picView.A.table, { k: kind === 'performa' ? 'score' : kind === 'live' ? 'orders' : 'growth', dir: -1 })[0]
   return `
   <div class="overflow-x-auto">
-    <table class="w-full min-w-[720px] text-left text-sm">
-      <thead><tr class="border-b-2 border-mist text-deep/70">
-        ${cols.map((c) => `<th scope="col" aria-sort="${st.sort.k === c.k ? (st.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="px-3 py-3 ${c.num ? 'text-right' : ''}"><button type="button" data-act="pic-sort" data-k="${c.k}" class="inline-flex items-center gap-1 font-bold transition hover:text-azure ${st.sort.k === c.k ? 'text-azure' : ''}">${c.label} ${ic('ArrowUpDown', 13)}</button></th>`).join('')}
+    <table class="w-full min-w-[720px] text-left text-sm tabular-nums">
+      <thead><tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+        ${cols.map((c) => `<th scope="col" aria-sort="${st.sort.k === c.k ? (st.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="px-3 py-3 ${c.num ? 'text-right' : ''}"><button type="button" data-act="pic-sort" data-k="${c.k}" class="inline-flex items-center gap-1 font-bold transition hover:text-navy ${st.sort.k === c.k ? 'text-navy' : ''}">${c.label} ${ic('ArrowUpDown', 13)}</button></th>`).join('')}
       </tr></thead>
       <tbody>
         ${rows.map((r) => `
-          <tr class="border-b border-mist/70 transition hover:bg-mist/40 ${r.name === st.who ? 'bg-mist/60' : ''}">
-            ${cols.map((c, i) => `<td class="px-3 py-3 ${c.num ? 'text-right' : 'font-bold text-navy'}">${i === 0 && top && r.name === top.name && rows.length > 1 ? `<span class="inline-flex items-center gap-1.5">${esc(r.name)} <span title="Peningkatan tertinggi" class="text-azure">${ic('Award', 15)}</span></span>` : c.cell(r)}</td>`).join('')}
+          <tr class="border-b border-slate-100 transition hover:bg-slate-50/80 ${r.name === st.who ? 'bg-mist/60' : ''}">
+            ${cols.map((c, i) => `<td class="px-3 py-3 ${c.num ? 'text-right' : 'font-bold text-ink'}">${i === 0 && top && r.name === top.name && rows.length > 1 ? `<span class="inline-flex items-center gap-1.5">${esc(r.name)} <span title="Peningkatan tertinggi" class="text-navy">${ic('Award', 15)}</span></span>` : c.cell(r)}</td>`).join('')}
           </tr>`).join('')}
       </tbody>
     </table>
@@ -524,15 +524,15 @@ function tableHtml(kind) {
 }
 
 const tableCard = (kind, title, sub) => `
-  <div class="mt-6 rounded-3xl border border-mist bg-white p-6 shadow-sm">
-    <h3 class="font-display text-lg font-extrabold text-deep">${title}</h3>
-    <p class="text-sm text-deep/60">${sub}</p>
+  <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h3 class="font-display text-lg font-extrabold text-ink">${title}</h3>
+    <p class="text-sm text-slate-500">${sub}</p>
     <div id="pic-table" class="mt-4">${tableHtml(kind)}</div>
   </div>`
 
 const formulaNote = (kind) => `
-  <p class="mt-6 flex items-start gap-3 rounded-2xl bg-mist/60 px-5 py-4 text-sm text-deep/80">
-    <span class="mt-0.5 shrink-0 text-azure">${ic('Info', 18)}</span><span><b class="text-navy">Cara menghitung.</b> ${PIC[kind].formula}</span>
+  <p class="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-600">
+    <span class="mt-0.5 shrink-0 text-navy">${ic('Info', 18)}</span><span><b class="text-ink">Cara menghitung.</b> ${PIC[kind].formula}</span>
   </p>`
 
 /* ---------- Tampilan: isi hasil per jenis analisis ---------- */
@@ -545,8 +545,8 @@ function picBody(kind) {
   const range = A.series.length ? `${monthLabel(A.series[0].p)} - ${monthLabel(A.series[A.series.length - 1].p)} (${A.series.length} periode)` : '-'
   const dif = diffSummary(kind)
   const edited = dif.total ? ` <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">${ic('AlertTriangle', 12)} Data diedit: ${dif.total} perubahan dari sumber</span>` : ''
-  const head = `<p class="text-deep/70">Periode ${range}. ${src}${edited} <button type="button" data-act="pic-open-tab" data-id="hitung" class="font-bold text-azure underline-offset-2 hover:underline">Lihat cara perhitungannya</button></p>`
-  if (!A.series.length) return `${head}<p class="mt-6 rounded-2xl bg-mist/60 p-6 text-center font-bold text-ocean">Tidak ada data untuk pilihan ini.</p>`
+  const head = `<p class="text-slate-600">Periode ${range}. ${src}${edited} <button type="button" data-act="pic-open-tab" data-id="hitung" class="font-bold text-navy underline underline-offset-4 hover:text-ink">Lihat cara perhitungannya</button></p>`
+  if (!A.series.length) return `${head}<p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center font-bold text-navy">Tidak ada data untuk pilihan ini.</p>`
   const warn = A.two ? '' : `<p class="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">Hanya ada 1 periode pada pilihan ini, jadi peningkatan belum dapat dihitung.</p>`
   const NOTE = 'periode terakhir vs pertama'
   const dash = (a, b, fmt) => `Awal ${fmt(a)} → Akhir ${fmt(b)}`
@@ -561,12 +561,12 @@ function picBody(kind) {
       { label: 'Follower Baru', icon: 'UserPlus', value: compact(k.followers.total), pct: k.followers.pct, note: NOTE, sub: dash(k.followers.first, k.followers.last, compact) },
     ]
     picCharts = [
-      { id: 'pc-1', data: A.series, series: [{ key: 'views', color: '#2aa4ff', name: 'Views' }, { key: 'reach', color: '#154472', name: 'Jangkauan' }], type: 'area' },
-      { id: 'pc-2', data: A.series, series: [{ key: 'visits', color: '#6ad8ef', name: 'Kunjungan Profil' }], type: 'bar' },
+      { id: 'pc-1', data: A.series, series: [{ key: 'views', color: '#0284C7', name: 'Views' }, { key: 'reach', color: '#0F4C81', name: 'Jangkauan' }], type: 'area' },
+      { id: 'pc-2', data: A.series, series: [{ key: 'visits', color: '#0F4C81', name: 'Kunjungan Profil' }], type: 'bar' },
     ]
     charts = `
       <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        ${chartCard('pc-1', 'Views &amp; Jangkauan per bulan', 'h-72', legendOf([['#2aa4ff', 'Views'], ['#154472', 'Jangkauan']]))}
+        ${chartCard('pc-1', 'Views &amp; Jangkauan per bulan', 'h-72', legendOf([['#0284C7', 'Views'], ['#0F4C81', 'Jangkauan']]))}
         ${barList('Kontribusi Views per Brand', 'Porsi tiap brand dari total views', sortRows(A.table, { k: 'share', dir: -1 }).map((r) => ({ label: r.name, v: r.share, text: `${pDec(r.share, 1)}%` })))}
       </div>
       <div class="mt-6">${chartCard('pc-2', 'Kunjungan Profil per bulan', 'h-56')}</div>
@@ -582,13 +582,13 @@ function picBody(kind) {
     ]
     const rateFmt = (t) => pDec(t, 1)
     picCharts = [
-      { id: 'pc-1', data: A.series, series: [{ key: 'er', color: '#2aa4ff', name: 'Engagement Rate (%)' }, { key: 'conv', color: '#154472', name: 'Konversi (%)' }], type: 'area', fmt: rateFmt },
+      { id: 'pc-1', data: A.series, series: [{ key: 'er', color: '#0284C7', name: 'Engagement Rate (%)' }, { key: 'conv', color: '#0F4C81', name: 'Konversi (%)' }], type: 'area', fmt: rateFmt },
     ]
     const ranked = sortRows(A.table.filter((r) => r.score != null), { k: 'score', dir: -1 })
     charts = `
       <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        ${chartCard('pc-1', 'Engagement Rate &amp; Konversi per bulan (%)', 'h-72', legendOf([['#2aa4ff', 'Engagement Rate'], ['#154472', 'Konversi']]))}
-        ${ranked.length ? barList('Peringkat Peningkatan Brand', 'Skor = rata-rata peningkatan 4 metrik', ranked.map((r) => ({ label: r.name, v: r.score, text: fmtPct(r.score) }))) : ''}
+        ${chartCard('pc-1', 'Engagement Rate &amp; Konversi per bulan (%)', 'h-72', legendOf([['#0284C7', 'Engagement Rate'], ['#0F4C81', 'Konversi']]))}
+        ${ranked.length ? barList('Peringkat Peningkatan Brand', 'Skor = rata-rata peningkatan metrik utama', ranked.map((r) => ({ label: r.name, v: r.score, text: fmtPct(r.score) }))) : ''}
       </div>
       ${tableCard(kind, 'Peningkatan per Brand', 'Awal → akhir tiap brand pada periode terpilih. Klik judul kolom untuk mengurutkan.')}`
   } else {
@@ -599,15 +599,15 @@ function picBody(kind) {
       { label: 'Total Sesi Live', icon: 'Video', value: nf.format(t.sessions), pct: A.two ? pPct(l.sessions, f.sessions) : null, note: 'sesi bulan terakhir vs pertama', sub: `${t.talents} talent - ${pDec(t.hours, 1)} jam siaran` },
       { label: 'Rata-rata Penonton / Sesi', icon: 'Eye', value: nf.format(Math.round(t.avg)), pct: A.two ? pPct(l.avg, f.avg) : null, note: NOTE, sub: dash(Math.round(f.avg), Math.round(l.avg), (n) => nf.format(n)) },
       { label: 'Total Pesanan', icon: 'UserPlus', value: nf.format(t.orders), pct: A.two ? pPct(l.ordersPS, f.ordersPS) : null, note: 'pesanan/sesi, terakhir vs pertama', sub: dash(pDec(f.ordersPS, 1), pDec(l.ordersPS, 1), (n) => n) },
-      { label: 'Total Pesanan', icon: 'TrendingUp', value: nf.format(t.orders), pct: A.two ? pPct(l.ordersPS, f.ordersPS) : null, note: 'Pesanan/sesi, terakhir vs pertama', sub: dash(f.ordersPS, l.ordersPS, (v) => pDec(v, 1)) },
+      { label: 'Pesanan / Sesi', icon: 'TrendingUp', value: pDec(t.orders / Math.max(1, t.sessions), 1), pct: A.two ? pPct(l.ordersPS, f.ordersPS) : null, note: 'rata-rata pesanan per sesi', sub: dash(f.ordersPS, l.ordersPS, (v) => pDec(v, 1)) },
     ]
     picCharts = [
-      { id: 'pc-1', data: A.series, series: [{ key: 'avg', color: '#2aa4ff', name: 'Rata-rata Penonton' }, { key: 'peak', color: '#154472', name: 'Penonton Puncak' }], type: 'area' },
-      { id: 'pc-2', data: A.series, series: [{ key: 'orders', color: '#6ad8ef', name: 'Pesanan' }], type: 'bar' },
+      { id: 'pc-1', data: A.series, series: [{ key: 'avg', color: '#0284C7', name: 'Rata-rata Penonton' }, { key: 'peak', color: '#0F4C81', name: 'Penonton Puncak' }], type: 'area' },
+      { id: 'pc-2', data: A.series, series: [{ key: 'orders', color: '#0F4C81', name: 'Pesanan' }], type: 'bar' },
     ]
     charts = `
       <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        ${chartCard('pc-1', 'Penonton per sesi (rata-rata bulanan)', 'h-72', legendOf([['#2aa4ff', 'Rata-rata Penonton'], ['#154472', 'Penonton Puncak']]))}
+        ${chartCard('pc-1', 'Penonton per sesi (rata-rata bulanan)', 'h-72', legendOf([['#0284C7', 'Rata-rata Penonton'], ['#0F4C81', 'Penonton Puncak']]))}
         ${barList('Pesanan per Talent', 'Total pesanan pada periode terpilih', sortRows(A.table, { k: 'orders', dir: -1 }).map((r) => ({ label: r.name, v: r.orders, text: nf.format(r.orders) })))}
       </div>
       <div class="mt-6">${chartCard('pc-2', 'Pesanan per bulan', 'h-56')}</div>
@@ -626,15 +626,15 @@ function picResults(kind) {
   const wins = [['all', 'Semua'], ['6', '6 Bulan'], ['3', '3 Bulan']]
   return `
   <div class="flex flex-wrap items-end justify-between gap-4">
-    <h2 class="font-display text-2xl font-extrabold text-navy sm:text-3xl">${sc.resultTitle}</h2>
+    <h2 class="font-display text-2xl font-extrabold text-ink sm:text-3xl">${sc.resultTitle}</h2>
     <div class="flex flex-wrap items-center gap-3">
       <label for="pic-who" class="sr-only">Pilih ${sc.whoLabel}</label>
-      <select id="pic-who" data-pic-filter="who" class="rounded-full border-2 border-mist bg-white px-4 py-2 text-sm font-bold text-navy outline-none transition focus:border-azure focus:ring-4 focus:ring-azure/20">
+      <select id="pic-who" data-pic-filter="who" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink outline-none transition focus:border-navy focus:ring-4 focus:ring-azure/15">
         <option value="all">${sc.whoAll}</option>
         ${who.map((w) => `<option value="${esc(w)}" ${st.who === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}
       </select>
-      <div role="tablist" aria-label="Rentang periode" class="flex rounded-full bg-mist p-1">
-        ${wins.map(([id, label]) => `<button type="button" role="tab" data-act="pic-win" data-id="${id}" aria-selected="${st.win === id}" ${id !== 'all' && +id >= n ? 'disabled' : ''} class="rounded-full px-4 py-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${st.win === id ? 'bg-gradient-to-r from-sky to-azure text-white shadow' : 'text-ocean hover:bg-white'}">${label}</button>`).join('')}
+      <div role="tablist" aria-label="Rentang periode" class="flex rounded-lg bg-slate-100 p-1">
+        ${wins.map(([id, label]) => `<button type="button" role="tab" data-act="pic-win" data-id="${id}" aria-selected="${st.win === id}" ${id !== 'all' && +id >= n ? 'disabled' : ''} class="rounded-md px-3.5 py-1.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${st.win === id ? 'bg-navy text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-ink'}">${label}</button>`).join('')}
       </div>
     </div>
   </div>
@@ -643,40 +643,40 @@ function picResults(kind) {
 
 /* ---------- Tampilan: unggah file ---------- */
 const statusBox = (type, html) => {
-  const cls = { ok: 'bg-mist text-ocean', warn: 'bg-amber-50 text-amber-800', error: 'bg-red-50 text-red-600', busy: 'bg-mist text-ocean' }[type]
+  const cls = { ok: 'bg-emerald-50 text-emerald-800 border border-emerald-200', warn: 'bg-amber-50 text-amber-800 border border-amber-200', error: 'bg-red-50 text-red-700 border border-red-200', busy: 'bg-mist text-navy border border-blue-200' }[type]
   const icon = { ok: 'CheckCircle2', warn: 'AlertTriangle', error: 'AlertTriangle', busy: 'Loader2' }[type]
-  return `<div class="flex items-start gap-3 rounded-2xl px-4 py-3 text-sm ${cls}"><span class="mt-0.5 shrink-0 ${type === 'busy' ? 'animate-spin' : ''}">${ic(icon, 18)}</span><div class="leading-relaxed">${html}</div></div>`
+  return `<div class="flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${cls}"><span class="mt-0.5 shrink-0 ${type === 'busy' ? 'animate-spin' : ''}">${ic(icon, 18)}</span><div class="leading-relaxed">${html}</div></div>`
 }
 
 function sourceBadge(kind) {
   const s = picDataset(kind).source
   if (s.type === 'sample' && picStore[kind]) return `
     <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-sm font-bold text-amber-800">${ic('Pencil', 16)} Data contoh (sudah diedit)</span>
-      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-full border-2 border-azure px-4 py-2 text-sm font-bold text-azure transition hover:bg-azure hover:text-white">${ic('RotateCcw', 14)} Kembalikan ke data contoh</button>
+      <span class="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3.5 py-2 text-sm font-bold text-amber-800">${ic('Pencil', 16)} Data contoh (sudah diedit)</span>
+      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('RotateCcw', 14)} Kembalikan ke data contoh</button>
     </div>`
-  if (s.type === 'sample') return `<span class="inline-flex items-center gap-2 rounded-full bg-mist px-4 py-2 text-sm font-bold text-ocean">${ic('Info', 16)} Menampilkan data contoh</span>`
+  if (s.type === 'sample') return `<span class="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-bold text-slate-700">${ic('Info', 16)} Menampilkan data contoh</span>`
   return `
     <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-flex max-w-full items-center gap-2 rounded-full bg-mist px-4 py-2 text-sm font-bold text-ocean">${ic(/pdf$/i.test(s.name) ? 'FileText' : 'FileSpreadsheet', 16)} <span class="truncate">${esc(s.name)}</span> - ${nf.format(s.count)} baris</span>
-      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-full border-2 border-azure px-4 py-2 text-sm font-bold text-azure transition hover:bg-azure hover:text-white">${ic('Trash2', 14)} Hapus &amp; pakai data contoh</button>
+      <span class="inline-flex max-w-full items-center gap-2 rounded-lg bg-mist px-3.5 py-2 text-sm font-bold text-navy">${ic(/pdf$/i.test(s.name) ? 'FileText' : 'FileSpreadsheet', 16)} <span class="truncate">${esc(s.name)}</span> - ${nf.format(s.count)} baris</span>
+      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('Trash2', 14)} Hapus &amp; pakai data contoh</button>
     </div>`
 }
 
 function formatGuide(kind) {
   const sc = PIC[kind]
   return `
-  <details class="group mt-6 rounded-2xl bg-mist/50 p-5">
-    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-bold text-navy">Format data yang dibutuhkan <span class="transition group-open:rotate-180">${ic('ChevronDown', 18)}</span></summary>
+  <details class="group mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-bold text-ink">Format data yang dibutuhkan <span class="transition group-open:rotate-180">${ic('ChevronDown', 18)}</span></summary>
     <div class="mt-4 overflow-x-auto">
       <table class="w-full min-w-[620px] text-left text-sm">
-        <thead><tr class="border-b-2 border-mist text-deep/70"><th class="px-3 py-2 font-bold">Kolom</th><th class="px-3 py-2 font-bold">Tipe data</th><th class="px-3 py-2 font-bold">Aturan isi</th><th class="px-3 py-2 font-bold">Contoh</th></tr></thead>
+        <thead><tr class="border-b border-slate-200 text-slate-600"><th class="px-3 py-2 font-bold">Kolom</th><th class="px-3 py-2 font-bold">Tipe data</th><th class="px-3 py-2 font-bold">Aturan isi</th><th class="px-3 py-2 font-bold">Contoh</th></tr></thead>
         <tbody>
-          ${sc.cols.map((c) => `<tr class="border-b border-white"><td class="px-3 py-2 font-bold text-navy">${esc(c.label)}${c.req ? '' : ' <span class="text-xs font-normal text-deep/60">(opsional)</span>'}</td><td class="px-3 py-2">${c.typeLabel}</td><td class="px-3 py-2 text-deep/80">${c.rule}</td><td class="px-3 py-2 font-bold text-ocean">${typeof c.ex === 'number' && c.type === 'dec' ? pDec(c.ex) : esc(c.ex)}</td></tr>`).join('')}
+          ${sc.cols.map((c) => `<tr class="border-b border-slate-200/70"><td class="px-3 py-2 font-bold text-ink">${esc(c.label)}${c.req ? '' : ' <span class="text-xs font-normal text-slate-500">(opsional)</span>'}</td><td class="px-3 py-2">${c.typeLabel}</td><td class="px-3 py-2 text-slate-600">${c.rule}</td><td class="px-3 py-2 font-bold tabular-nums text-navy">${typeof c.ex === 'number' && c.type === 'dec' ? pDec(c.ex) : esc(c.ex)}</td></tr>`).join('')}
         </tbody>
       </table>
     </div>
-    <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-deep/80">
+    <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
       <li>Baris pertama berisi judul kolom persis seperti di atas (urutan kolom bebas). Satu baris = satu ${kind === 'live' ? 'sesi live' : 'brand pada satu periode'}.</li>
       <li>Angka tanpa simbol. Titik ribuan (52.000) dan koma desimal (4,35) maupun titik desimal (4.35) sama-sama dikenali. Tanda "Rp" dan "%" otomatis diabaikan.</li>
       <li>Butuh minimal 2 periode berbeda agar peningkatan dapat dihitung.</li>
@@ -688,25 +688,25 @@ function formatGuide(kind) {
 function uploadCard(kind) {
   const sc = PIC[kind]
   return `
-  <div class="rounded-[2rem] border border-mist bg-white p-6 shadow-sm sm:p-8">
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 class="font-display text-2xl font-extrabold text-navy">Unggah Data untuk Dianalisis</h2>
-        <p class="mt-1 text-deep/70">Format PDF atau Excel. Sistem menghitung peningkatannya otomatis.</p>
+        <h2 class="font-display text-2xl font-extrabold text-ink">Unggah Data untuk Dianalisis</h2>
+        <p class="mt-1 text-slate-600">Format PDF atau Excel. Sistem menghitung peningkatannya otomatis.</p>
       </div>
       <div id="pic-source">${sourceBadge(kind)}</div>
     </div>
     <div class="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-      <label data-drop="${kind}" for="pic-file" class="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-sky bg-mist/40 p-8 text-center transition hover:border-azure hover:bg-mist focus-within:ring-4 focus-within:ring-azure/20 [&.drag]:border-azure [&.drag]:bg-mist">
-        <span class="grid size-14 place-items-center rounded-full bg-gradient-to-r from-sky to-azure text-white shadow-lg shadow-cyan/30">${ic('Upload', 24)}</span>
-        <span class="font-display text-lg font-extrabold text-navy">Tarik file ke sini atau klik untuk memilih</span>
-        <span class="text-sm text-deep/70">PDF atau Excel (.xlsx / .xls), maksimal 10 MB</span>
+      <label data-drop="${kind}" for="pic-file" class="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-8 text-center transition hover:border-navy hover:bg-mist/50 focus-within:ring-4 focus-within:ring-azure/15 [&.drag]:border-navy [&.drag]:bg-mist">
+        <span class="grid size-14 place-items-center rounded-xl bg-navy text-white shadow-sm">${ic('Upload', 24)}</span>
+        <span class="font-display text-lg font-extrabold text-ink">Tarik file ke sini atau klik untuk memilih</span>
+        <span class="text-sm text-slate-600">PDF atau Excel (.xlsx / .xls), maksimal 10 MB</span>
         <input id="pic-file" data-pic-file="${kind}" type="file" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="sr-only" />
       </label>
       <div class="flex flex-col justify-center gap-3">
-        <p class="text-sm font-bold text-navy">Belum punya format datanya?</p>
-        <a href="templates/template-${sc.file}.xlsx" download class="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky to-azure px-6 py-3 text-sm font-bold text-white shadow-lg shadow-cyan/30 transition hover:-translate-y-0.5 hover:shadow-xl">${ic('FileSpreadsheet', 18)} Unduh Template Excel</a>
-        <a href="templates/contoh-${sc.file}.pdf" download class="inline-flex items-center justify-center gap-2 rounded-full border-2 border-azure px-6 py-3 text-sm font-bold text-azure transition hover:bg-azure hover:text-white">${ic('FileText', 18)} Unduh Contoh PDF</a>
+        <p class="text-sm font-bold text-ink">Belum punya format datanya?</p>
+        <a href="templates/template-${sc.file}.xlsx" download class="inline-flex items-center justify-center gap-2 rounded-lg bg-navy px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-ink">${ic('FileSpreadsheet', 18)} Unduh Template Excel</a>
+        <a href="templates/contoh-${sc.file}.pdf" download class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('FileText', 18)} Unduh Contoh PDF</a>
       </div>
     </div>
     <div id="pic-status" role="status" aria-live="polite" class="mt-5 empty:hidden"></div>
@@ -719,21 +719,21 @@ function picSection(kind) {
   const sc = PIC[kind]
   Object.assign(S.pic[kind], { tab: 'data', edit: false, page: 0, q: '', undo: [] })
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-16 pt-36 text-white">
+  <section class="bg-gradient-to-b from-ink to-navy px-6 pb-14 pt-32 text-white">
     <div class="mx-auto max-w-[1300px]">
       ${backLinkDark('#/pic')}
-      <p class="text-sm font-bold uppercase tracking-widest text-sky">Portal PIC</p>
+      <p class="text-xs font-bold uppercase tracking-widest text-sky">Portal PIC</p>
       <h1 class="mt-2 font-display text-4xl font-extrabold sm:text-5xl">${sc.title}</h1>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-white/85">${sc.desc}</p>
+      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300">${sc.desc}</p>
     </div>
   </section>
   <section class="mx-auto max-w-[1300px] px-6 py-12">
     <div id="pic-upload">${uploadCard(kind)}</div>
     <div id="pic-results" class="mt-12">${picResults(kind)}</div>
     <div id="pic-data">${dataPanel(kind)}</div>
-    <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] bg-mist p-8">
-      <p class="font-display text-xl font-extrabold text-navy">Selesai melihat analisis ini?</p>
-      <a href="#/pic" class="inline-flex items-center gap-2 rounded-full border-2 border-azure px-7 py-3.5 font-bold text-azure transition hover:bg-azure hover:text-white">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
+    <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-8">
+      <p class="font-display text-xl font-extrabold text-ink">Selesai melihat analisis ini?</p>
+      <a href="#/pic" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
     </div>
   </section>`
 }
@@ -751,11 +751,11 @@ function picHome() {
   ]
   const steps = [['Unduh template', 'Isi data sesuai kolom pada template Excel.'], ['Unggah PDF atau Excel', 'Tarik file ke area unggah pada menu analisis.'], ['Lihat peningkatannya', 'Sistem menghitung dan menampilkan grafik otomatis.']]
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-24 pt-36 text-white">
+  <section class="bg-gradient-to-b from-ink to-navy px-6 pb-24 pt-32 text-white">
     <div class="mx-auto max-w-[1300px]">
-      <p class="text-sm font-bold uppercase tracking-widest text-sky">Portal PIC${account && account.jabatan ? ' - ' + esc(account.jabatan) : ''}</p>
+      <p class="text-xs font-bold uppercase tracking-widest text-sky">Portal PIC${account && account.jabatan ? ' - ' + esc(account.jabatan) : ''}</p>
       <h1 class="mt-2 font-display text-4xl font-extrabold sm:text-5xl lg:text-6xl">Hallo, ${esc(account ? account.name.split(' ')[0] : 'PIC')}</h1>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-white/85">Pantau cakupan portofolio, peningkatan performa brand, dan analisis live talent dalam satu tempat.</p>
+      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300">Pantau cakupan portofolio, peningkatan performa brand, dan analisis live talent dalam satu tempat.</p>
     </div>
   </section>
   <section class="mx-auto -mt-12 max-w-[1300px] px-6 pb-16">
@@ -763,24 +763,24 @@ function picHome() {
       ${cards.map((c) => {
         const sc = PIC[c.kind]
         return `
-        <a href="#/pic/${sc.slug}" class="group flex flex-col rounded-[2rem] bg-white p-7 shadow-xl shadow-deep/10 transition hover:-translate-y-1.5 hover:shadow-2xl">
-          <span class="grid size-14 place-items-center rounded-2xl bg-gradient-to-r from-sky to-azure text-white shadow-lg shadow-cyan/30">${ic(sc.icon, 26)}</span>
-          <h2 class="mt-5 font-display text-2xl font-extrabold text-navy">${sc.title}</h2>
-          <p class="mt-2 flex-1 text-sm leading-relaxed text-deep/70">${sc.desc}</p>
-          <div class="mt-5 rounded-2xl bg-mist/60 px-4 py-3">
-            <p class="font-display text-2xl font-extrabold text-navy">${c.stat}</p>
-            <p class="text-xs font-bold text-ocean">${c.pct != null ? fmtPct(c.pct) + ' ' : ''}${c.label}</p>
+        <a href="#/pic/${sc.slug}" class="group flex flex-col rounded-2xl border border-slate-200 bg-white p-7 shadow-lg shadow-slate-900/5 transition hover:-translate-y-1 hover:border-navy/40">
+          <span class="grid size-12 place-items-center rounded-xl bg-navy text-white">${ic(sc.icon, 24)}</span>
+          <h2 class="mt-5 font-display text-2xl font-extrabold text-ink">${sc.title}</h2>
+          <p class="mt-2 flex-1 text-sm leading-relaxed text-slate-600">${sc.desc}</p>
+          <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <p class="font-display text-2xl font-extrabold tabular-nums text-ink">${c.stat}</p>
+            <p class="text-xs font-bold tabular-nums text-navy">${c.pct != null ? fmtPct(c.pct) + ' ' : ''}${c.label}</p>
           </div>
-          <span class="mt-5 inline-flex items-center gap-2 font-bold text-azure">Buka analisis <span class="transition group-hover:translate-x-1">${ic('ArrowRight', 18)}</span></span>
+          <span class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-navy">Buka analisis <span class="transition group-hover:translate-x-1">${ic('ArrowRight', 16)}</span></span>
         </a>`
       }).join('')}
     </div>
-    <div class="mt-12 rounded-[2rem] bg-mist p-8">
-      <h2 class="font-display text-xl font-extrabold text-navy">Cara memakai</h2>
+    <div class="mt-12 rounded-2xl border border-slate-200 bg-slate-50 p-8">
+      <h2 class="font-display text-xl font-extrabold text-ink">Cara memakai</h2>
       <ol class="mt-5 grid gap-5 sm:grid-cols-3">
-        ${steps.map(([t, d], i) => `<li class="flex gap-4"><span class="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-r from-sky to-azure font-extrabold text-white">${i + 1}</span><div><p class="font-bold text-navy">${t}</p><p class="text-sm text-deep/70">${d}</p></div></li>`).join('')}
+        ${steps.map(([t, d], i) => `<li class="flex gap-4"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-ink text-sm font-extrabold text-white">${i + 1}</span><div><p class="font-bold text-ink">${t}</p><p class="text-sm text-slate-600">${d}</p></div></li>`).join('')}
       </ol>
-      <p class="mt-5 text-xs text-deep/60">Data yang ditampilkan saat ini berupa contoh sampai Anda mengunggah file. File diproses di browser Anda dan tidak dikirim ke server.</p>
+      <p class="mt-5 text-xs text-slate-500">Data yang ditampilkan saat ini berupa contoh sampai Anda mengunggah file. File diproses di browser Anda dan tidak dikirim ke server.</p>
     </div>
   </section>`
 }
@@ -854,8 +854,8 @@ const picActions = {
     $$('[data-act="pic-win"]').forEach((b) => {
       const on = b === el
       b.setAttribute('aria-selected', String(on))
-      ;['bg-gradient-to-r', 'from-sky', 'to-azure', 'text-white', 'shadow'].forEach((c) => b.classList.toggle(c, on))
-      ;['text-ocean', 'hover:bg-white'].forEach((c) => b.classList.toggle(c, !on))
+      ;['bg-navy', 'text-white', 'shadow-sm'].forEach((c) => b.classList.toggle(c, on))
+      ;['text-slate-600', 'hover:bg-white', 'hover:text-ink'].forEach((c) => b.classList.toggle(c, !on))
     })
     $('#pic-body').innerHTML = picBody(kind)
     drawPicCharts()

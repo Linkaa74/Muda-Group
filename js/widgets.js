@@ -19,8 +19,8 @@ function drawChart(el, data, series, type, opts = {}) {
   const x = (i) => m.l + (type === 'bar' ? (i + 0.5) * (iw / data.length) : (data.length > 1 ? i / (data.length - 1) : 0.5) * iw)
   const y = (v) => m.t + ih - (v / max) * ih
   const step = Math.ceil(data.length / 8)
-  let g = ticks.map((t, ti) => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#d7eeff" /><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#0c3d65" opacity=".6">${labels[ti]}</text>`).join('')
-  g += data.map((d, i) => (i % step === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${type !== 'bar' && data.length > 1 ? (i === data.length - 1 ? 'end' : i === 0 ? 'start' : 'middle') : 'middle'}" font-size="11" fill="#0c3d65" opacity=".6">${d.label}</text>` : '')).join('')
+  let g = ticks.map((t, ti) => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#E2E8F0" /><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#475569">${labels[ti]}</text>`).join('')
+  g += data.map((d, i) => (i % step === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${type !== 'bar' && data.length > 1 ? (i === data.length - 1 ? 'end' : i === 0 ? 'start' : 'middle') : 'middle'}" font-size="11" fill="#475569">${d.label}</text>` : '')).join('')
   let defs = ''
   if (type === 'bar') {
     const bw = Math.max(3, (iw / data.length) * 0.6)
@@ -28,7 +28,7 @@ function drawChart(el, data, series, type, opts = {}) {
   } else {
     series.forEach((s, k) => {
       const pts = data.map((d, i) => `${x(i).toFixed(1)},${y(d[s.key]).toFixed(1)}`)
-      defs += `<linearGradient id="gr${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".35"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`
+      defs += `<linearGradient id="gr${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".22"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`
       g += `<polygon points="${m.l},${m.t + ih} ${pts.join(' ')} ${x(data.length - 1)},${m.t + ih}" fill="url(#gr${k})" />`
       g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`
       g += data.map((d, i) => `<circle cx="${x(i)}" cy="${y(d[s.key])}" r="6" fill="transparent"><title>${s.name} ${d.label}: ${nf.format(d[s.key])}</title></circle>`).join('')
@@ -46,18 +46,18 @@ function drawCharts() {
   const c = $('#chart-visits')
   const sa = { W: a.clientWidth, H: a.clientHeight }
   const sc = { W: c.clientWidth, H: c.clientHeight }
-  drawChart(a, data, [{ key: 'views', color: '#2aa4ff', name: 'Views' }, { key: 'reach', color: '#154472', name: 'Jangkauan' }], 'area', sa)
-  drawChart(c, data, [{ key: 'visits', color: '#6ad8ef' }], 'bar', sc)
+  drawChart(a, data, [{ key: 'views', color: '#0284C7', name: 'Views' }, { key: 'reach', color: '#0F4C81', name: 'Jangkauan' }], 'area', sa)
+  drawChart(c, data, [{ key: 'visits', color: '#0F4C81' }], 'bar', sc)
 }
 
 /* ---------- Toast ---------- */
 function toast(msg) {
   const t = document.createElement('div')
   t.setAttribute('role', 'status')
-  t.className = 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 animate-[fadeUp_.25s_ease-out] rounded-full bg-deep px-5 py-3 text-sm font-bold text-white shadow-2xl'
+  t.className = 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 animate-[fadeUp_.2s_ease-out] rounded-lg border border-slate-700 bg-[#0B1F3A] px-5 py-3 text-xs font-semibold text-white shadow-xl'
   t.textContent = msg
   document.body.appendChild(t)
-  setTimeout(() => t.remove(), 2200)
+  setTimeout(() => t.remove(), 2400)
 }
 
 /* ---------- Router ---------- */
@@ -150,7 +150,89 @@ function render() {
     initPostTrack()
   }
   if (r.kind === 'picsec') drawPicCharts()
+  initScrollReveal()
   updateSpy()
+}
+
+let revealObserver = null
+function initScrollReveal() {
+  if (revealObserver) {
+    revealObserver.disconnect()
+    revealObserver = null
+  }
+  if (reduceMotion || !('IntersectionObserver' in window)) return
+  if (document.body.classList.contains('tp-mode')) return
+
+  const raw = $$(
+    '#app #beranda > div:last-child, ' +
+    '#app section:not(#beranda) > div > div.mb-10, ' +
+    '#app section:not(#beranda) > div > div.mb-8, ' +
+    '#app section:not(#beranda) > div > div.text-center, ' +
+    '#app #tentang .lg\\:col-span-5, ' +
+    '#app #kontak .lg\\:col-span-5, ' +
+    '#app #kontak form, ' +
+    '#app #ups-box, ' +
+    '#app section:not(#beranda) article, ' +
+    '#app section:not(#beranda) figure, ' +
+    '#app section:not(#beranda) .sub-card, ' +
+    '#app section:not(#beranda) .grid > a, ' +
+    '#app section:not(#beranda) ol > li, ' +
+    '#app section:not(#beranda) ul.grid > li, ' +
+    '#app .tp-co, ' +
+    '#app .tp-role'
+  )
+
+  const targets = []
+  const seen = new Set()
+  raw.forEach((el) => {
+    if (seen.has(el)) return
+    let p = el.parentElement
+    let nested = false
+    while (p && p.id !== 'app') {
+      if (seen.has(p)) { nested = true; break }
+      p = p.parentElement
+    }
+    if (!nested) {
+      seen.add(el)
+      targets.push(el)
+    }
+  })
+
+  if (!targets.length) return
+
+  const revealEl = (el, idxInParent) => {
+    if (idxInParent > 0) el.style.transitionDelay = `${Math.min(idxInParent, 5) * 60}ms`
+    requestAnimationFrame(() => el.classList.add('is-in'))
+    const clearDelay = () => { el.style.transitionDelay = ''; el.removeEventListener('transitionend', clearDelay) }
+    el.addEventListener('transitionend', clearDelay)
+  }
+
+  const parentCounts = new WeakMap()
+  revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return
+      const el = entry.target
+      const p = el.parentElement
+      const n = p ? (parentCounts.get(p) || 0) : 0
+      if (p) parentCounts.set(p, n + 1)
+      revealEl(el, n)
+      revealObserver.unobserve(el)
+    })
+  }, { threshold: 0.06, rootMargin: '0px 0px -28px 0px' })
+
+  const vh = window.innerHeight || 800
+  targets.forEach((el) => {
+    el.classList.add('reveal')
+    const rect = el.getBoundingClientRect()
+    if (rect.top < vh * 0.94 && rect.bottom > 0) {
+      const p = el.parentElement
+      const n = p ? (parentCounts.get(p) || 0) : 0
+      if (p) parentCounts.set(p, n + 1)
+      revealEl(el, n)
+    } else {
+      revealObserver.observe(el)
+    }
+  })
 }
 
 /* ---------- Carousel postingan ---------- */
@@ -163,10 +245,10 @@ function initPostTrack() {
     const kids = Array.from(tr.children)
     const idx = kids.reduce((best, c, i) => (Math.abs(c.offsetLeft - tr.scrollLeft - kids[0].offsetLeft) < Math.abs(kids[best].offsetLeft - tr.scrollLeft - kids[0].offsetLeft) ? i : best), 0)
     $$('.post-dot').forEach((d, i) => {
-      d.classList.toggle('w-8', i === idx)
-      d.classList.toggle('bg-azure', i === idx)
-      d.classList.toggle('w-2.5', i !== idx)
-      d.classList.toggle('bg-sky/50', i !== idx)
+      d.classList.toggle('w-7', i === idx)
+      d.classList.toggle('bg-[#0F4C81]', i === idx)
+      d.classList.toggle('w-2', i !== idx)
+      d.classList.toggle('bg-slate-300', i !== idx)
     })
     $('#post-prev').disabled = tr.scrollLeft <= 4
     $('#post-next').disabled = tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4
@@ -313,6 +395,14 @@ const actions = {
     if (wasPic || location.hash === '#/klien') location.hash = '#beranda'
     toast('Anda sudah keluar.')
   },
+  'reviews-toggle': () => {
+    S.reviewsAll = !S.reviewsAll
+    const w = $('#reviews-wrap')
+    if (w) {
+      w.outerHTML = reviewGrid()
+      initScrollReveal()
+    }
+  },
   'faq-toggle': (el) => {
     const i = +el.dataset.i
     const was = S.faq.open
@@ -321,11 +411,10 @@ const actions = {
       const on = +row.dataset.faq === S.faq.open
       row.querySelector('button').setAttribute('aria-expanded', String(on))
       const q = row.querySelector('[data-faq-q]')
-      q.classList.toggle('font-bold', on)
-      q.classList.toggle('text-azure', on)
-      q.classList.toggle('text-ocean', !on)
+      q.classList.toggle('text-[#0F4C81]', on)
+      q.classList.toggle('text-[#0B1F3A]', !on)
       const ic2 = row.querySelector('[data-faq-icon]')
-      ;['rotate-180', 'bg-[#2f93e5]', 'text-white'].forEach((c) => ic2.classList.toggle(c, on))
+      ;['rotate-180', 'bg-[#0F4C81]', 'text-white', 'border-[#0F4C81]'].forEach((c) => ic2.classList.toggle(c, on))
       const pn = row.querySelector('[data-faq-panel]')
       pn.classList.toggle('grid-rows-[1fr]', on)
       pn.classList.toggle('opacity-100', on)
@@ -484,48 +573,11 @@ function applyLook() {
 }
 
 function drawLookFab() {
-  if (document.getElementById('look-fab')) return
-  const opt = (name, value, label) => `<label class="look-opt"><input type="radio" name="${name}" value="${value}" data-look-pref="${name}" ${String(TP_PREFS[name]) === String(value) ? 'checked' : ''} /><span>${label}</span></label>`
-  const wrap = document.createElement('div')
-  wrap.id = 'look-fab'
-  wrap.innerHTML = `
-    <button type="button" class="look-fab-btn" aria-expanded="false" aria-controls="look-panel" data-look-act="toggle">${ic('Sparkles', 18)} <span>Tampilan</span></button>
-    <div id="look-panel" class="look-panel" hidden role="region" aria-label="Pengaturan tampilan">
-      <p class="font-display text-base font-extrabold text-navy">Personalisasi tampilan</p>
-      <fieldset class="look-fs"><legend>Gaya</legend>
-        ${opt('look', 'standar', 'Standar')}${opt('look', 'kaca', 'Kaca transparan')}
-      </fieldset>
-      <fieldset class="look-fs"><legend>Warna biru</legend>
-        ${opt('accent', 'tua', 'Biru tua')}${opt('accent', 'laut', 'Biru laut')}${opt('accent', 'langit', 'Biru langit')}
-      </fieldset>
-      <p class="mt-2 text-xs text-deep/60">Pilihan tersimpan di browser dan juga berlaku di Pengaturan.</p>
-    </div>`
-  document.body.appendChild(wrap)
+  /* Kontrol tampilan tersedia di Portal -> Pengaturan tanpa floating FAB di beranda */
 }
-
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-look-act="toggle"]')
-  if (!b) return
-  const panel = document.getElementById('look-panel')
-  const open = panel.hidden
-  panel.hidden = !open
-  b.setAttribute('aria-expanded', String(open))
-})
-
-document.addEventListener('change', (e) => {
-  const t = e.target
-  if (!(t instanceof HTMLElement) || !t.matches('[data-look-pref]')) return
-  const k = t.dataset.lookPref
-  TP_PREFS[k] = t.value
-  tpSavePrefs()
-  applyLook()
-  if (typeof tpApplyPrefs === 'function') tpApplyPrefs()
-  document.querySelectorAll(`[data-look-pref="${k}"]`).forEach((r) => { r.checked = r.value === t.value })
-})
 
 /* ---------- Mulai ---------- */
 drawHeader()
 drawFooter()
-drawLookFab()
 applyLook()
 render()

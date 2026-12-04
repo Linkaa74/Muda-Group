@@ -753,23 +753,23 @@ function tpSeriesLine(series, W = 720, H = 300, fmt = tpCompact) {
   let g = ''
   for (let k = 0; k <= 4; k++) {
     const gy = T + (ph * k) / 4
-    g += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#d5e8f6"/><text x="${L - 8}" y="${gy + 4}" text-anchor="end" font-size="12" fill="#154472" font-weight="700">${fmt(max * (1 - k / 4))}</text>`
+    g += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#E2E8F0"/><text x="${L - 8}" y="${gy + 4}" text-anchor="end" font-size="12" fill="#475569" font-weight="700">${fmt(max * (1 - k / 4))}</text>`
   }
   const lines = series.map((s) => {
     const pts = s.points.map((p, i) => (p.y == null ? null : `${x(i).toFixed(1)},${y(p.y).toFixed(1)}`)).filter(Boolean).join(' ')
     const dots = s.points.map((p, i) => (p.y == null ? '' : `<circle cx="${x(i)}" cy="${y(p.y)}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"><title>${s.name}, ${p.label}: ${tpNum(p.y)}</title></circle>`)).join('')
     return `<polyline fill="none" stroke="${s.color}" stroke-width="3" points="${pts}"/>${dots}`
   }).join('')
-  const labels = xs.map((l, i) => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#0c3d65">${l}</text>`).join('')
+  const labels = xs.map((l, i) => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#0B1F3A">${l}</text>`).join('')
   const legend = series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')
   return `<figure style="margin:0"><svg class="tp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik garis ${series.map((s) => s.name).join(', ')}"><title>Grafik garis</title>${g}${lines}${labels}</svg></figure>
     <div class="tp-legend" aria-hidden="true">${legend}</div>`
 }
-const TP_BRAND_COLOR = { Alto: '#154472', Neabeauty: '#2aa4ff', Milkypedia: '#0b6e4f', Trily: '#b87a00' }
+const TP_BRAND_COLOR = { Alto: '#0F4C81', Neabeauty: '#0284C7', Milkypedia: '#047857', Trily: '#B45309' }
 function tpFollowersChart() {
   const f = tpFolSeries()
   if (!f.months.length) return tpEmpty('Belum ada data followers untuk periode ini.')
-  const series = f.brands.map((b) => ({ name: b, color: TP_BRAND_COLOR[b] || '#154472', points: f.months.map((m) => ({ x: m, label: m, y: f.at(b, m) })) }))
+  const series = f.brands.map((b) => ({ name: b, color: TP_BRAND_COLOR[b] || '#0F4C81', points: f.months.map((m) => ({ x: m, label: m, y: f.at(b, m) })) }))
   series.forEach((s) => { s.points = s.points.map((p) => ({ ...p, x: p.x.slice(5) === '' ? p.x : tpMonthLabel(p.x) })) })
   return tpSeriesLine(series.map((s) => ({ ...s, points: s.points })), 720, 300, tpCompact)
 }
@@ -790,30 +790,30 @@ function tpLineChart() {
   let grid = ''
   for (let k = 0; k <= 4; k++) {
     const gy = T + (ph * k) / 4
-    grid += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#d5e8f6"/><text x="${L - 8}" y="${gy + 4}" text-anchor="end" font-size="12" fill="#154472" font-weight="700">${tpCompact(vmax * (1 - k / 4))}</text><text x="${W - R + 8}" y="${gy + 4}" font-size="12" fill="#0b6e4f" font-weight="700">${tpCompact(cmax * (1 - k / 4))}</text>`
+    grid += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#E2E8F0"/><text x="${L - 8}" y="${gy + 4}" text-anchor="end" font-size="12" fill="#0F4C81" font-weight="700">${tpCompact(vmax * (1 - k / 4))}</text><text x="${W - R + 8}" y="${gy + 4}" font-size="12" fill="#047857" font-weight="700">${tpCompact(cmax * (1 - k / 4))}</text>`
   }
   const vP = rows.map((r, i) => `${x(i).toFixed(1)},${yv(r.views).toFixed(1)}`).join(' ')
   const cP = rows.map((r, i) => `${x(i).toFixed(1)},${yc(r.productClicks).toFixed(1)}`).join(' ')
   let dots = '', labels = '', marks = ''
   rows.forEach((r, i) => {
     const cx = x(i)
-    dots += `<circle cx="${cx}" cy="${yv(r.views)}" r="6" fill="#154472" stroke="#fff" stroke-width="2"><title>${tpDayShort(r.date)}: ${tpNum(r.views)} penonton</title></circle>`
-    dots += `<circle cx="${cx}" cy="${yc(r.productClicks)}" r="5.5" fill="#0b6e4f" stroke="#fff" stroke-width="2"><title>${tpDayShort(r.date)}: ${tpNum(r.productClicks)} klik produk</title></circle>`
-    labels += `<text x="${cx}" y="${yv(r.views) - 12}" text-anchor="middle" font-size="12" font-weight="700" fill="#154472">${tpCompact(r.views)}</text>`
-    labels += `<text x="${cx}" y="${H - 18}" text-anchor="middle" font-size="12" fill="#0c3d65" font-weight="700">${tpDayShort(r.date)}</text>`
+    dots += `<circle cx="${cx}" cy="${yv(r.views)}" r="6" fill="#0F4C81" stroke="#fff" stroke-width="2"><title>${tpDayShort(r.date)}: ${tpNum(r.views)} penonton</title></circle>`
+    dots += `<circle cx="${cx}" cy="${yc(r.productClicks)}" r="5.5" fill="#047857" stroke="#fff" stroke-width="2"><title>${tpDayShort(r.date)}: ${tpNum(r.productClicks)} klik produk</title></circle>`
+    labels += `<text x="${cx}" y="${yv(r.views) - 12}" text-anchor="middle" font-size="12" font-weight="700" fill="#0B1F3A">${tpCompact(r.views)}</text>`
+    labels += `<text x="${cx}" y="${H - 18}" text-anchor="middle" font-size="12" fill="#475569" font-weight="700">${tpDayShort(r.date)}</text>`
     if (r.hasIncident) {
       marks += `<g class="tp-mark" role="button" tabindex="0" data-tp-act="discuss" data-mod="live" data-id="${esc(r.id)}" aria-label="Ada insiden pada ${tpDayShort(r.date)}. Tekan untuk membuka diskusi.">
         <title>Ada insiden. Klik untuk membuka diskusi.</title>
-        <polygon points="${cx - 12},${T - 2} ${cx + 12},${T - 2} ${cx},${T + 18}" fill="#f5b301" stroke="#7a4300" stroke-width="1.5"/>
-        <text x="${cx}" y="${T + 9}" text-anchor="middle" font-size="13" font-weight="900" fill="#3a2600">!</text></g>`
+        <polygon points="${cx - 12},${T - 2} ${cx + 12},${T - 2} ${cx},${T + 18}" fill="#F59E0B" stroke="#92400E" stroke-width="1.5"/>
+        <text x="${cx}" y="${T + 9}" text-anchor="middle" font-size="13" font-weight="900" fill="#451A03">!</text></g>`
     }
   })
   return `<figure style="margin:0"><svg class="tp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="lc-t lc-d">
       <title id="lc-t">Penonton dan klik produk per siaran</title>
       <desc id="lc-d">Garis biru tua untuk penonton, garis hijau untuk klik produk. Segitiga kuning menandai siaran dengan insiden.</desc>
-      ${grid}<polyline fill="none" stroke="#154472" stroke-width="3" points="${vP}"/><polyline fill="none" stroke="#0b6e4f" stroke-width="2.5" stroke-dasharray="7 5" points="${cP}"/>
+      ${grid}<polyline fill="none" stroke="#0F4C81" stroke-width="3" points="${vP}"/><polyline fill="none" stroke="#047857" stroke-width="2.5" stroke-dasharray="7 5" points="${cP}"/>
       ${dots}${labels}${marks}</svg></figure>
-    <div class="tp-legend" aria-hidden="true"><span><i style="background:#154472"></i>Penonton (kiri)</span><span><i style="background:#0b6e4f"></i>Klik produk (kanan)</span><span><i style="background:#f5b301"></i>Ada insiden, ketuk untuk diskusi</span></div>`
+    <div class="tp-legend" aria-hidden="true"><span><i style="background:#0F4C81"></i>Penonton (kiri)</span><span><i style="background:#047857"></i>Klik produk (kanan)</span><span><i style="background:#F59E0B"></i>Ada insiden, ketuk untuk diskusi</span></div>`
 }
 function tpFunnelHtml() {
   const a = tpAggLive(tpLive('cur'))
@@ -878,6 +878,7 @@ function tpRefresh() {
   }
   target && target.focus({ preventScroll: true })
   window.scrollTo({ top: y, behavior: 'instant' })
+  if (typeof TP_HELP_UI !== 'undefined' && TP_HELP_UI.open && typeof tpHelpRender === 'function') tpHelpRender()
 }
 function tpScrollPanel() {
   const p = $('#tp-panel'); if (!p) return
@@ -994,14 +995,20 @@ function tpRolePage() {
   return /\/upsociety$/.test(location.hash) ? tpRoleListPage() : tpCompanyPage()
 }
 function tpCompanyPage() {
-  const cards = TP_SUBS.map((s) => s.active
-    ? `<a class="tp-co tp-co--link" href="#/peran/upsociety">
-        <span class="tp-co-mark" aria-hidden="true">${s.mark}</span>
-        <span class="tp-co-body"><strong>${s.name}</strong><span>${s.desc}</span></span>
-        <span class="tp-co-go">Masuk ${ic('ArrowRight', 18)}</span></a>`
-    : `<div class="tp-co" aria-disabled="true">
-        <span class="tp-co-mark" aria-hidden="true">${s.mark}</span>
-        <span class="tp-co-body"><strong>${s.name}</strong><span>${s.desc}</span></span></div>`).join('')
+  const cards = TP_SUBS.map((s) => {
+    const href = s.active ? '#/peran/upsociety' : s.href
+    if (href) {
+      const target = s.ext ? ' target="_blank" rel="noopener noreferrer"' : ''
+      const label = s.linkLabel || (s.active ? 'Masuk' : 'Kunjungi situs')
+      return `<a class="tp-co tp-co--link" href="${esc(href)}"${target}>
+        <span class="tp-co-mark" aria-hidden="true">${esc(s.mark)}</span>
+        <span class="tp-co-body"><strong>${esc(s.name)}</strong>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}</span>
+        <span class="tp-co-go">${esc(label)} ${ic('ArrowRight', 18)}</span></a>`
+    }
+    return `<div class="tp-co" aria-disabled="true">
+        <span class="tp-co-mark" aria-hidden="true">${esc(s.mark)}</span>
+        <span class="tp-co-body"><strong>${esc(s.name)}</strong>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}</span></div>`
+  }).join('')
   return `
   <div class="tp" id="tp-root" ${tpPrefAttrs()}>
     <header class="tp-hero">
@@ -1032,7 +1039,7 @@ function tpRoleListPage() {
         <a class="tp-role" href="#/masuk"><span class="num">1</span><span><strong>Klien (Brand Owner)</strong><span>${TP_KLIEN_DESC}</span></span>${ic('ArrowRight', 20)}</a>
         <a class="tp-role" href="#/masuk/pic"><span class="num">2</span><span><strong>PIC / Pimpinan</strong><span>Masuk dengan username dan kata sandi. Jabatan ditetapkan oleh Direktur.</span></span>${ic('ArrowRight', 20)}</a>
       </div>
-      <p class="tp-sub" style="margin-top:1.5rem">Belum punya akun? <a href="#/daftar">Daftar klien</a> · <a href="#/daftar/pic">Daftar PIC</a></p>
+      <p class="tp-sub" style="margin-top:1.5rem">Belum punya akun? <a href="#/daftar" style="color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px">Daftar klien</a> · <a href="#/daftar/pic" style="color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px">Daftar PIC</a></p>
     </main>
   </div>`
 }

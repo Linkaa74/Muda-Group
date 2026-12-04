@@ -4,38 +4,52 @@ const S = {
   faq: { cat: 'Perusahaan', q: '', open: null },
   range: '3b',
   ups: 0,
+  reviewsAll: false,
 }
 
-const fieldCls = 'w-full rounded-xl border border-transparent bg-[#d9d9d9]/60 px-4 py-3 text-deep outline-none transition placeholder:text-deep/40 focus:border-azure focus:bg-white focus:ring-4 focus:ring-azure/20 mt-2 font-normal'
-const stars = (n, size = 18) => [0, 1, 2, 3, 4].map((i) => ic('Star', size, '', i < n ? 'currentColor' : 'none')).join('')
+const fieldCls = 'mt-1.5 w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F172A] outline-none transition placeholder:text-slate-400 focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/20 font-normal'
+const stars = (n, size = 16) => [0, 1, 2, 3, 4].map((i) => ic('Star', size, '', i < n ? 'currentColor' : 'none')).join('')
+
+const EDITORIAL_IMAGES = {
+  hero: A('hero-team-transparent.png'),
+  about: '/src/assets/images/about_creative_team_1796360889479.jpg',
+  fnb: '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg',
+  beauty: '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg',
+  studio: '/src/assets/images/portfolio_studio_production_1796360890934.jpg',
+}
 
 /* ---------- Beranda ---------- */
 function heroSection() {
   return `
-  <section id="beranda" class="relative overflow-hidden bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] pb-28 pt-40 text-white">
-    <div class="mx-auto grid max-w-[1300px] items-center gap-12 px-6 lg:grid-cols-2">
-      <div>
-        <h1 class="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-          BRAND IS INNOVATION<br /><span class="text-sky">MAKE YOUR BRAND RENOWN</span>
+  <section id="beranda" class="hero-surface overflow-hidden text-white">
+    <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-6 pt-14 lg:grid-cols-12 lg:gap-10 lg:pt-20">
+      <div class="hero-in flex flex-col justify-center pb-4 lg:col-span-6 lg:self-center lg:pb-20">
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">Agensi Pemasaran Digital &amp; Teknologi</p>
+        <h1 class="mt-4 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
+          Brand yang Kuat Dibangun dengan Strategi Terukur
         </h1>
-        <p class="mt-6 max-w-lg text-lg leading-relaxed text-white/85">Agensi pemasaran digital kami membantu bisnis tumbuh dan sukses secara online melalui berbagai layanan seperti SEO, iklan berbayar, media sosial, dan pembuatan konten.</p>
-        <div class="mt-9 flex flex-wrap gap-4">
-          ${gradBtn('#kontak', 'Mulai Booking Jasa')}
-          <a href="#portofolio" class="inline-flex items-center gap-2 rounded-full border-2 border-white/40 px-7 py-3.5 font-bold transition hover:border-white hover:bg-white/10">Lihat Portofolio ${ic('ArrowRight', 18)}</a>
+        <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+          Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center gap-4">
+          ${heroPrimaryBtn('#kontak', 'Mulai Booking Jasa')}
+          <a href="#portofolio" class="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50 hover:bg-white/10">Lihat Portofolio ${ic('ArrowRight', 16)}</a>
         </div>
       </div>
-      <div class="relative mx-auto aspect-square w-full max-w-[520px]">
-        <img src="${A('422b6.svg')}" alt="" class="absolute inset-0 size-full" />
-        <img src="${A('97049.svg')}" alt="" class="absolute inset-0 size-full" />
-        <img src="${A('hero-tim.jpg')}" data-fallback="${A('e73e1.webp')}" onerror="this.onerror=null;this.src=this.dataset.fallback" alt="Tim Muda Group" class="absolute inset-[6%] size-[88%] rounded-full object-cover" />
+      <div class="hero-in-delay relative flex items-end justify-center lg:col-span-6">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(circle_at_50%_55%,rgba(56,189,248,0.22),transparent_68%)]"></div>
+        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye brand" class="relative z-10 mx-auto max-h-[420px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[470px] lg:max-h-[500px]" />
       </div>
     </div>
-    <div class="relative z-10 mx-auto mt-20 max-w-[1300px] px-6">
-      <p class="mb-6 text-center text-sm font-bold uppercase tracking-widest text-white/70">Dipercaya oleh mitra kami</p>
-      <div class="logo-strip overflow-hidden rounded-3xl bg-white py-4 shadow-2xl [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
-        <div class="marquee-track">
-          ${[...clients, ...clients].map((c) => `<span aria-hidden="true" class="mx-3 grid h-20 w-36 shrink-0 place-items-center rounded-2xl p-3"><img loading="lazy" decoding="async" src="${A(c)}" alt="" class="h-14 w-auto max-w-full object-contain" /></span>`).join('')}
-        </div>
+    <div class="border-y border-slate-200 bg-white py-8 text-[#0F172A]">
+      <div class="mx-auto max-w-[1200px] px-6">
+        <p class="mb-5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Dipercaya oleh brand dan mitra kami</p>
+        <ul class="grid grid-cols-2 items-center justify-items-center gap-6 sm:grid-cols-4 lg:grid-cols-7">
+          ${clients.map((c) => `
+            <li class="flex h-14 w-full items-center justify-center rounded-lg px-2">
+              <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(c)}" alt="Logo mitra Muda Group" class="max-h-10 w-auto max-w-full object-contain opacity-90 transition hover:opacity-100" />
+            </li>`).join('')}
+        </ul>
       </div>
     </div>
   </section>`
@@ -43,93 +57,132 @@ function heroSection() {
 
 function reviewCard(r) {
   return `
-  <figure class="w-[250px] shrink-0 rounded-2xl border border-mist bg-white p-4 shadow-sm">
-    <div class="flex text-[#f5b301]">${stars(r.rating, 14)}</div>
-    <blockquote class="mt-2 text-[13px] leading-snug text-deep/85">"${esc(r.text)}"</blockquote>
-    <figcaption class="mt-3 flex items-center gap-2.5">
-      <span class="grid size-8 place-items-center rounded-full bg-gradient-to-br from-sky to-azure text-sm font-bold text-white">${esc(r.name[0])}</span>
-      <span><span class="block text-xs font-bold text-deep">${esc(r.name)}</span><span class="block text-[11px] text-deep/60">${esc(r.role)}</span></span>
+  <figure class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
+    <div>
+      <div class="flex items-center gap-1 text-amber-500" aria-label="${r.rating} dari 5 bintang">${stars(r.rating, 15)}</div>
+      <blockquote class="mt-4 text-sm leading-relaxed text-slate-700">"${esc(r.text)}"</blockquote>
+    </div>
+    <figcaption class="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4">
+      <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#EFF6FF] font-display text-sm font-bold text-[#0F4C81]">${esc(r.name[0])}</span>
+      <div class="min-w-0">
+        <p class="truncate text-sm font-semibold text-[#0B1F3A]">${esc(r.name)}</p>
+        <p class="truncate text-xs text-slate-500">${esc(r.role)}</p>
+      </div>
     </figcaption>
   </figure>`
 }
 
-/* Ulasan memakai gaya gerak yang sama dengan logo mitra (marquee halus, jeda saat disentuh) */
-function reviewMarquee() {
-  const rows = [reviews.slice(0, 5), reviews.slice(5)]
+function reviewGrid() {
+  const shown = S.reviewsAll ? reviews : reviews.slice(0, 3)
   return `
-  <div class="space-y-3 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-    ${rows.map((row, i) => `
-      <div class="marquee-track ${i === 0 ? '' : 'marquee-reverse'}">
-        ${[...row, ...row].map(reviewCard).join('')}
-      </div>`).join('')}
+  <div id="reviews-wrap">
+    <div class="grid gap-5 md:grid-cols-3">${shown.map(reviewCard).join('')}</div>
+    <div class="mt-6 text-center">
+      <button type="button" data-act="reviews-toggle" class="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] transition hover:border-[#0F4C81] hover:bg-slate-50">
+        ${S.reviewsAll ? 'Tampilkan lebih ringkas' : `Lihat semua ulasan (${reviews.length})`}
+      </button>
+    </div>
   </div>`
 }
 
 function aboutSection() {
-  /* Anak perusahaan: tanpa kotak latar; logo tampil langsung. Tata letak 3 atas + 2 bawah (lihat .sub-grid di look.css). */
   const subCards = subsidiaries.map((s) => {
+    const isUps = s.name === 'Upsociety'
+    const href = isUps ? '#/upsociety' : s.href
+    const linkLabel = isUps ? 'Lihat portofolio' : s.linkLabel
     const mark = s.logo
-      ? `<img loading="lazy" decoding="async" src="${A(s.logo)}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-7'} w-auto max-w-full object-contain" />`
-      : `<span class="sub-text font-display font-extrabold text-navy">${esc(s.text)}</span>`
-    const link = s.href
-      ? `<a href="${s.href}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-azure hover:underline">${esc(s.linkLabel)} ${ic('ArrowRight', 12)}</a>`
+      ? `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(s.logo)}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-6'} w-auto max-w-full object-contain" />`
+      : `<span class="sub-text font-display font-bold text-[#0B1F3A]">${esc(s.text)}</span>`
+    const link = href
+      ? `<a href="${href}" ${s.ext ? 'target="_blank" rel="noopener noreferrer"' : ''} class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(linkLabel)} ${ic('ArrowRight', 12)}</a>`
       : ''
     return `
-      <li class="sub-card flex flex-col items-center rounded-2xl border border-mist bg-mist/50 p-4 text-center transition hover:-translate-y-1 hover:shadow-lg">
+      <li class="sub-card flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-slate-300">
         <span class="sub-mark grid place-items-center">${mark}</span>
-        <p class="mt-3 font-display text-base font-extrabold text-navy">${esc(s.name)}</p>
-        ${s.desc ? `<p class="mt-1 text-sm leading-relaxed text-deep/80">${esc(s.desc)}</p>` : ''}
+        <p class="mt-2.5 font-display text-sm font-bold text-[#0B1F3A]">${esc(s.name)}</p>
+        ${s.desc ? `<p class="mt-1 text-xs leading-relaxed text-slate-600">${esc(s.desc)}</p>` : ''}
         ${link}
       </li>`
   }).join('')
   return `
-  <section id="tentang" class="bg-white py-24">
-    <div class="mx-auto max-w-[1300px] px-6">
-      ${sectionTitle('ABOUT US')}
-      <div class="grid items-start gap-12 lg:grid-cols-2">
-        <div class="relative lg:sticky lg:top-28">
-          <div class="absolute -inset-4 rounded-[3rem] bg-gradient-to-br from-mist to-sky/40"></div>
-          <img loading="lazy" decoding="async" src="${A('4513c.webp')}" alt="Tim Muda Group sedang berdiskusi" class="relative aspect-[4/3] w-full rounded-[2.5rem] object-cover shadow-xl" />
+  <section id="tentang" class="bg-white py-20 lg:py-24">
+    <div class="mx-auto max-w-[1200px] px-6">
+      ${sectionTitle('Tentang Muda Group', 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.', 'Profil Perusahaan')}
+      <div class="grid items-start gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-5">
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${EDITORIAL_IMAGES.about}" alt="Tim Muda Group meninjau panduan brand dan materi produksi" class="aspect-[4/3] w-full object-cover" />
+          </div>
+          <div class="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-6">
+            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#0284C7]">Visi Perusahaan</p>
+            <p class="mt-2 text-sm leading-relaxed text-slate-700">${VISI}</p>
+          </div>
         </div>
-        <div class="space-y-8">
-          <div class="rounded-3xl border border-mist bg-gradient-to-br from-white to-mist/60 p-7 shadow-sm">
-            <div class="mb-4 flex items-center gap-3"><span class="rounded-full bg-ocean px-3 py-1 text-xs font-bold text-white">Visi</span></div>
-            <p class="leading-relaxed text-deep/85">${VISI}</p>
+        <div class="lg:col-span-7">
+          <div class="mb-4 flex items-baseline justify-between gap-4">
+            <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Anak Perusahaan &amp; Entitas</h3>
+            <span class="text-xs text-slate-500">Ekosistem layanan terintegrasi</span>
           </div>
-          <div>
-            <p class="mb-4 text-sm font-bold uppercase tracking-widest text-ocean">Anak perusahaan &amp; entitas</p>
-            <ul class="sub-grid">${subCards}</ul>
-          </div>
+          <ul class="sub-grid">${subCards}</ul>
         </div>
       </div>
-      <div class="mt-16">
-        <div class="mb-6 text-center">
-          <h3 class="font-display text-2xl font-extrabold text-navy sm:text-3xl">Apa Kata Mereka</h3>
-          <p class="mt-3 flex flex-wrap items-center justify-center gap-2 text-deep/70">
-            <span class="font-display text-2xl font-extrabold text-navy">4,9</span>
-            <span class="flex text-[#f5b301]">${stars(5, 16)}</span>
-            <span>dari 5 bintang</span>
-          </p>
+      <div class="mt-20 border-t border-slate-200 pt-16">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Testimoni Klien</p>
+            <h3 class="mt-1 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Apa Kata Mereka</h3>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-slate-600">
+            <span class="font-mono text-2xl font-bold tabular-nums text-[#0B1F3A]">4,9</span>
+            <span class="flex text-amber-500" aria-hidden="true">${stars(5, 16)}</span>
+            <span>dari 5,0 bintang</span>
+          </div>
         </div>
+        ${reviewGrid()}
       </div>
     </div>
-    ${reviewMarquee()}
   </section>`
 }
 
 function servicesSection() {
+  const slugMap = {
+    Agency: 'creative-digital-agency',
+    Platform: 'digital-platform',
+    Event: 'media-sosial-konten',
+  }
+  const primary = homeServices.slice(0, 3)
+  const secondary = homeServices.slice(3)
   return `
-  <section id="layanan" class="bg-mist/50 py-24">
-    <div class="mx-auto max-w-[1300px] px-6">
-      ${sectionTitle('OUR SERVICE', 'Pilih layanan yang paling sesuai dengan kebutuhan brand Anda.')}
-      <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-        ${homeServices.map((s) => `
-          <article class="flex flex-col rounded-3xl bg-white p-7 shadow-md transition duration-300 hover:-translate-y-2 hover:shadow-2xl">
-            <span class="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky to-azure text-white">${ic(s.icon, 26)}</span>
-            <h3 class="mt-5 font-display text-xl font-extrabold text-deep">${esc(s.title)}</h3>
-            <p class="mt-2 leading-relaxed text-deep/80">${esc(s.desc)}</p>
-            ${s.items ? `<ul class="mt-4 space-y-2 text-sm text-deep/80">${s.items.map((i) => `<li class="flex gap-2">${ic('Check', 14, 'mt-1 shrink-0 text-azure')}<span>${esc(i)}</span></li>`).join('')}</ul>` : ''}
-            ${s.href ? `<a href="${s.href}" target="_blank" rel="noopener noreferrer" class="mt-auto pt-5 inline-flex items-center gap-1 text-sm font-bold text-azure hover:underline">${esc(s.linkLabel)} ${ic('ArrowRight', 12)}</a>` : ''}
+  <section id="layanan" class="border-y border-slate-200 bg-[#F8FAFC] py-20 lg:py-24">
+    <div class="mx-auto max-w-[1200px] px-6">
+      ${sectionTitle('Layanan Kami', 'Pilih solusi pemasaran digital, platform, atau produksi media sesuai tahap pertumbuhan brand Anda.', 'Kapabilitas')}
+      <div class="grid gap-6 lg:grid-cols-3">
+        ${primary.map((s, idx) => {
+          const slug = slugMap[s.title]
+          return `
+          <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-7 transition hover:border-slate-300">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs font-bold tabular-nums text-[#0284C7]">0${idx + 1}.</span>
+              <span class="grid size-10 place-items-center rounded-lg bg-[#EFF6FF] text-[#0F4C81]">${ic(s.icon, 20)}</span>
+            </div>
+            <h3 class="mt-5 font-display text-xl font-bold text-[#0B1F3A]">${esc(s.title)}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
+            ${s.items ? `<ul class="mt-5 flex-1 space-y-2 border-t border-slate-100 pt-5 text-sm text-slate-700">${s.items.slice(0, 6).map((i) => `<li class="flex items-start gap-2.5">${ic('Check', 15, 'mt-0.5 shrink-0 text-[#0284C7]')}<span>${esc(i)}</span></li>`).join('')}${s.items.length > 6 ? `<li class="text-xs font-medium text-slate-500">+ ${s.items.length - 6} cakupan layanan lainnya</li>` : ''}</ul>` : ''}
+            ${slug ? `<a href="#/layanan/${slug}" class="mt-6 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-[#0F4C81] hover:underline">Lihat detail layanan ${ic('ArrowRight', 14)}</a>` : ''}
+          </article>`
+        }).join('')}
+      </div>
+      <div class="mt-6 grid gap-6 md:grid-cols-3">
+        ${secondary.map((s) => `
+          <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
+            <div>
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[#0F4C81]">${ic(s.icon, 18)}</span>
+                <h3 class="font-display text-base font-bold text-[#0B1F3A]">${esc(s.title)}</h3>
+              </div>
+              <p class="mt-3 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
+            </div>
+            ${s.href ? `<a href="${s.href}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(s.linkLabel)} ${ic('ArrowRight', 12)}</a>` : ''}
           </article>`).join('')}
       </div>
     </div>
@@ -137,50 +190,128 @@ function servicesSection() {
 }
 
 function portfolioSection() {
-  const tiles = portfolioMedia.map((m) => {
-    const label = m.type === 'video' ? 'Video' : 'Foto'
-    if (m.src) {
-      const media = m.type === 'video'
-        ? `<video controls preload="none" class="aspect-video w-full bg-navy object-cover" src="${A(m.src)}" aria-label="${esc(m.alt)}"></video>`
-        : `<img loading="lazy" decoding="async" src="${A(m.src)}" alt="${esc(m.alt)}" class="aspect-[4/5] w-full object-cover transition duration-500 group-hover:scale-105" />`
-      return `<figure class="group overflow-hidden rounded-3xl bg-white shadow-md">${media}</figure>`
-    }
-    return `
-      <div class="grid aspect-[4/5] place-items-center rounded-3xl border-2 border-dashed border-azure/40 bg-white/70 p-6 text-center">
-        <div>
-          <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky to-azure text-white">${ic(m.type === 'video' ? 'Video' : 'Image', 26)}</span>
-          <p class="mt-4 font-display text-xl font-extrabold text-navy">Segera hadir</p>
-          <p class="mt-1 text-sm text-deep/70">${label} portofolio UPSociety</p>
-        </div>
-      </div>`
-  }).join('')
+  const mediaList = portfolioMedia.filter((m) => !!m.src)
+  const showcases = [
+    {
+      img: EDITORIAL_IMAGES.fnb,
+      title: 'Kampanye Konten & Edukasi F&B',
+      client: 'Milkypedia',
+      meta: 'Minuman & Kuliner · Konten Edukasi & Visual',
+      href: '#/portofolio/milkypedia',
+    },
+    {
+      img: EDITORIAL_IMAGES.beauty,
+      title: 'Identitas Visual & Tutorial Produk',
+      client: 'Neabeauty',
+      meta: 'Kecantikan · Strategi Konten & Testimoni',
+      href: '#/portofolio/neabeauty',
+    },
+    {
+      img: EDITORIAL_IMAGES.studio,
+      title: 'Produksi Video & Live Streaming Studio',
+      client: 'UPSociety Studio',
+      meta: 'Social Media Specialist · Portofolio 2025',
+      href: '#/upsociety',
+    },
+  ]
   return `
-  <section id="portofolio" class="bg-mist/50 py-24">
-    <div class="mx-auto max-w-[1300px] px-6">
-      ${sectionTitle('PORTOFOLIO', 'Kumpulan foto dan video dari karya UPSociety.')}
-      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">${tiles}</div>
+  <section id="portofolio" class="bg-white py-20 lg:py-24">
+    <div class="mx-auto max-w-[1200px] px-6">
+      ${sectionTitle('Portofolio & Studi Kasus', 'Eksplorasi produksi visual dan laporan perkembangan awareness dari brand yang bekerja sama dengan kami.', 'Karya Pilihan')}
+      <div class="grid gap-6 lg:grid-cols-12">
+        ${showcases.map((s, i) => `
+          <a href="${s.href}" class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 ${i === 2 ? 'lg:col-span-6' : 'lg:col-span-3'}">
+            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.img}" alt="${esc(s.title)}" class="h-72 w-full object-cover transition duration-500 group-hover:scale-[1.03] lg:h-80" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/30 to-transparent"></div>
+            <div class="absolute inset-x-0 bottom-0 p-5 text-white">
+              <p class="text-xs font-medium text-slate-200">${esc(s.meta)}</p>
+              <h3 class="mt-1 font-display text-lg font-bold leading-snug text-white">${esc(s.title)}</h3>
+              <span class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#38BDF8]">Buka studi kasus ${ic('ArrowRight', 13)}</span>
+            </div>
+          </a>`).join('')}
+      </div>
+
+      ${mediaList.length ? `
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          ${mediaList.map((m) => `
+            <figure class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              ${m.type === 'video'
+                ? `<video controls preload="none" class="aspect-video w-full bg-[#0B1F3A] object-cover" src="${A(m.src)}" aria-label="${esc(m.alt)}"></video>`
+                : `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(m.src)}" alt="${esc(m.alt)}" class="aspect-[4/3] w-full object-cover" />`}
+            </figure>`).join('')}
+        </div>` : ''}
+
+      <div class="mt-12">
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Studi Kasus Brand</h3>
+          <span class="text-xs text-slate-500">Pilih brand untuk melihat metrik &amp; grafik awareness</span>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          ${brands.map((b) => `
+            <a href="#/portofolio/${b.slug}" class="group flex flex-col justify-between rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 transition hover:border-[#0F4C81] hover:bg-white">
+              <div>
+                <div class="flex items-center justify-between gap-4">
+                  <div class="grid h-12 w-28 place-items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5">
+                    <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(b.logo)}" alt="Logo ${esc(b.name)}" class="max-h-8 w-auto object-contain" />
+                  </div>
+                  <span class="text-xs font-medium text-slate-500">${esc(b.handle)}</span>
+                </div>
+                <h4 class="mt-4 font-display text-base font-bold text-[#0B1F3A] group-hover:text-[#0F4C81]">${esc(b.name)}</h4>
+                <p class="mt-0.5 text-xs text-slate-500">${esc(b.category)}</p>
+                <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">${esc(b.about)}</p>
+              </div>
+              <span class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#0F4C81]">Lihat data performa ${ic('ArrowRight', 13)}</span>
+            </a>`).join('')}
+        </div>
+      </div>
     </div>
   </section>`
 }
 
 function clientFormSection() {
   return `
-  <section id="kontak" class="bg-white py-24">
-    <div class="mx-auto max-w-3xl px-6">
-      ${sectionTitle('CLIENT FORM', 'Ceritakan kebutuhan Anda, tim kami akan menghubungi dalam 1x24 jam.')}
-      <form id="contact-form" class="relative overflow-hidden rounded-[2rem] border border-mist bg-white p-8 shadow-xl sm:p-10">
-        <h3 class="mb-6 text-center font-display text-2xl font-extrabold text-deep">Hubungi Kami</h3>
-        <div class="grid gap-5 sm:grid-cols-2">
-          <label class="block text-sm font-bold">Nama Depan<input required name="first" placeholder="Budi" class="${fieldCls}" /></label>
-          <label class="block text-sm font-bold">Nama Belakang<input required name="last" placeholder="Santoso" class="${fieldCls}" /></label>
+  <section id="kontak" class="border-t border-slate-200 bg-[#F8FAFC] py-20 lg:py-24">
+    <div class="mx-auto grid max-w-[1200px] gap-12 px-6 lg:grid-cols-12">
+      <div class="flex flex-col justify-between lg:col-span-5">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Hubungi Kami</p>
+          <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-[#0B1F3A] sm:text-4xl">Diskusikan Kebutuhan Brand Anda</h2>
+          <p class="mt-4 text-base leading-relaxed text-slate-600">Ceritakan target kampanye atau kebutuhan pengelolaan media sosial bisnis Anda. Tim kami merespons dalam 1x24 jam kerja.</p>
+          <dl class="mt-8 space-y-4 border-t border-slate-200 pt-6 text-sm">
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Email Resmi</dt>
+              <dd class="mt-1 font-semibold text-[#0B1F3A]"><a href="mailto:${company.email}" class="hover:text-[#0F4C81] hover:underline">${company.email}</a></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">WhatsApp &amp; Telepon</dt>
+              <dd class="mt-1 font-mono font-semibold tabular-nums text-[#0B1F3A]"><a href="tel:${company.wa}" class="hover:text-[#0F4C81] hover:underline">${company.phone}</a></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kantor Pusat</dt>
+              <dd class="mt-1 text-slate-700">${company.address}</dd>
+            </div>
+          </dl>
         </div>
-        <label class="mt-5 block text-sm font-bold">Email<input required type="email" name="email" placeholder="nama@perusahaan.com" class="${fieldCls}" /></label>
-        <label class="mt-5 block text-sm font-bold">Bidang Usaha Anda<input name="industry" placeholder="Contoh: Kuliner, Pendidikan" class="${fieldCls}" /></label>
-        <label class="mt-5 block text-sm font-bold">Pesan<textarea name="message" rows="4" placeholder="Tulis pesan Anda..." class="${fieldCls} resize-none"></textarea></label>
-        <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        <button type="submit" id="cf-btn" class="mt-8 w-full rounded-full bg-gradient-to-r from-sky to-azure py-4 font-bold text-white shadow-lg shadow-cyan/30 transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60">Kirim Pesan</button>
-        <div id="cf-status" aria-live="polite"></div>
-      </form>
+        <div class="mt-8">
+          <a href="#/kontak" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F4C81] hover:underline">Lihat alamat cabang Surabaya &amp; Malang ${ic('ArrowRight', 14)}</a>
+        </div>
+      </div>
+      <div class="lg:col-span-7">
+        <form id="contact-form" class="relative rounded-2xl border border-slate-200 bg-white p-7 sm:p-9">
+          <h3 class="font-display text-xl font-bold text-[#0B1F3A]">Formulir Klien</h3>
+          <p class="mt-1 text-sm text-slate-500">Isi data singkat di bawah ini untuk menjadwalkan konsultasi.</p>
+          <div class="mt-6 grid gap-4 sm:grid-cols-2">
+            <label class="block text-xs font-semibold text-[#0B1F3A]">Nama Depan<input required name="first" placeholder="Budi" class="${fieldCls}" /></label>
+            <label class="block text-xs font-semibold text-[#0B1F3A]">Nama Belakang<input required name="last" placeholder="Santoso" class="${fieldCls}" /></label>
+          </div>
+          <label class="mt-4 block text-xs font-semibold text-[#0B1F3A]">Email<input required type="email" name="email" placeholder="nama@perusahaan.com" class="${fieldCls}" /></label>
+          <label class="mt-4 block text-xs font-semibold text-[#0B1F3A]">Bidang Usaha<input name="industry" placeholder="Contoh: Kuliner, Kecantikan, Pendidikan" class="${fieldCls}" /></label>
+          <label class="mt-4 block text-xs font-semibold text-[#0B1F3A]">Pesan &amp; Kebutuhan<textarea name="message" rows="4" placeholder="Ceritakan target atau layanan yang Anda butuhkan..." class="${fieldCls} resize-none"></textarea></label>
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-0 w-0 opacity-0" />
+          <button type="submit" id="cf-btn" class="mt-6 inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-[#0F4C81] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#0B3B66] disabled:opacity-60">Kirim Pesan</button>
+          <div id="cf-status" aria-live="polite"></div>
+        </form>
+      </div>
     </div>
   </section>`
 }
@@ -192,13 +323,13 @@ function homePage() {
 /* ---------- FAQ ---------- */
 function faqItem(f, i, open) {
   return `
-  <div data-faq="${i}" class="border-b border-black/70">
-    <button data-act="faq-toggle" data-i="${i}" aria-expanded="${open}" class="group flex w-full items-center justify-between gap-6 py-4 text-left">
-      <span data-faq-q class="text-lg transition-colors group-hover:text-azure ${open ? 'font-bold text-azure' : 'text-ocean'}">${esc(f.q)}</span>
-      <span data-faq-icon class="grid size-9 shrink-0 place-items-center rounded-full border-2 border-[#2f93e5] text-[#2f93e5] transition duration-300 group-hover:bg-[#2f93e5] group-hover:text-white ${open ? 'rotate-180 bg-[#2f93e5] text-white' : ''}">${ic('ChevronDown', 18)}</span>
+  <div data-faq="${i}" class="border-b border-slate-200">
+    <button type="button" data-act="faq-toggle" data-i="${i}" aria-expanded="${open}" class="group flex min-h-[56px] w-full items-center justify-between gap-6 py-4 text-left">
+      <span data-faq-q class="text-base font-semibold transition-colors group-hover:text-[#0F4C81] ${open ? 'text-[#0F4C81]' : 'text-[#0B1F3A]'}">${esc(f.q)}</span>
+      <span data-faq-icon class="grid size-8 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 transition duration-200 group-hover:border-[#0F4C81] group-hover:text-[#0F4C81] ${open ? 'rotate-180 bg-[#0F4C81] text-white border-[#0F4C81]' : ''}">${ic('ChevronDown', 16)}</span>
     </button>
-    <div data-faq-panel class="grid transition-all duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}">
-      <p class="overflow-hidden pr-14 leading-relaxed text-deep/80"><span class="block pb-5">${esc(f.a)}</span></p>
+    <div data-faq-panel class="grid transition-all duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}">
+      <p class="overflow-hidden pr-12 text-sm leading-relaxed text-slate-600"><span class="block pb-5">${esc(f.a)}</span></p>
     </div>
   </div>`
 }
@@ -207,34 +338,38 @@ function faqBody() {
   const term = S.faq.q.trim().toLowerCase()
   const list = faqs.map((f, i) => ({ f, i })).filter(({ f }) => (term ? (f.q + f.a).toLowerCase().includes(term) : f.cat === S.faq.cat))
   return `
-  <div class="grid gap-4 sm:grid-cols-3">
+  <div class="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist" aria-label="Kategori FAQ">
     ${faqCategories.map((c) => `
-      <button data-act="faq-cat" data-id="${c.id}" class="border-4 px-4 py-3 font-bold text-white transition hover:-translate-y-0.5 ${S.faq.cat === c.id && !term ? 'border-sky bg-[#2f93e5]' : 'border-transparent bg-[#2f93e5]/70 hover:border-sky/60 hover:bg-[#2f93e5]'}">${c.label}</button>`).join('')}
+      <button type="button" role="tab" aria-selected="${S.faq.cat === c.id && !term}" data-act="faq-cat" data-id="${c.id}" class="min-h-[40px] whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition ${S.faq.cat === c.id && !term ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-[#0B1F3A]'}">${c.label}</button>`).join('')}
   </div>
-  <div class="mx-auto mt-14 max-w-4xl">
-    <h2 class="text-4xl font-bold text-ocean">What's the fuss?</h2>
-    <p class="mb-6 text-ocean">${term ? `${list.length} hasil untuk "${esc(S.faq.q)}"` : 'Apakah pertanyaan ini yang anda cari?'}</p>
-    ${list.length === 0 ? '<p class="py-8 text-deep/70">Tidak ada pertanyaan yang cocok. Coba kata kunci lain atau <a href="#kontak" class="font-bold text-azure underline">hubungi kami</a>.</p>' : ''}
+  <div class="mt-8 rounded-2xl border border-slate-200 bg-white px-6 py-4 sm:px-8">
+    <p class="border-b border-slate-200 py-3 text-xs font-medium text-slate-500">${term ? `${list.length} hasil untuk "${esc(S.faq.q)}"` : `Menampilkan ${list.length} pertanyaan umum`}</p>
+    ${list.length === 0 ? '<p class="py-8 text-sm text-slate-600">Tidak ada pertanyaan yang cocok. Coba kata kunci lain atau <a href="#kontak" class="font-semibold text-[#0F4C81] underline">hubungi kami</a>.</p>' : ''}
     ${list.map(({ f, i }) => faqItem(f, i, S.faq.open === i)).join('')}
   </div>`
 }
 
 function faqPage() {
   return `
-  <section class="bg-[#2e3e4d] px-6 pb-14 pt-36 text-center text-white">
-    <a href="#beranda" class="mx-auto mb-6 flex w-fit items-center gap-2 rounded-full border border-white/30 px-5 py-2 text-sm font-bold text-white transition hover:-translate-x-1 hover:border-sky hover:bg-white/10">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
-    <h1 class="font-['Passion_One'] text-5xl uppercase tracking-wide sm:text-7xl lg:text-8xl">Tanyakan kepada FAQ</h1>
-    <p class="mx-auto mt-3 max-w-2xl text-white/90">Temukan jawaban atas pertanyaan yang paling sering diajukan seputar layanan, paket, dan kerja sama dengan Muda Group.</p>
-    <label class="relative mx-auto mt-6 block max-w-2xl">
-      <span class="absolute left-5 top-1/2 -translate-y-1/2 text-white">${ic('Search', 20)}</span>
-      <input id="faq-q" value="" placeholder="Cari pertanyaan..." aria-label="Cari pertanyaan" class="w-full rounded-full bg-ocean py-3.5 pl-13 pr-6 text-white outline-none transition placeholder:text-white/60 focus:ring-4 focus:ring-sky/40" />
-    </label>
+  <section class="hero-surface px-6 pb-16 pt-16 text-white">
+    <div class="mx-auto max-w-4xl text-center">
+      ${backLinkDark('#beranda')}
+      <h1 class="font-display text-3xl font-bold tracking-tight sm:text-5xl">Pertanyaan yang Sering Diajukan</h1>
+      <p class="mx-auto mt-3 max-w-2xl text-base text-slate-300">Temukan jawaban seputar layanan, paket kerja sama UMKM, korporasi, hingga skema white-label agensi.</p>
+      <label class="relative mx-auto mt-7 block max-w-xl">
+        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">${ic('Search', 18)}</span>
+        <input id="faq-q" value="" placeholder="Cari pertanyaan atau kata kunci..." aria-label="Cari pertanyaan" class="min-h-[48px] w-full rounded-xl border border-white/15 bg-white/10 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-300 focus:border-[#38BDF8] focus:bg-white/15" />
+      </label>
+    </div>
   </section>
-  <section class="mx-auto max-w-5xl px-6 py-12">
+  <section class="mx-auto max-w-4xl px-6 py-12">
     <div id="faq-body">${faqBody()}</div>
-    <div class="mt-14 rounded-3xl bg-mist p-8 text-center">
-      <p class="font-display text-xl font-extrabold text-navy">Belum menemukan jawabannya?</p>
-      ${gradBtn('#kontak', 'Hubungi Kami', 'mt-4')}
+    <div class="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <div>
+        <p class="font-display text-lg font-bold text-[#0B1F3A]">Belum menemukan jawaban yang Anda cari?</p>
+        <p class="mt-0.5 text-sm text-slate-600">Tim kami siap menjelaskan skema kerja sama yang paling sesuai.</p>
+      </div>
+      ${gradBtn('#kontak', 'Hubungi Kami')}
     </div>
   </section>`
 }
@@ -245,63 +380,67 @@ function serviceDetail(slug) {
   if (!sv) return notFound('Layanan tidak ditemukan', 'Halaman yang Anda cari tidak tersedia. Silakan pilih layanan dari beranda.', '#layanan')
   const others = services.filter((x) => x.slug !== sv.slug)
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-20 pt-36 text-white">
-    <div class="mx-auto max-w-[1300px]">
+  <section class="hero-surface px-6 pb-16 pt-14 text-white">
+    <div class="mx-auto max-w-[1200px]">
       ${backLinkDark('#layanan')}
-      <div class="grid items-center gap-10 lg:grid-cols-2">
-        <div>
-          <p class="text-sm font-bold uppercase tracking-widest text-sky">Layanan Kami</p>
-          <h1 class="mt-3 font-display text-4xl font-extrabold leading-tight sm:text-5xl">${sv.title}</h1>
-          <p class="mt-5 max-w-xl text-lg leading-relaxed text-white/85">${sv.intro}</p>
-          <div class="mt-8 flex flex-wrap gap-4">${gradBtn('#kontak', 'Mulai Booking Jasa')}</div>
+      <div class="grid items-center gap-10 lg:grid-cols-12">
+        <div class="lg:col-span-7">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Layanan Muda Group</p>
+          <h1 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl">${sv.title}</h1>
+          <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">${sv.intro}</p>
+          <div class="mt-7 flex flex-wrap gap-3">${heroPrimaryBtn('#kontak', 'Mulai Booking Jasa')}</div>
         </div>
-        <div class="relative aspect-[431/205] overflow-hidden rounded-3xl border-4 border-white/20 shadow-2xl">
-          <img src="${A('fce45.webp')}" alt="${esc(sv.title)}" style="top:${sv.top}" class="absolute left-0 h-[377%] w-full max-w-none" />
+        <div class="lg:col-span-5">
+          <div class="relative aspect-[431/205] overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
+            <img referrerpolicy="no-referrer" src="${A('fce45.webp')}" alt="${esc(sv.title)}" style="top:${sv.top}" class="absolute left-0 h-[377%] w-full max-w-none" />
+          </div>
         </div>
       </div>
     </div>
   </section>
-  <section class="mx-auto max-w-[1300px] px-6 py-16">
+  <section class="mx-auto max-w-[1200px] px-6 py-14">
     <div class="grid gap-4 sm:grid-cols-2">
-      <div class="rounded-3xl bg-mist p-6"><p class="text-xs font-bold uppercase tracking-widest text-ocean">Cocok untuk</p><p class="mt-2 font-bold text-deep">${sv.forWho}</p></div>
-      <div class="rounded-3xl bg-mist p-6"><p class="text-xs font-bold uppercase tracking-widest text-ocean">Estimasi durasi</p><p class="mt-2 font-bold text-deep">${sv.duration}</p></div>
+      <div class="rounded-xl border border-slate-200 bg-white p-6"><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cocok Untuk</p><p class="mt-1.5 font-semibold text-[#0B1F3A]">${sv.forWho}</p></div>
+      <div class="rounded-xl border border-slate-200 bg-white p-6"><p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Estimasi Durasi</p><p class="mt-1.5 font-mono font-bold tabular-nums text-[#0B1F3A]">${sv.duration}</p></div>
     </div>
-    <h2 class="mb-8 mt-16 font-display text-3xl font-extrabold text-navy sm:text-4xl">Cakupan Layanan</h2>
-    <div class="grid gap-6 md:grid-cols-2">
+    <h2 class="mb-6 mt-14 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Cakupan Layanan</h2>
+    <div class="grid gap-5 md:grid-cols-2">
       ${sv.scope.map((c, i) => `
-        <article class="group rounded-3xl border border-mist bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
-          <span class="grid size-11 place-items-center rounded-full bg-gradient-to-r from-sky to-azure font-bold text-white">${i + 1}</span>
-          <h3 class="mt-4 font-display text-xl font-extrabold text-deep">${c.title}</h3>
-          <p class="mt-2 leading-relaxed text-deep/80">${c.text}</p>
+        <article class="rounded-xl border border-slate-200 bg-white p-6">
+          <span class="font-mono text-xs font-bold tabular-nums text-[#0284C7]">0${i + 1}.</span>
+          <h3 class="mt-2 font-display text-lg font-bold text-[#0B1F3A]">${c.title}</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-600">${c.text}</p>
         </article>`).join('')}
     </div>
-    <h2 class="mb-8 mt-16 font-display text-3xl font-extrabold text-navy sm:text-4xl">Alur Kerja</h2>
-    <ol class="grid gap-6 md:grid-cols-4">
+    <h2 class="mb-6 mt-14 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Alur Kerja</h2>
+    <ol class="grid gap-4 md:grid-cols-4">
       ${sv.steps.map((st, i) => `
-        <li class="relative rounded-3xl bg-gradient-to-b from-navy to-ocean p-6 text-white">
-          <span class="font-display text-4xl font-extrabold text-sky">0${i + 1}</span>
-          <h3 class="mt-2 font-bold">${st.title}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-white/80">${st.text}</p>
+        <li class="rounded-xl border border-slate-200 bg-[#0B1F3A] p-6 text-white">
+          <span class="font-mono text-2xl font-bold tabular-nums text-[#38BDF8]">0${i + 1}</span>
+          <h3 class="mt-2 font-display text-base font-bold">${st.title}</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate-300">${st.text}</p>
         </li>`).join('')}
     </ol>
-    <h2 class="mb-8 mt-16 font-display text-3xl font-extrabold text-navy sm:text-4xl">Hasil yang Anda Dapatkan</h2>
-    <ul class="grid gap-4 sm:grid-cols-2">
-      ${sv.results.map((r) => `<li class="flex items-start gap-3 rounded-2xl bg-mist/60 p-5 text-deep">${ic('CheckCircle2', 20, 'mt-0.5 shrink-0 text-azure')} ${r}</li>`).join('')}
+    <h2 class="mb-6 mt-14 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Hasil yang Anda Dapatkan</h2>
+    <ul class="grid gap-3 sm:grid-cols-2">
+      ${sv.results.map((r) => `<li class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">${ic('CheckCircle2', 18, 'mt-0.5 shrink-0 text-[#0284C7]')} <span>${r}</span></li>`).join('')}
     </ul>
-    <div class="mt-16 rounded-[2rem] bg-gradient-to-r from-navy to-ocean p-10 text-center text-white">
-      <h2 class="font-display text-3xl font-extrabold">Siap memulai ${sv.title.toLowerCase()}?</h2>
-      <p class="mx-auto mt-3 max-w-lg text-white/80">Ceritakan kebutuhan Anda dan tim kami akan menghubungi dalam 1x24 jam kerja.</p>
-      <div class="mt-6 flex flex-wrap justify-center gap-4">
-        ${gradBtn('#kontak', 'Hubungi Kami')}
-        <a href="#layanan" class="inline-flex items-center gap-2 rounded-full border-2 border-white/40 px-7 py-3.5 font-bold transition hover:border-white hover:bg-white/10">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
+    <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0B1F3A] p-8 text-white">
+      <div>
+        <h2 class="font-display text-2xl font-bold">Siap memulai ${sv.title.toLowerCase()}?</h2>
+        <p class="mt-1 text-sm text-slate-300">Ceritakan kebutuhan Anda dan tim kami akan menghubungi dalam 1x24 jam kerja.</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        ${heroPrimaryBtn('#kontak', 'Hubungi Kami')}
+        <a href="#layanan" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold transition hover:bg-white/10">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
       </div>
     </div>
-    <h2 class="mb-6 mt-16 font-display text-2xl font-extrabold text-navy">Layanan lainnya</h2>
-    <div class="grid gap-6 md:grid-cols-2">
+    <h2 class="mb-5 mt-14 font-display text-xl font-bold text-[#0B1F3A]">Layanan Lainnya</h2>
+    <div class="grid gap-4 md:grid-cols-2">
       ${others.map((o) => `
-        <a href="#/layanan/${o.slug}" class="group flex items-center justify-between gap-4 rounded-3xl border border-mist p-6 transition hover:-translate-y-1 hover:shadow-xl">
-          <span><span class="block font-display text-lg font-extrabold text-deep">${o.title}</span><span class="mt-1 block text-sm text-deep/70">${o.desc.slice(0, 80)}...</span></span>
-          ${ic('ArrowRight', 24, 'shrink-0 text-azure transition group-hover:translate-x-1')}
+        <a href="#/layanan/${o.slug}" class="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 transition hover:border-[#0F4C81]">
+          <span><span class="block font-display text-base font-bold text-[#0B1F3A]">${o.title}</span><span class="mt-1 block text-xs text-slate-600">${o.desc.slice(0, 90)}...</span></span>
+          ${ic('ArrowRight', 18, 'shrink-0 text-[#0F4C81] transition group-hover:translate-x-1')}
         </a>`).join('')}
     </div>
   </section>`
@@ -310,28 +449,28 @@ function serviceDetail(slug) {
 /* ---------- Detail portofolio ---------- */
 function postCarousel() {
   const stats = [{ l: 2480, c: 142 }, { l: 3915, c: 208 }, { l: 5320, c: 317 }]
-  const btn = 'grid size-11 place-items-center rounded-full border-2 border-azure text-azure transition hover:bg-azure hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-azure'
+  const btn = 'grid size-10 place-items-center rounded-lg border border-slate-300 bg-white text-[#0B1F3A] transition hover:border-[#0F4C81] hover:bg-[#0F4C81] hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-[#0B1F3A]'
   return `
   <div>
     <div class="mb-5 flex items-center justify-between">
-      <h2 class="font-display text-2xl font-extrabold text-navy sm:text-3xl">Contoh Postingan</h2>
+      <h2 class="font-display text-2xl font-bold text-[#0B1F3A]">Contoh Postingan</h2>
       <div class="flex gap-2">
-        <button id="post-prev" data-act="post-step" data-d="-1" disabled aria-label="Sebelumnya" class="${btn}">${ic('ChevronLeft', 24)}</button>
-        <button id="post-next" data-act="post-step" data-d="1" aria-label="Berikutnya" class="${btn}">${ic('ChevronRight', 24)}</button>
+        <button type="button" id="post-prev" data-act="post-step" data-d="-1" disabled aria-label="Sebelumnya" class="${btn}">${ic('ChevronLeft', 20)}</button>
+        <button type="button" id="post-next" data-act="post-step" data-d="1" aria-label="Berikutnya" class="${btn}">${ic('ChevronRight', 20)}</button>
       </div>
     </div>
     <div id="post-track" class="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       ${postImages.map((img, i) => `
-        <figure class="w-[82%] shrink-0 snap-start overflow-hidden rounded-3xl border border-mist bg-white shadow-md sm:w-[44%] lg:w-[36%]">
-          <img loading="lazy" decoding="async" src="${A(img)}" alt="Contoh postingan ${i + 1}" draggable="false" class="aspect-[4/5] w-full object-cover" />
-          <figcaption class="flex items-center justify-between px-5 py-4 text-sm font-bold text-deep">
+        <figure class="w-[82%] shrink-0 snap-start overflow-hidden rounded-xl border border-slate-200 bg-white sm:w-[44%] lg:w-[32%]">
+          <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(img)}" alt="Contoh postingan ${i + 1}" draggable="false" class="aspect-[4/5] w-full object-cover" />
+          <figcaption class="flex items-center justify-between px-4 py-3 text-xs font-semibold text-[#0B1F3A]">
             <span>Postingan ${i + 1}</span>
-            <span class="flex items-center gap-4 text-ocean"><span class="flex items-center gap-1">${ic('Heart', 16)} ${nf.format(stats[i].l)}</span><span class="flex items-center gap-1">${ic('MessageCircle', 16)} ${stats[i].c}</span></span>
+            <span class="flex items-center gap-3 font-mono tabular-nums text-slate-600"><span class="flex items-center gap-1">${ic('Heart', 14)} ${nf.format(stats[i].l)}</span><span class="flex items-center gap-1">${ic('MessageCircle', 14)} ${stats[i].c}</span></span>
           </figcaption>
         </figure>`).join('')}
     </div>
     <div class="mt-2 flex justify-center gap-2">
-      ${postImages.map((_, i) => `<button data-act="post-go" data-i="${i}" aria-label="Slide ${i + 1}" class="post-dot h-2.5 rounded-full transition-all ${i === 0 ? 'w-8 bg-azure' : 'w-2.5 bg-sky/50'}"></button>`).join('')}
+      ${postImages.map((_, i) => `<button type="button" data-act="post-go" data-i="${i}" aria-label="Slide ${i + 1}" class="post-dot h-2 rounded-full transition-all ${i === 0 ? 'w-7 bg-[#0F4C81]' : 'w-2 bg-slate-300'}"></button>`).join('')}
     </div>
   </div>`
 }
@@ -357,40 +496,42 @@ function portfolioBody(b) {
   ]
   return `
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <h2 class="font-display text-2xl font-extrabold text-navy sm:text-3xl">Perkembangan Awareness</h2>
-    <div role="tablist" class="flex rounded-full bg-mist p-1">
-      ${ranges.map((r) => `<button role="tab" aria-selected="${S.range === r.id}" data-act="range" data-id="${r.id}" class="rounded-full px-5 py-2 text-sm font-bold transition ${S.range === r.id ? 'bg-gradient-to-r from-sky to-azure text-white shadow' : 'text-ocean hover:bg-white'}">${r.label}</button>`).join('')}
+    <div>
+      <h2 class="font-display text-2xl font-bold text-[#0B1F3A]">Perkembangan Awareness</h2>
+      <p class="mt-1 text-sm text-slate-600">Data ilustrasi Instagram ${cfg.long}.</p>
+    </div>
+    <div role="tablist" class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+      ${ranges.map((r) => `<button type="button" role="tab" aria-selected="${S.range === r.id}" data-act="range" data-id="${r.id}" class="min-h-[38px] whitespace-nowrap rounded-lg px-4 py-1.5 text-xs font-semibold transition ${S.range === r.id ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-[#0B1F3A]'}">${r.label}</button>`).join('')}
     </div>
   </div>
-  <p class="mt-2 text-deep/70">Data Instagram ${cfg.long}. Angka bersifat contoh.</p>
-  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     ${cards.map((k) => `
-      <div class="rounded-3xl border border-mist bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-        <div class="flex items-center justify-between"><span class="text-sm font-bold text-deep/70">${k.label}</span><span class="grid size-10 place-items-center rounded-full bg-mist text-azure">${ic(k.icon, 18)}</span></div>
-        <p class="mt-3 font-display text-3xl font-extrabold text-navy">${k.value}</p>
-        <p class="mt-1 flex items-center gap-1 text-sm font-bold text-ocean">${ic('TrendingUp', 14)} +${k.pct.toFixed(1)}% <span class="font-normal text-deep/60">sepanjang periode</span></p>
+      <div class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500"><span>${k.label}</span>${ic(k.icon, 16, 'text-[#0284C7]')}</div>
+        <p class="mt-2 font-mono text-2xl font-bold tabular-nums text-[#0B1F3A]">${k.value}</p>
+        <p class="mt-1 flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-emerald-700">${ic('TrendingUp', 13)} +${k.pct.toFixed(1)}% <span class="font-sans font-normal text-slate-500">sepanjang periode</span></p>
       </div>`).join('')}
   </div>
-  <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-    <div class="rounded-3xl border border-mist bg-white p-6 shadow-sm">
-      <h3 class="font-display text-lg font-extrabold text-deep">Views &amp; Jangkauan per ${cfg.unit}</h3>
+  <div class="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+    <div class="rounded-xl border border-slate-200 bg-white p-6">
+      <h3 class="font-display text-base font-bold text-[#0B1F3A]">Views &amp; Jangkauan per ${cfg.unit}</h3>
       <div id="chart-views" class="relative mt-4 h-72"></div>
-      <div class="mt-3 flex gap-5 text-sm font-bold"><span class="flex items-center gap-2 text-azure"><i class="size-3 rounded-full bg-azure"></i> Views</span><span class="flex items-center gap-2 text-navy"><i class="size-3 rounded-full bg-navy"></i> Jangkauan</span></div>
+      <div class="mt-3 flex gap-5 text-xs font-semibold"><span class="flex items-center gap-2 text-[#0284C7]"><i class="size-2.5 rounded-sm bg-[#0284C7]"></i> Views</span><span class="flex items-center gap-2 text-[#0F4C81]"><i class="size-2.5 rounded-sm bg-[#0F4C81]"></i> Jangkauan</span></div>
     </div>
-    <div class="rounded-3xl bg-gradient-to-br from-navy to-ocean p-6 text-white shadow-sm">
-      <h3 class="font-display text-lg font-extrabold">Alur Awareness</h3>
-      <p class="text-sm text-white/70">Dari views hingga follower baru</p>
-      <ul class="mt-5 space-y-4">
+    <div class="rounded-xl border border-slate-200 bg-[#0B1F3A] p-6 text-white">
+      <h3 class="font-display text-base font-bold">Alur Awareness</h3>
+      <p class="mt-0.5 text-xs text-slate-300">Dari views hingga follower baru</p>
+      <ul class="mt-6 space-y-4">
         ${funnel.map((f) => `
           <li>
-            <div class="mb-1 flex justify-between text-sm font-bold"><span>${f.label}</span><span>${compact(f.value)}</span></div>
-            <div class="h-3 overflow-hidden rounded-full bg-white/15"><div class="h-full rounded-full bg-gradient-to-r from-sky to-cyan transition-all duration-700" style="width:${Math.max(4, (f.value / funnel[0].value) * 100)}%"></div></div>
+            <div class="mb-1.5 flex justify-between text-xs font-semibold"><span>${f.label}</span><span class="font-mono tabular-nums">${compact(f.value)}</span></div>
+            <div class="h-2.5 overflow-hidden rounded-full bg-white/15"><div class="h-full rounded-full bg-[#38BDF8] transition-all duration-500" style="width:${Math.max(4, (f.value / funnel[0].value) * 100)}%"></div></div>
           </li>`).join('')}
       </ul>
     </div>
   </div>
-  <div class="mt-6 rounded-3xl border border-mist bg-white p-6 shadow-sm">
-    <h3 class="font-display text-lg font-extrabold text-deep">Kunjungan Profil per ${cfg.unit}</h3>
+  <div class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+    <h3 class="font-display text-base font-bold text-[#0B1F3A]">Kunjungan Profil per ${cfg.unit}</h3>
     <div id="chart-visits" class="relative mt-4 h-56"></div>
   </div>`
 }
@@ -399,28 +540,30 @@ function portfolioDetail(slug) {
   const b = brands.find((x) => x.slug === slug)
   if (!b) return notFound('Brand tidak ditemukan', 'Halaman yang Anda cari tidak tersedia. Silakan pilih brand dari portofolio.', '#portofolio')
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-20 pt-36 text-white">
-    <div class="mx-auto max-w-[1300px]">
+  <section class="hero-surface px-6 pb-16 pt-14 text-white">
+    <div class="mx-auto max-w-[1200px]">
       ${backLinkDark('#portofolio')}
-      <div class="grid items-center gap-10 lg:grid-cols-[auto_1fr]">
-        <div class="grid h-40 w-56 place-items-center overflow-hidden rounded-3xl bg-white px-8 py-6 shadow-2xl"><img src="${A(b.logo)}" alt="Logo ${b.name}" class="max-h-24 w-auto max-w-[160px] object-contain" /></div>
+      <div class="grid items-center gap-8 lg:grid-cols-[auto_1fr]">
+        <div class="grid h-36 w-52 place-items-center overflow-hidden rounded-2xl bg-white px-6 py-5">
+          <img referrerpolicy="no-referrer" src="${A(b.logo)}" alt="Logo ${b.name}" class="max-h-20 w-auto max-w-[150px] object-contain" />
+        </div>
         <div>
-          <p class="text-sm font-bold uppercase tracking-widest text-sky">Studi Kasus Instagram - ${b.category}</p>
-          <h1 class="mt-2 font-display text-4xl font-extrabold sm:text-5xl">${b.name}</h1>
-          <p class="mt-1 font-bold text-sky">${b.handle}</p>
-          <p class="mt-4 max-w-2xl text-lg leading-relaxed text-white/85">${b.about}</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Studi Kasus Instagram · ${b.category}</p>
+          <h1 class="mt-2 font-display text-3xl font-bold sm:text-5xl">${b.name}</h1>
+          <p class="mt-1 font-mono text-sm font-medium text-slate-300">${b.handle}</p>
+          <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">${b.about}</p>
         </div>
       </div>
     </div>
   </section>
-  <section class="mx-auto max-w-[1300px] px-6 py-14">
+  <section class="mx-auto max-w-[1200px] px-6 py-12">
     <div id="pd-body" data-slug="${b.slug}">${portfolioBody(b)}</div>
-    <div class="mt-14">${postCarousel()}</div>
-    <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] bg-mist p-8">
-      <p class="font-display text-xl font-extrabold text-navy">Ingin hasil serupa untuk brand Anda?</p>
+    <div class="mt-12">${postCarousel()}</div>
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-7">
+      <p class="font-display text-lg font-bold text-[#0B1F3A]">Ingin hasil terukur serupa untuk brand Anda?</p>
       <div class="flex flex-wrap gap-3">
         ${gradBtn('#kontak', 'Hubungi Kami')}
-        <a href="#portofolio" class="inline-flex items-center gap-2 rounded-full border-2 border-azure px-7 py-3.5 font-bold text-azure transition hover:bg-azure hover:text-white">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
+        <a href="#portofolio" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
       </div>
     </div>
   </section>`
@@ -432,32 +575,32 @@ function upsInner() {
   const n = upsSlides.length
   const prev = upsSlides[(i - 1 + n) % n]
   const next = upsSlides[(i + 1) % n]
-  const round = 'grid size-11 place-items-center rounded-full bg-white text-ocean shadow-lg transition hover:bg-azure hover:text-white lg:hidden'
-  const side = 'group relative hidden h-[60%] overflow-hidden rounded-2xl opacity-50 transition hover:opacity-90 lg:block'
+  const round = 'grid size-10 place-items-center rounded-lg border border-slate-300 bg-white text-[#0B1F3A] transition hover:bg-[#0F4C81] hover:text-white lg:hidden'
+  const side = 'group relative hidden h-[60%] overflow-hidden rounded-xl border border-slate-200 opacity-60 transition hover:opacity-100 lg:block'
   const full = !!document.fullscreenElement
   return `
   <div class="grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-5 lg:grid-cols-[1fr_5fr_1fr]">
-    <button data-act="ups-step" data-d="-1" aria-label="Slide sebelumnya" class="${side}">
-      <img src="${A(prev.src)}" alt="" class="absolute inset-0 size-full object-cover" />
-      <span class="absolute inset-0 grid place-items-center bg-deep/20">${ic('ChevronLeft', 44, 'text-white drop-shadow-lg transition group-hover:-translate-x-1')}</span>
+    <button type="button" data-act="ups-step" data-d="-1" aria-label="Slide sebelumnya" class="${side}">
+      <img referrerpolicy="no-referrer" src="${A(prev.src)}" alt="" class="absolute inset-0 size-full object-cover" />
+      <span class="absolute inset-0 grid place-items-center bg-[#0B1F3A]/40">${ic('ChevronLeft', 36, 'text-white transition group-hover:-translate-x-1')}</span>
     </button>
-    <button data-act="ups-step" data-d="-1" aria-label="Slide sebelumnya" class="${round}">${ic('ChevronLeft', 24)}</button>
-    <div id="ups-stage" class="relative overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
-      <img src="${A(upsSlides[i].src)}" alt="Slide ${i + 1}: ${upsSlides[i].title}" draggable="false" class="aspect-video w-full animate-[fadeUp_.45s_ease-out] select-none object-cover" />
-      <button data-act="ups-full" aria-label="Layar penuh" class="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-deep/70 text-white backdrop-blur transition hover:bg-azure">${ic(full ? 'Minimize2' : 'Maximize2', 18)}</button>
-      <div class="absolute inset-x-0 bottom-0 h-1.5 bg-white/30"><div class="h-full bg-gradient-to-r from-sky to-azure transition-all duration-500" style="width:${((i + 1) / n) * 100}%"></div></div>
+    <button type="button" data-act="ups-step" data-d="-1" aria-label="Slide sebelumnya" class="${round}">${ic('ChevronLeft', 20)}</button>
+    <div id="ups-stage" class="relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <img referrerpolicy="no-referrer" src="${A(upsSlides[i].src)}" alt="Slide ${i + 1}: ${upsSlides[i].title}" draggable="false" class="aspect-video w-full select-none object-cover" />
+      <button type="button" data-act="ups-full" aria-label="Layar penuh" class="absolute bottom-3 right-3 grid size-10 place-items-center rounded-lg bg-[#0B1F3A]/80 text-white transition hover:bg-[#0F4C81]">${ic(full ? 'Minimize2' : 'Maximize2', 16)}</button>
+      <div class="absolute inset-x-0 bottom-0 h-1 bg-slate-200"><div class="h-full bg-[#0284C7] transition-all duration-300" style="width:${((i + 1) / n) * 100}%"></div></div>
     </div>
-    <button data-act="ups-step" data-d="1" aria-label="Slide berikutnya" class="${side}">
-      <img src="${A(next.src)}" alt="" class="absolute inset-0 size-full object-cover" />
-      <span class="absolute inset-0 grid place-items-center bg-deep/20">${ic('ChevronRight', 44, 'text-white drop-shadow-lg transition group-hover:translate-x-1')}</span>
+    <button type="button" data-act="ups-step" data-d="1" aria-label="Slide berikutnya" class="${side}">
+      <img referrerpolicy="no-referrer" src="${A(next.src)}" alt="" class="absolute inset-0 size-full object-cover" />
+      <span class="absolute inset-0 grid place-items-center bg-[#0B1F3A]/40">${ic('ChevronRight', 36, 'text-white transition group-hover:translate-x-1')}</span>
     </button>
-    <button data-act="ups-step" data-d="1" aria-label="Slide berikutnya" class="${round}">${ic('ChevronRight', 24)}</button>
+    <button type="button" data-act="ups-step" data-d="1" aria-label="Slide berikutnya" class="${round}">${ic('ChevronRight', 20)}</button>
   </div>
-  <div class="mt-6 flex gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]">
+  <div class="mt-5 flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:thin]">
     ${upsSlides.map((sl, k) => `
-      <button data-act="ups-go" data-i="${k}" aria-label="Ke slide ${k + 1}: ${sl.title}" class="relative w-32 shrink-0 overflow-hidden rounded-xl border-2 transition hover:-translate-y-1 ${k === i ? 'border-azure shadow-lg' : 'border-transparent opacity-60 hover:opacity-100'}">
-        <img loading="lazy" decoding="async" src="${A(sl.src)}" alt="" class="aspect-video w-full object-cover" />
-        <span class="absolute left-1 top-1 rounded bg-deep/70 px-1.5 text-[10px] font-bold text-white">${k + 1}</span>
+      <button type="button" data-act="ups-go" data-i="${k}" aria-label="Ke slide ${k + 1}: ${sl.title}" class="relative w-28 shrink-0 overflow-hidden rounded-lg border-2 transition ${k === i ? 'border-[#0F4C81]' : 'border-transparent opacity-60 hover:opacity-100'}">
+        <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(sl.src)}" alt="" class="aspect-video w-full object-cover" />
+        <span class="absolute left-1 top-1 rounded bg-[#0B1F3A]/85 px-1.5 font-mono text-[10px] font-bold text-white">${k + 1}</span>
       </button>`).join('')}
   </div>`
 }
@@ -465,57 +608,59 @@ function upsInner() {
 function upsocietyPage() {
   const n = upsSlides.length
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-16 pt-36 text-white">
-    <div class="mx-auto max-w-[1300px]">
+  <section class="hero-surface px-6 pb-16 pt-14 text-white">
+    <div class="mx-auto max-w-[1200px]">
       ${backLinkDark('#tentang')}
-      <div class="grid items-center gap-10 lg:grid-cols-[auto_1fr]">
-        <div class="grid h-28 w-72 place-items-center rounded-2xl bg-white px-6 shadow-2xl ring-4 ring-white/10"><img src="${A('brand/logo-upsociety.png')}" alt="Logo upsociety" class="h-12 w-auto" /></div>
+      <div class="grid items-center gap-8 lg:grid-cols-[auto_1fr]">
+        <div class="grid h-24 w-64 place-items-center rounded-xl bg-white px-5"><img referrerpolicy="no-referrer" src="${A('brand/logo-upsociety.png')}" alt="Logo upsociety" class="h-10 w-auto object-contain" /></div>
         <div>
-          <p class="text-sm font-bold uppercase tracking-widest text-sky">Anak Perusahaan Muda Group</p>
-          <h1 class="mt-2 font-display text-4xl font-extrabold sm:text-5xl">Social Media Specialist</h1>
-          <p class="mt-4 max-w-2xl text-lg leading-relaxed text-white/85">Layanan profesional yang berfokus pada pengelolaan dan pengembangan media sosial suatu brand, perusahaan, atau individu agar dapat membangun citra positif, meningkatkan interaksi dengan audiens, serta mencapai tujuan pemasaran secara efektif di dunia digital.</p>
-          <div class="mt-6 flex flex-wrap gap-2">${upsSectors.map((s) => `<span class="rounded-full bg-white/15 px-4 py-1.5 text-sm font-bold transition hover:bg-sky hover:text-navy">${s}</span>`).join('')}</div>
-          <div class="mt-8 flex flex-wrap gap-3">
-            <a href="#/pic" class="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 font-bold text-navy transition hover:bg-sky">Buka Dashboard PIC ${ic('ArrowRight', 18)}</a>
-            <a href="#/klien" class="inline-flex items-center gap-2 rounded-full border-2 border-white/60 px-7 py-3.5 font-bold text-white transition hover:bg-white/15">Masuk sebagai Klien</a>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Anak Perusahaan Muda Group</p>
+          <h1 class="mt-2 font-display text-3xl font-bold sm:text-5xl">Social Media Specialist</h1>
+          <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">Pengelolaan dan pengembangan media sosial untuk brand, perusahaan, dan kreator agar membangun citra positif, meningkatkan interaksi audiens, dan mencapai target pemasaran.</p>
+          <p class="mt-4 text-xs font-medium text-slate-300">Sektor yang ditangani: ${upsSectors.join(' · ')}</p>
+          <div class="mt-7 flex flex-wrap gap-3">
+            <a href="#/pic" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Buka Dashboard PIC ${ic('ArrowRight', 16)}</a>
+            <a href="#/klien" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">Masuk sebagai Klien</a>
           </div>
         </div>
       </div>
     </div>
   </section>
-  <section class="mx-auto max-w-[1300px] px-6 py-14">
+  <section class="mx-auto max-w-[1200px] px-6 py-14">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 class="font-display text-3xl font-extrabold text-navy sm:text-4xl">Portofolio upsociety 2025</h2>
-        <p class="mt-1 text-deep/70">Geser slide dengan panah, titik, thumbnail, swipe, atau tombol keyboard kiri dan kanan.</p>
+        <h2 class="font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Portofolio UPSociety 2025</h2>
+        <p class="mt-1 text-sm text-slate-600">Navigasi slide menggunakan panah, thumbnail, swipe, atau tombol keyboard kiri dan kanan.</p>
       </div>
-      <span id="ups-counter" class="rounded-full bg-mist px-4 py-2 text-sm font-bold text-ocean">Slide ${S.ups + 1} / ${n} - ${upsSlides[S.ups].title}</span>
+      <span id="ups-counter" class="font-mono text-xs font-semibold tabular-nums text-slate-600">Slide ${S.ups + 1} / ${n} · ${upsSlides[S.ups].title}</span>
     </div>
-    <div id="ups-box" class="relative rounded-3xl bg-gradient-to-b from-white to-mist/60 p-4 sm:p-8"><div id="ups-inner">${upsInner()}</div></div>
+    <div id="ups-box" class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"><div id="ups-inner">${upsInner()}</div></div>
 
-    <div class="mt-20 text-center">
-      <p class="flex items-center justify-center gap-2 text-sm font-bold uppercase tracking-widest text-ocean">${ic('Sparkles', 16)} Kami Berbeda</p>
-      <h2 class="mt-2 font-display text-3xl font-extrabold text-navy sm:text-4xl">Gratis Trial 1 Bulan Pertama</h2>
-      <p class="mx-auto mt-3 max-w-xl text-deep/70">Untuk seluruh pelaku usaha, tanpa syarat dan ketentuan. Harga flat per bulan.</p>
+    <div class="mt-16 text-center">
+      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Paket Layanan</p>
+      <h2 class="mt-2 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Gratis Trial 1 Bulan Pertama</h2>
+      <p class="mx-auto mt-2 max-w-xl text-sm text-slate-600">Untuk seluruh pelaku usaha, tanpa syarat dan ketentuan. Harga flat per bulan.</p>
     </div>
-    <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       ${upsPlans.map((pl) => `
-        <article class="group relative flex flex-col rounded-3xl border p-6 transition duration-300 hover:-translate-y-2 hover:shadow-2xl ${pl.hot ? 'border-transparent bg-gradient-to-b from-navy to-ocean text-white' : 'border-mist bg-white'}">
-          ${pl.hot ? '<span class="absolute -top-3 right-5 rounded-full bg-cyan px-3 py-1 text-xs font-bold text-white">Populer</span>' : ''}
-          <h3 class="font-display text-xl font-extrabold">${pl.name}</h3>
-          <p class="mt-1 text-xs ${pl.hot ? 'text-white/70' : 'text-deep/60'}">Mulai dari</p>
-          <p class="font-display text-2xl font-extrabold ${pl.hot ? 'text-sky' : 'text-azure'}">${pl.price}</p>
-          <ul class="mt-5 flex-1 space-y-2 text-sm">
-            ${pl.items.map((it) => `<li class="flex items-start gap-2">${ic('CheckCircle2', 16, `mt-0.5 shrink-0 ${pl.hot ? 'text-sky' : 'text-azure'}`)} ${it}</li>`).join('')}
+        <article class="flex flex-col rounded-2xl border p-6 ${pl.hot ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white' : 'border-slate-200 bg-white text-[#0F172A]'}">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="font-display text-lg font-bold">${pl.name}</h3>
+            ${pl.hot ? '<span class="text-xs font-semibold text-[#38BDF8]">Direkomendasikan</span>' : ''}
+          </div>
+          <p class="mt-3 text-xs ${pl.hot ? 'text-slate-300' : 'text-slate-500'}">Mulai dari</p>
+          <p class="font-mono text-2xl font-bold tabular-nums ${pl.hot ? 'text-[#38BDF8]' : 'text-[#0F4C81]'}">${pl.price}</p>
+          <ul class="mt-5 flex-1 space-y-2.5 border-t ${pl.hot ? 'border-white/15' : 'border-slate-100'} pt-5 text-sm">
+            ${pl.items.map((it) => `<li class="flex items-start gap-2">${ic('Check', 15, `mt-0.5 shrink-0 ${pl.hot ? 'text-[#38BDF8]' : 'text-[#0284C7]'}`)} <span>${it}</span></li>`).join('')}
           </ul>
-          <a href="#kontak" class="mt-6 rounded-full py-3 text-center font-bold transition ${pl.hot ? 'bg-white text-navy hover:bg-sky' : 'bg-gradient-to-r from-sky to-azure text-white hover:shadow-lg'}">Pilih Paket</a>
+          <a href="#kontak" class="mt-6 inline-flex min-h-[42px] items-center justify-center rounded-lg text-sm font-semibold transition ${pl.hot ? 'bg-[#38BDF8] text-[#0B1F3A] hover:bg-[#7DD3FC]' : 'bg-[#0F4C81] text-white hover:bg-[#0B3B66]'}">Pilih Paket</a>
         </article>`).join('')}
     </div>
-    <div class="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] bg-mist p-8">
-      <p class="font-display text-xl font-extrabold text-navy">Siap mengembangkan media sosial brand Anda?</p>
+    <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-7">
+      <p class="font-display text-lg font-bold text-[#0B1F3A]">Siap mengembangkan media sosial brand Anda?</p>
       <div class="flex flex-wrap gap-3">
         ${gradBtn('#kontak', 'Hubungi Kami')}
-        <a href="#tentang" class="inline-flex items-center gap-2 rounded-full border-2 border-azure px-7 py-3.5 font-bold text-azure transition hover:bg-azure hover:text-white">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
+        <a href="#tentang" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
       </div>
     </div>
   </section>`
@@ -523,106 +668,106 @@ function upsocietyPage() {
 
 /* ---------- Kontak ---------- */
 const contactRow = (icon, label, value, copy, href = '') => `
-  <div class="group flex items-start gap-4 rounded-2xl border border-mist bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
-    <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky to-azure text-white">${ic(icon, 22)}</span>
+  <div class="flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-[#EFF6FF] text-[#0F4C81]">${ic(icon, 18)}</span>
     <div class="min-w-0 flex-1">
-      <p class="text-xs font-bold uppercase tracking-widest text-ocean">${label}</p>
-      ${href ? `<a href="${href}" class="mt-1 block font-bold text-navy hover:text-azure" style="overflow-wrap:anywhere">${value}</a>` : `<p class="mt-1 font-bold text-navy" style="overflow-wrap:anywhere">${value}</p>`}
+      <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</p>
+      ${href ? `<a href="${href}" class="mt-1 block text-sm font-semibold text-[#0B1F3A] hover:text-[#0F4C81] hover:underline" style="overflow-wrap:anywhere">${value}</a>` : `<p class="mt-1 text-sm font-semibold text-[#0B1F3A]" style="overflow-wrap:anywhere">${value}</p>`}
     </div>
-    <button data-act="copy" data-v="${esc(copy)}" class="rounded-full bg-mist px-3 py-1.5 text-xs font-bold text-ocean transition hover:bg-azure hover:text-white">Salin</button>
+    <button type="button" data-act="copy" data-v="${esc(copy)}" class="min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-[#0B1F3A] transition hover:border-[#0F4C81] hover:bg-white">Salin</button>
   </div>`
 
 function contactPage() {
   return `
-  <section class="bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-28 pt-36 text-white">
-    <div class="mx-auto grid max-w-[1300px] items-center gap-12 lg:grid-cols-2">
-      <div>
+  <section class="hero-surface px-6 pb-16 pt-14 text-white">
+    <div class="mx-auto grid max-w-[1200px] items-center gap-10 lg:grid-cols-12">
+      <div class="lg:col-span-6">
         ${backLinkDark('#beranda')}
-        <p class="text-sm font-bold uppercase tracking-widest text-sky">Kontak &amp; Profil</p>
-        <h1 class="mt-2 font-display text-4xl font-extrabold leading-tight sm:text-5xl lg:text-6xl">Mari ngobrol, <span class="text-sky">kami siap mendengar</span></h1>
-        <p class="mt-5 max-w-lg text-lg leading-relaxed text-white/85">Punya ide, pertanyaan, atau ingin konsultasi? Hubungi tim Muda Group lewat kanal di bawah ini. Kami membalas dalam 1x24 jam kerja.</p>
-        <div class="mt-8 flex flex-wrap gap-4">
-          <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex items-center gap-2 rounded-full bg-cyan px-7 py-3.5 font-bold text-white shadow-lg shadow-cyan/30 transition hover:-translate-y-0.5 hover:bg-sky">${ic('MessageCircle', 18)} Chat WhatsApp</a>
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Kontak &amp; Profil</p>
+        <h1 class="mt-2 font-display text-3xl font-bold leading-tight sm:text-5xl">Mari Berdiskusi Tentang Pertumbuhan Brand Anda</h1>
+        <p class="mt-4 max-w-lg text-base leading-relaxed text-slate-300">Punya rencana kampanye atau ingin konsultasi? Hubungi tim Muda Group melalui kanal resmi di bawah ini. Kami membalas dalam 1x24 jam kerja.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-3 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">${ic('MessageCircle', 18)} Chat WhatsApp</a>
         </div>
       </div>
-      <div class="relative">
-        <img src="${A('contact/1766066014237-00645c74e9c6.jpg')}" alt="Staf layanan pelanggan Muda Group dengan headset" class="aspect-[4/3] w-full rounded-[2rem] object-cover shadow-2xl ring-4 ring-white/10" />
+      <div class="lg:col-span-6">
+        <img referrerpolicy="no-referrer" src="${A('contact/1766066014237-00645c74e9c6.jpg')}" alt="Staf layanan pelanggan Muda Group" class="aspect-[4/3] w-full rounded-2xl border border-white/15 object-cover" />
       </div>
     </div>
   </section>
-  <section class="mx-auto max-w-[1300px] px-6 py-20">
-    <div class="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+  <section class="mx-auto max-w-[1200px] px-6 py-16">
+    <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
       ${contactRow('MapPin', 'Alamat kantor pusat', company.address, company.address)}
       ${company.offices.map((o) => contactRow('MapPin', 'Cabang / sub area', o, o)).join('')}
       ${contactRow('Phone', 'Telepon / WhatsApp', company.phone, company.phone, `tel:${company.wa}`)}
       ${contactRow('Mail', 'Email', company.email, company.email, `mailto:${company.email}`)}
     </div>
-    <div class="mt-24 grid items-center gap-12 lg:grid-cols-2">
-      <img src="${A('contact/1758518727734-98f0a55983b6.jpg')}" alt="Tim Muda Group berdiskusi di kantor" loading="lazy" class="aspect-[16/10] w-full rounded-[2rem] object-cover shadow-xl" />
+    <div class="mt-16 grid items-center gap-10 lg:grid-cols-2">
+      <img referrerpolicy="no-referrer" src="${A('contact/1758518727734-98f0a55983b6.jpg')}" alt="Tim Muda Group berdiskusi di kantor" loading="lazy" class="aspect-[16/10] w-full rounded-2xl border border-slate-200 object-cover" />
       <div>
-        <p class="text-sm font-bold uppercase tracking-widest text-ocean">Profil perusahaan</p>
-        <h2 class="mt-2 font-display text-3xl font-extrabold text-navy sm:text-4xl">Muda Group</h2>
-        <p class="mt-4 leading-relaxed text-deep/80">Muda Group adalah agensi pemasaran digital yang membantu brand tumbuh melalui media sosial, pembuatan konten, iklan berbayar, dan strategi kreatif. Kami bernaung di bawah beberapa anak perusahaan, salah satunya upsociety, spesialis pengelolaan media sosial.</p>
-        <ul class="mt-6 grid gap-3 sm:grid-cols-2">
-          ${[['Visi', VISI]].map(([t, d]) => `<li class="rounded-2xl bg-mist/60 p-4"><p class="font-display text-lg font-extrabold text-navy">${t}</p><p class="text-sm text-deep/75">${d}</p></li>`).join('')}
-        </ul>
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Profil Perusahaan</p>
+        <h2 class="mt-2 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Muda Group</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate-600">Muda Group adalah agensi pemasaran digital yang membantu brand tumbuh melalui media sosial, pembuatan konten, iklan berbayar, dan strategi kreatif. Kami menaungi beberapa entitas, termasuk UPSociety sebagai spesialis pengelolaan media sosial.</p>
+        <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5">
+          <p class="font-display text-sm font-bold text-[#0B1F3A]">Visi</p>
+          <p class="mt-1 text-sm leading-relaxed text-slate-600">${VISI}</p>
+        </div>
       </div>
     </div>
-    <div class="mt-20 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] bg-gradient-to-r from-navy to-ocean p-8 text-white">
-      <p class="font-display text-xl font-extrabold">Sudah siap bekerja sama?</p>
+    <div class="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0B1F3A] p-8 text-white">
+      <p class="font-display text-lg font-bold">Sudah siap memulai kerja sama?</p>
       <div class="flex flex-wrap gap-3">
-        ${gradBtn('#kontak', 'Isi Client Form')}
-        <a href="#beranda" class="inline-flex items-center gap-2 rounded-full border-2 border-white/40 px-7 py-3.5 font-bold transition hover:border-white hover:bg-white/10">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>
+        ${heroPrimaryBtn('#kontak', 'Isi Formulir Klien')}
+        <a href="#beranda" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold transition hover:bg-white/10">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
       </div>
     </div>
   </section>`
 }
 
 /* ---------- Daftar & Masuk ---------- */
-const authInput = 'w-full rounded-xl border-2 border-transparent bg-mist/40 px-4 py-3 text-navy outline-none transition placeholder:text-deep/40 focus:border-azure focus:bg-white'
+const authInput = 'w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F172A] outline-none transition placeholder:text-slate-400 focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/20'
 
 const authField = (label, id, control, hint = '') => `
   <div>
-    <label for="${id}" class="mb-1.5 block text-sm font-bold text-navy">${label}</label>
+    <label for="${id}" class="mb-1.5 block text-xs font-semibold text-[#0B1F3A]">${label}</label>
     ${control}
-    <p data-err="${id}" role="alert" class="mt-1 text-xs font-bold text-red-600">${hint ? `<span class="font-normal text-deep/60">${hint}</span>` : ''}</p>
+    <p data-err="${id}" role="alert" class="mt-1 text-xs font-medium text-red-600">${hint ? `<span class="font-normal text-slate-500">${hint}</span>` : ''}</p>
   </div>`
 
 const textInput = (id, attrs = '') => `<input id="${id}" name="${id}" class="${authInput}" ${attrs} />`
 
 const pwInput = (id, autocomplete) => `
   <div class="relative">
-    <input id="${id}" name="${id}" type="password" autocomplete="${autocomplete}" placeholder="Minimal 8 karakter" class="${authInput} pr-12" />
-    <button type="button" data-act="pw-toggle" aria-label="Tampilkan kata sandi" class="absolute right-3 top-1/2 -translate-y-1/2 text-deep/60 hover:text-azure">${ic('Eye', 18)}</button>
+    <input id="${id}" name="${id}" type="password" autocomplete="${autocomplete}" placeholder="Minimal 8 karakter" class="${authInput} pr-11" />
+    <button type="button" data-act="pw-toggle" aria-label="Tampilkan kata sandi" class="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[#0F4C81]">${ic('Eye', 16)}</button>
   </div>`
 
 const authShell = (title, sub, body) => `
-  <section class="min-h-screen bg-gradient-to-b from-navy via-ocean to-[#3b7dbd] px-6 pb-20 pt-36">
-    <div class="mx-auto max-w-xl">
-      <div class="animate-[fadeUp_.5s_ease-out] rounded-[2rem] bg-white p-7 shadow-2xl sm:p-10">
-        <h1 class="font-display text-3xl font-extrabold text-navy sm:text-4xl">${title}</h1>
-        <p class="mt-2 text-deep/70">${sub}</p>
-        <div class="mt-8">${body}</div>
+  <section class="min-h-[calc(100vh-64px)] bg-[#F8FAFC] px-6 py-12 sm:py-16">
+    <div class="mx-auto max-w-lg">
+      <div class="rounded-2xl border border-slate-200 bg-white p-7 sm:p-9">
+        <h1 class="font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">${title}</h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-slate-600">${sub}</p>
+        <div class="mt-6">${body}</div>
       </div>
     </div>
   </section>`
 
-const authSubmit = (label) => `<button id="auth-btn" class="w-full rounded-full bg-gradient-to-r from-sky to-azure py-3.5 font-bold text-white shadow-lg shadow-azure/30 transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60">${label}</button>`
+const authSubmit = (label) => `<button id="auth-btn" class="min-h-[44px] w-full rounded-lg bg-[#0F4C81] py-2.5 text-sm font-semibold text-white transition hover:bg-[#0B3B66] disabled:opacity-60">${label}</button>`
 
-/* Pilihan peran: Klien / User atau PIC / Pimpinan */
 const roleTabs = (base, role) => `
-  <div role="tablist" aria-label="Pilih jenis akun" class="mb-7 grid grid-cols-2 rounded-full bg-mist p-1 text-sm font-bold">
+  <div role="tablist" aria-label="Pilih jenis akun" class="mb-6 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-semibold">
     ${[['user', 'Klien / User', 'User', `#/${base}`], ['pic', 'PIC / Pimpinan', 'Briefcase', `#/${base}/pic`]].map(([id, label, icon, href]) => `
-      <a role="tab" aria-selected="${role === id}" href="${href}" class="flex items-center justify-center gap-2 rounded-full px-3 py-2.5 text-center transition ${role === id ? 'bg-gradient-to-r from-sky to-azure text-white shadow' : 'text-ocean hover:bg-white'}">${ic(icon, 16)} ${label}</a>`).join('')}
+      <a role="tab" aria-selected="${role === id}" href="${href}" class="flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center transition ${role === id ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-[#0B1F3A]'}">${ic(icon, 14)} ${label}</a>`).join('')}
   </div>`
 
 const agreeField = (text) => `
   <div>
-    <label class="flex cursor-pointer items-start gap-3 text-sm text-deep/80">
-      <input type="checkbox" name="agree" class="mt-0.5 size-4 accent-azure" />
-      ${text}
+    <label class="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600">
+      <input type="checkbox" name="agree" class="mt-0.5 size-4 rounded border-slate-300 accent-[#0F4C81]" />
+      <span>${text}</span>
     </label>
-    <p data-err="agree" role="alert" class="mt-1 text-xs font-bold text-red-600"></p>
+    <p data-err="agree" role="alert" class="mt-1 text-xs font-medium text-red-600"></p>
   </div>`
 
 function registerPage(role = 'user') {
@@ -631,23 +776,23 @@ function registerPage(role = 'user') {
       ${authField('Nama lengkap', 'name', textInput('name', 'autocomplete="name" placeholder="Nama sesuai identitas"'))}
       ${authField('Username', 'username', textInput('username', 'autocomplete="username" placeholder="mis. nama.anda"'), 'Huruf kecil, angka, titik, atau garis bawah.')}` : `
       ${authField('Nama lengkap', 'name', textInput('name', 'autocomplete="name" placeholder="Nama sesuai identitas"'))}
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div class="grid gap-4 sm:grid-cols-2">
         ${authField('Email', 'email', textInput('email', 'type="email" autocomplete="email" placeholder="nama@email.com"'))}
         ${authField('Nomor HP', 'phone', textInput('phone', 'type="tel" autocomplete="tel" placeholder="0812xxxxxxxx"'))}
       </div>`
   return authShell(pic ? 'Daftar Akun PIC' : 'Daftar Akun', pic ? 'Akses dasbor PIC ditetapkan oleh Direktur setelah pendaftaran.' : 'Buat akun untuk masuk ke dasbor brand Anda.', `
     ${roleTabs('daftar', role)}
-    <form id="register-form" data-role="${role}" novalidate class="space-y-5">
+    <form id="register-form" data-role="${role}" novalidate class="space-y-4">
       ${fields}
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div class="grid gap-4 sm:grid-cols-2">
         ${authField('Kata sandi', 'pw', pwInput('pw', 'new-password'))}
         ${authField('Ulangi kata sandi', 'pw2', pwInput('pw2', 'new-password'))}
       </div>
       ${agreeField(pic ? 'Saya memahami data di portal PIC bersifat rahasia dan hanya untuk keperluan internal.' : 'Saya menyetujui syarat dan ketentuan serta kebijakan privasi Muda Group.')}
       ${authSubmit(pic ? 'Daftar sebagai PIC' : 'Daftar')}
-      <p class="text-center text-sm text-deep/70">Sudah punya akun? <a href="#/masuk${pic ? '/pic' : ''}" class="font-bold text-azure hover:underline">Masuk</a></p>
+      <p class="text-center text-xs text-slate-600">Sudah punya akun? <a href="#/masuk${pic ? '/pic' : ''}" class="font-semibold text-[#0F4C81] hover:underline">Masuk</a></p>
     </form>
-    <button type="button" data-act="back-confirm" class="mt-6 flex w-full items-center justify-center gap-2 rounded-full border-2 border-azure py-3 font-bold text-azure transition hover:bg-azure hover:text-white">${ic('ArrowLeft', 18)} Kembali ke Beranda</button>`)
+    <button type="button" data-act="back-confirm" class="mt-5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 15)} Kembali ke Beranda</button>`)
 }
 
 function loginPage(role = 'user') {
@@ -655,27 +800,27 @@ function loginPage(role = 'user') {
   const identField = pic
     ? authField('Username', 'ident', textInput('ident', 'autocomplete="username" placeholder="username Anda"'))
     : authField('Email', 'ident', textInput('ident', 'type="email" autocomplete="email" placeholder="nama@email.com"'))
-  return authShell(pic ? 'Masuk Portal PIC' : 'Masuk', pic ? 'Khusus pimpinan dan penanggung jawab (PIC) Muda Group. Gunakan username dan kata sandi.' : 'Selamat datang kembali di Muda Group. Masuk dengan email dan kata sandi.', `
+  return authShell(pic ? 'Masuk Portal PIC' : 'Masuk', pic ? 'Khusus pimpinan dan penanggung jawab (PIC) Muda Group. Gunakan username dan kata sandi.' : 'Masuk dengan email dan kata sandi Anda.', `
     ${roleTabs('masuk', role)}
-    <form id="login-form" data-role="${role}" novalidate class="space-y-5">
+    <form id="login-form" data-role="${role}" novalidate class="space-y-4">
       ${identField}
       ${authField('Kata sandi', 'pw', pwInput('pw', 'current-password'))}
-      <p id="login-error" role="alert" class="hidden rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-600"></p>
+      <p id="login-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"></p>
       ${authSubmit(pic ? 'Masuk ke Portal PIC' : 'Masuk')}
-      <p class="text-center text-sm text-deep/70">Belum punya akun? <a href="#/daftar${pic ? '/pic' : ''}" class="font-bold text-azure hover:underline">Daftar</a></p>
+      <p class="text-center text-xs text-slate-600">Belum punya akun? <a href="#/daftar${pic ? '/pic' : ''}" class="font-semibold text-[#0F4C81] hover:underline">Daftar</a></p>
     </form>
-    <a href="#beranda" class="mt-6 flex w-full items-center justify-center gap-2 rounded-full border-2 border-azure py-3 font-bold text-azure transition hover:bg-azure hover:text-white">${ic('ArrowLeft', 18)} Kembali ke Beranda</a>`)
+    <a href="#beranda" class="mt-5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 15)} Kembali ke Beranda</a>`)
 }
 
 function confirmModal() {
   return `
-  <div id="confirm-modal" class="fixed inset-0 z-50 grid place-items-center bg-deep/70 p-6 backdrop-blur-sm" data-act="confirm-no-bg">
-    <div role="alertdialog" aria-modal="true" aria-labelledby="cb-title" class="w-full max-w-sm animate-[fadeUp_.25s_ease-out] rounded-3xl bg-white p-7 text-center shadow-2xl">
-      <h2 id="cb-title" class="font-display text-2xl font-extrabold text-navy">Yakin ingin kembali?</h2>
-      <p class="mt-2 text-deep/70">Data yang sudah Anda isi di formulir pendaftaran tidak akan tersimpan.</p>
+  <div id="confirm-modal" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-6 backdrop-blur-xs" data-act="confirm-no-bg">
+    <div role="alertdialog" aria-modal="true" aria-labelledby="cb-title" class="w-full max-w-sm animate-[fadeUp_.2s_ease-out] rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
+      <h2 id="cb-title" class="font-display text-xl font-bold text-[#0B1F3A]">Yakin ingin kembali?</h2>
+      <p class="mt-2 text-sm text-slate-600">Data yang sudah Anda isi di formulir pendaftaran tidak akan tersimpan.</p>
       <div class="mt-6 grid grid-cols-2 gap-3">
-        <button id="confirm-no" data-act="confirm-no" class="rounded-full border-2 border-azure py-3 font-bold text-azure transition hover:bg-mist">Tidak</button>
-        <button data-act="confirm-yes" class="rounded-full bg-gradient-to-r from-sky to-azure py-3 font-bold text-white transition hover:shadow-lg">Iya</button>
+        <button type="button" id="confirm-no" data-act="confirm-no" class="min-h-[42px] rounded-lg border border-slate-300 bg-white py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">Tidak</button>
+        <button type="button" data-act="confirm-yes" class="min-h-[42px] rounded-lg bg-[#0F4C81] py-2 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">Iya, kembali</button>
       </div>
     </div>
   </div>`

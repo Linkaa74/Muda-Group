@@ -10,28 +10,34 @@ const ic = (name, size = 18, cls = '', fill = 'none') =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${ICONS[name]}</svg>`
 
 const gradBtn = (href, label, cls = '') =>
-  `<a href="${href}" class="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky to-azure px-7 py-3.5 font-bold text-white shadow-lg shadow-cyan/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan/40 active:translate-y-0 ${cls}">${label}</a>`
+  `<a href="${href}" class="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0F4C81] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#0B3B66] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] ${cls}">${label}</a>`
 
-const backLinkDark = (href) =>
-  `<a href="${href}" class="mb-8 inline-flex items-center gap-2 rounded-full border border-white/30 px-5 py-2 text-sm font-bold transition hover:-translate-x-1 hover:border-sky hover:bg-white/10">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>`
+const heroPrimaryBtn = (href, label, cls = '') =>
+  `<a href="${href}" class="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#38BDF8] px-6 py-3 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${cls}">${label}</a>`
 
-const sectionTitle = (title, sub = '') => `
-  <div class="mb-12 text-center">
-    <h2 class="font-display text-4xl font-extrabold tracking-tight text-navy sm:text-5xl lg:text-6xl">${title}</h2>
-    ${sub ? `<p class="mx-auto mt-3 max-w-xl text-deep/70">${sub}</p>` : ''}
+const backLinkDark = (href, label = 'Kembali ke Beranda') =>
+  `<a href="${href}" class="mb-6 inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 px-4 py-2 text-sm font-medium text-white/90 transition hover:border-white/50 hover:bg-white/10 hover:text-white">${ic('ArrowLeft', 16)} ${label}</a>`
+
+const sectionTitle = (title, sub = '', kicker = '') => `
+  <div class="mx-auto mb-12 max-w-2xl text-center">
+    ${kicker ? `<p class="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">${kicker}</p>` : ''}
+    <h2 class="font-display text-3xl font-bold tracking-tight text-[#0B1F3A] sm:text-4xl lg:text-[2.65rem] lg:leading-[1.12]">${title}</h2>
+    ${sub ? `<p class="mt-3 text-base leading-relaxed text-slate-600">${sub}</p>` : ''}
   </div>`
 
-/* Logo resmi (warna asli) ditaruh di atas kartu putih agar warnanya tetap terbaca di latar biru */
-const logo = (dark = false, href = '#beranda', name = brand.name) => `
-  <a href="${href}" class="inline-flex items-center" aria-label="${esc(name)}">
-    <img src="${brand.logo}" alt="${esc(name)}" class="h-9 w-auto rounded-xl bg-white px-2.5 py-1 shadow-md sm:h-10" />
+/* Logo resmi Muda Group: langsung di latar putih header, atau dalam wadah putih bersih di footer gelap */
+const logo = (onDark = false, href = '#beranda', name = brand.name) => `
+  <a href="${href}" class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 ${onDark ? 'bg-white px-3 py-1.5' : ''}" aria-label="${esc(name)}">
+    <img src="${brand.logo}" alt="${esc(name)}" class="h-8 w-auto object-contain sm:h-9" />
   </a>`
 
 const notFound = (title, text, href) => `
-  <section class="bg-gradient-to-b from-navy to-ocean px-6 pb-24 pt-44 text-center text-white">
-    <h1 class="font-display text-4xl font-extrabold sm:text-5xl">${title}</h1>
-    <p class="mx-auto mt-4 max-w-md text-white/80">${text}</p>
-    ${gradBtn(href, 'Kembali ke Beranda', 'mt-8')}
+  <section class="hero-surface px-6 pb-24 pt-28 text-center text-white">
+    <div class="mx-auto max-w-xl">
+      <h1 class="font-display text-3xl font-bold tracking-tight sm:text-5xl">${title}</h1>
+      <p class="mt-4 text-base leading-relaxed text-slate-300">${text}</p>
+      ${heroPrimaryBtn(href, 'Kembali ke Beranda', 'mt-8')}
+    </div>
   </section>`
 
 /* ---------- Akun (disimpan di localStorage browser) ---------- */
@@ -41,14 +47,11 @@ const SESSION_KEY = 'muda_session'
 const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => (w[0] || '').toUpperCase()).join('')
 
 const readUsers = () => {
-  // Akun demo selalu dari kode (menimpa salinan lama di localStorage)
   let stored = {}
   try { stored = JSON.parse(localStorage.getItem(USERS_KEY) || '{}') } catch { stored = {} }
   return { ...stored, ...DEMO_USERS }
 }
 
-/* SHA-256 murni JavaScript. Dipakai bila crypto.subtle tidak tersedia (mis. halaman lewat http non-localhost),
-   agar kata sandi tidak pernah disimpan dalam bentuk base64 yang bisa dibalik. Hasilnya identik dengan SHA-256 standar. */
 const SHA_PRIMES = (() => { const p = []; for (let n = 2; p.length < 64; n++) if (p.every((q) => n % q)) p.push(n); return p })()
 const shaFrac32 = (x) => Math.floor((x - Math.floor(x)) * 4294967296) >>> 0
 const SHA_K = SHA_PRIMES.map((p) => shaFrac32(Math.cbrt(p)))
@@ -97,7 +100,6 @@ const sha = async (t) => {
   }
   return sha256Hex(t)
 }
-// Hash lama (base64) dari versi sebelumnya; hanya dipakai untuk memigrasi akun yang terdaftar tanpa crypto.subtle
 const legacyB64 = (t) => btoa(unescape(encodeURIComponent(t)))
 
 let account = null
@@ -109,7 +111,6 @@ try {
 const isPic = () => !!account && account.role === 'pic'
 
 function setAccount(u) {
-  // Sesi dibentuk dari akun yang sudah lolos login. Jabatan dan brand ikut dari penetapan tim.
   const s = u ? sessionFor(u) : null
   TP_SESS = s && s.id ? s : null
   account = TP_SESS ? roleAccount(TP_SESS) : null
@@ -118,22 +119,26 @@ function setAccount(u) {
   drawFooter()
 }
 
-/* ---------- Header ---------- */
+/* ---------- Header: 3-Zone Top Bar Contract ---------- */
 function drawHeader() {
-  const items = isPic() ? picNav : account ? [{ label: 'Dashboard Saya', href: '#/klien' }, ...navItems] : navItems
+  const items = isPic()
+    ? picNav
+    : account
+      ? [{ label: 'Dashboard', href: '#/klien' }, ...navItems.slice(1)]
+      : navItems
   spy = { scrolled: null, cur: null }
   $('#site-header').innerHTML = `
-    <div class="mx-auto flex max-w-[1300px] items-center justify-between gap-6 px-6 py-5">
+    <div class="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-8 px-6">
       ${logo(false, isPic() ? '#/pic' : account ? '#/klien' : '#beranda')}
-      <nav class="hidden items-center gap-1 lg:flex">
-        ${items.map((n) => `<a href="${n.href}" data-nav="${n.href}" class="relative px-4 py-2 text-sm font-bold text-white/90 transition hover:text-white after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded after:bg-gradient-to-r after:from-navy after:to-sky after:origin-left after:transition-transform after:duration-300 after:scale-x-0 hover:after:scale-x-100">${n.label}</a>`).join('')}
+      <nav aria-label="Navigasi utama" class="hidden items-center gap-6 lg:flex">
+        ${items.map((n) => `<a href="${n.href}" data-nav="${n.href}" class="relative shrink-0 whitespace-nowrap py-2 text-sm font-medium text-slate-600 transition-colors hover:text-[#0B1F3A] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[#0F4C81] after:origin-left after:transition-transform after:duration-200 after:scale-x-0 hover:after:scale-x-100">${n.label}</a>`).join('')}
       </nav>
-      <div id="auth-desktop" class="hidden items-center gap-4 lg:flex"></div>
-      <button class="text-white lg:hidden" aria-label="Menu" data-act="menu-toggle">${ic('Menu', 24)}</button>
+      <div id="auth-desktop" class="hidden shrink-0 items-center lg:flex"></div>
+      <button type="button" class="grid size-10 place-items-center rounded-lg text-[#0B1F3A] transition hover:bg-slate-100 lg:hidden" aria-label="Buka menu navigasi" data-act="menu-toggle">${ic('Menu', 22)}</button>
     </div>
-    <div id="mobile-menu" class="hidden flex-col gap-1 border-t border-white/10 bg-deep px-6 pb-5 lg:hidden [&:not(.hidden)]:flex">
-      ${items.map((n) => `<a href="${n.href}" data-act="menu-close" class="py-2 font-bold text-white">${n.label}</a>`).join('')}
-      <div id="auth-mobile" class="mt-2 flex items-center gap-4 border-t border-white/10 pt-4"></div>
+    <div id="mobile-menu" class="hidden flex-col gap-1 border-t border-slate-200 bg-white px-6 pb-5 pt-3 lg:hidden [&:not(.hidden)]:flex">
+      ${items.map((n) => `<a href="${n.href}" data-act="menu-close" class="min-h-[44px] flex items-center rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0F4C81]">${n.label}</a>`).join('')}
+      <div id="auth-mobile" class="mt-2 flex items-center gap-3 border-t border-slate-200 pt-4"></div>
     </div>`
   drawAuth()
   updateSpy()
@@ -146,41 +151,40 @@ function drawAuth() {
   if (account) {
     d.innerHTML = `
       <div id="acct" class="relative">
-        <button data-act="acct-toggle" aria-expanded="false" class="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-4 text-sm font-bold text-white transition hover:bg-white/20">
-          <span class="grid size-8 place-items-center rounded-full bg-cyan text-xs font-extrabold">${esc(initials(account.name))}</span>
+        <button type="button" data-act="acct-toggle" aria-expanded="false" class="flex min-h-[40px] items-center gap-2.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-sm font-semibold text-[#0B1F3A] transition hover:border-slate-300 hover:bg-slate-50">
+          <span class="grid size-7 place-items-center rounded-md bg-[#0F4C81] text-xs font-bold text-white">${esc(initials(account.name))}</span>
           <span class="max-w-[120px] truncate">${esc(account.name.split(' ')[0])}</span>
-          ${ic('ChevronDown', 14)}
+          ${ic('ChevronDown', 14, 'text-slate-500')}
         </button>
-        <div id="acct-panel" class="absolute right-0 top-full mt-2 hidden w-64 animate-[fadeUp_.25s_ease-out] rounded-2xl bg-white p-4 text-navy shadow-2xl">
-          <p class="truncate font-display text-lg font-extrabold">${esc(account.name)}</p>
-          <p class="truncate text-sm text-deep/70">${esc(account.email)}</p>
-          ${isPic() ? `<p class="mt-2 inline-flex items-center gap-1 rounded-full bg-mist px-3 py-1 text-xs font-extrabold text-azure">${ic('Briefcase', 12)} PIC${account.jabatan ? ' - ' + esc(account.jabatan) : ''}</p>` : ''}
-          ${account.company ? `<p class="mt-1 truncate text-xs font-bold text-ocean">${esc(account.company)}</p>` : ''}
-          <button data-act="logout" class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-mist py-2.5 text-sm font-bold text-navy transition hover:bg-azure hover:text-white">${ic('LogOut', 16)} Keluar</button>
+        <div id="acct-panel" class="absolute right-0 top-full mt-2 hidden w-64 animate-[fadeUp_.2s_ease-out] rounded-xl border border-slate-200 bg-white p-4 text-[#0F172A] shadow-lg">
+          <p class="truncate font-display text-base font-bold text-[#0B1F3A]">${esc(account.name)}</p>
+          ${account.email ? `<p class="truncate text-xs text-slate-500">${esc(account.email)}</p>` : ''}
+          ${isPic() ? `<p class="mt-1.5 text-xs font-medium text-[#0284C7]">PIC · ${esc(account.jabatan || 'Tim')}</p>` : ''}
+          ${account.company && !isPic() ? `<p class="mt-1 truncate text-xs font-medium text-slate-600">${esc(account.company)}</p>` : ''}
+          <a href="${isPic() ? '#/pic' : '#/klien'}" class="mt-3 flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-[#0F4C81] py-2 text-xs font-semibold text-white transition hover:bg-[#0B3B66]">Buka Dashboard</a>
+          <button type="button" data-act="logout" class="mt-2 flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">${ic('LogOut', 14)} Keluar</button>
         </div>
       </div>`
     m.innerHTML = `
-      <span class="flex items-center gap-2 font-bold text-white"><span class="grid size-8 place-items-center rounded-full bg-cyan text-xs">${esc(initials(account.name))}</span>${esc(account.name.split(' ')[0])}</span>
-      <button data-act="logout" class="ml-auto flex items-center gap-1 text-sm font-bold text-sky">${ic('LogOut', 16)} Keluar</button>`
+      <span class="flex items-center gap-2 text-sm font-semibold text-[#0B1F3A]"><span class="grid size-8 place-items-center rounded-md bg-[#0F4C81] text-xs font-bold text-white">${esc(initials(account.name))}</span><span class="truncate">${esc(account.name.split(' ')[0])}</span></span>
+      <button type="button" data-act="logout" class="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700">${ic('LogOut', 14)} Keluar</button>`
   } else {
-    d.innerHTML = ''
-    m.innerHTML = ''
+    d.innerHTML = `<a href="#/peran" class="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">Portal &amp; Masuk</a>`
+    m.innerHTML = `<a href="#/peran" data-act="menu-close" class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#0F4C81] px-4 py-2.5 text-sm font-semibold text-white">Portal &amp; Masuk</a>`
   }
 }
 
-/* Menu aktif mengikuti bagian yang sedang dilihat.
-   Semua pembacaan layout dilakukan dulu, penulisan class hanya saat nilainya berubah,
-   sehingga tidak memicu layout ulang berulang saat scroll. */
 let spy = { scrolled: null, cur: null }
 function updateSpy() {
   const header = $('#site-header')
   if (!header) return
-  const scrolled = window.scrollY > 20
+  const scrolled = window.scrollY > 12
   let cur = ''
   if (isPic()) {
     cur = location.hash || '#/pic'
   } else {
     for (const n of navItems) {
+      if (!n.href.startsWith('#') || n.href.startsWith('#/')) continue
       const el = document.getElementById(n.href.slice(1))
       if (el && el.getBoundingClientRect().top <= 140) cur = n.href
     }
@@ -189,16 +193,14 @@ function updateSpy() {
 
   if (scrolled !== spy.scrolled) {
     spy.scrolled = scrolled
-    header.classList.toggle('bg-deep/90', scrolled)
-    header.classList.toggle('shadow-lg', scrolled)
-    header.classList.toggle('shadow-deep/30', scrolled)
-    header.classList.toggle('bg-deep/50', !scrolled)
+    header.classList.toggle('shadow-sm', scrolled)
   }
   if (cur !== spy.cur) {
     spy.cur = cur
     $$('[data-nav]').forEach((a) => {
       const on = a.dataset.nav === cur
-      a.classList.toggle('text-white', on)
+      a.classList.toggle('text-[#0B1F3A]', on)
+      a.classList.toggle('font-semibold', on)
       a.classList.toggle('after:scale-x-100', on)
       a.classList.toggle('after:scale-x-0', !on)
     })
@@ -209,44 +211,44 @@ function updateSpy() {
 function drawFooter() {
   if (isPic()) {
     $('#footer').innerHTML = `
-      <div class="mx-auto flex max-w-[1300px] flex-wrap items-center justify-between gap-4 px-6 py-8">
-        ${logo(false, '#/pic', 'Muda Group')}
-        <p class="text-xs text-white/60">Portal PIC - data bersifat rahasia, hanya untuk pimpinan Muda Group.</p>
+      <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-8">
+        ${logo(true, '#/pic', 'Muda Group')}
+        <p class="text-xs text-slate-300">Portal PIC · Data internal dan rahasia Muda Group.</p>
       </div>
-      <p class="border-t border-white/10 py-5 text-center text-xs text-white/50">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`
+      <p class="border-t border-white/10 py-5 text-center text-xs text-slate-400">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`
     return
   }
   $('#footer').innerHTML = `
-    <div class="mx-auto grid max-w-[1300px] gap-10 px-6 py-16 md:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
+    <div class="mx-auto grid max-w-[1200px] gap-10 px-6 py-16 md:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
       <div>
-        ${logo(false, '#beranda', 'Muda Group')}
-        <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Adidaya dan teknologi jasa.</p>
+        ${logo(true, '#beranda', 'Muda Group')}
+        <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-300">Adidaya dan teknologi jasa. Agensi pemasaran digital, pengelolaan media sosial, dan produksi konten terukur.</p>
         ${SOCIAL_LINKS.length ? `<div class="mt-5 flex gap-3">
-          ${SOCIAL_LINKS.map((s) => `<a href="${s.href}" target="_blank" rel="noopener noreferrer" aria-label="${s.label}" class="grid size-10 place-items-center rounded-full bg-white/10 transition hover:bg-cyan"><img loading="lazy" decoding="async" src="${A(s.icon)}" alt="" class="size-4" /></a>`).join('')}
+          ${SOCIAL_LINKS.map((s) => `<a href="${s.href}" target="_blank" rel="noopener noreferrer" aria-label="${s.label}" class="grid size-10 place-items-center rounded-lg bg-white/10 transition hover:bg-white/20"><img loading="lazy" decoding="async" src="${A(s.icon)}" alt="" class="size-4" /></a>`).join('')}
         </div>` : ''}
       </div>
       ${footerLinks.map((c) => `
         <div>
-          <h4 class="mb-4 font-bold">${c.title}</h4>
-          <ul class="space-y-2 text-sm text-white/70">
-            ${c.links.map((l) => `<li><a href="${l.href}" class="transition hover:text-sky">${l.label}</a></li>`).join('')}
+          <h4 class="mb-4 font-display text-sm font-semibold text-white">${c.title}</h4>
+          <ul class="space-y-2.5 text-sm text-slate-300">
+            ${c.links.map((l) => `<li><a href="${l.href}" class="transition hover:text-white">${l.label}</a></li>`).join('')}
           </ul>
         </div>`).join('')}
-      <div class="space-y-3 text-sm text-white/70">
-        <h4 class="mb-4 font-bold text-white"><a href="#/kontak" class="transition hover:text-sky">Kontak</a></h4>
-        <p class="flex items-center gap-2">${ic('Mail', 16)} ${company.email}</p>
-        <p class="flex items-center gap-2">${ic('Phone', 16)} ${company.phone}</p>
-        <p class="flex items-center gap-2">${ic('MapPin', 16)} Indonesia</p>
+      <div class="space-y-3 text-sm text-slate-300">
+        <h4 class="mb-4 font-display text-sm font-semibold text-white"><a href="#/kontak" class="transition hover:text-white">Kontak</a></h4>
+        <p class="flex items-center gap-2.5">${ic('Mail', 15, 'shrink-0 text-[#38BDF8]')} <span>${company.email}</span></p>
+        <p class="flex items-center gap-2.5">${ic('Phone', 15, 'shrink-0 text-[#38BDF8]')} <span class="tabular-nums">${company.phone}</span></p>
+        <p class="flex items-center gap-2.5">${ic('MapPin', 15, 'shrink-0 text-[#38BDF8]')} <span>Mojokerto · Surabaya · Malang</span></p>
       </div>
     </div>
-    <div class="mx-auto max-w-[1300px] px-6 pb-12">
-      <div class="flex flex-col gap-5 rounded-3xl border border-white/20 bg-white/5 p-6 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mx-auto max-w-[1200px] px-6 pb-10">
+      <div class="flex flex-col gap-4 rounded-xl border border-white/15 bg-white/5 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p class="font-display text-lg font-extrabold text-white">Portal Mitra &amp; Tim</p>
-          <p class="mt-1 text-sm text-white/70">Masuk atau daftar sesuai peran Anda untuk membuka dasbor.</p>
+          <p class="font-display text-base font-bold text-white">Portal Mitra &amp; Tim Internal</p>
+          <p class="mt-0.5 text-sm text-slate-300">Masuk atau daftar sesuai peran Anda untuk memantau laporan dan jadwal.</p>
         </div>
-        <a href="#/peran" class="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky to-azure px-7 py-3 font-bold text-white shadow-lg shadow-cyan/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan/40 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-sky">Pilih Peran (Masuk / Daftar) ${ic('ArrowRight', 18)}</a>
+        <a href="#/peran" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Pilih Peran (Masuk / Daftar) ${ic('ArrowRight', 16)}</a>
       </div>
     </div>
-    <p class="border-t border-white/10 py-5 text-center text-xs text-white/50">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`
+    <p class="border-t border-white/10 py-5 text-center text-xs text-slate-400">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`
 }
