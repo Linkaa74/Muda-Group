@@ -29,6 +29,8 @@ Object.assign(ICONS, {
   ChevronRight: '<path d="m9 18 6-6-6-6"/>',
   BarChart3: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
   ArrowLeftRight: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  ExternalLink: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  RefreshCw: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/>',
 })
 
 /* ---------- Status awal ---------- */
@@ -49,13 +51,13 @@ const TP_COLS = {
   konten: [['Tanggal', 'date'], ['Brand', 'brand'], ['Platform', 'platform'], ['Jenis unggahan', 'format'], ['Pilar', 'contentPillar'], ['Judul', 'title'], ['Views', 'views'], ['Like', 'likes'], ['Comment', 'comments'], ['Share', 'shares'], ['Subscribe', 'subscribes'], ['Catatan', 'picNote']],
   live: [['Tanggal', 'date'], ['Brand', 'brand'], ['Platform', 'platform'], ['Durasi (menit)', 'durationMinutes'], ['Total penonton', 'views'], ['Penonton terbanyak', 'peakViewers'], ['Klik produk', 'productClicks'], ['Keranjang', 'addToCart'], ['Pesanan', 'orders'], ['Catatan', 'picNote']],
 }
-const TP_ROLE_TINT = { direktur: 'navy', manajer: 'navy', pic_konten: 'ocean', pic_live: 'ocean', pic_desain: 'ocean', pic_kol: 'ocean', pic_mc: 'ocean', klien: 'amber' }
+const TP_ROLE_TINT = { direktur: 'navy', manajer: 'navy', pic_konten: 'ocean', pic_live: 'ocean', talent_video: 'ocean', pic_desain: 'ocean', pic_kol: 'ocean', pic_mc: 'ocean', admin_handling: 'ocean', klien: 'amber' }
 
 const TP_UI = {
   tab: 'ringkasan', period: 'ALL', brand: 'ALL', platform: 'ALL', product: 'ALL', logRole: 'ALL', fmt: 'Video',
   size: localStorage.getItem('tp_size') === 'lg' ? 'lg' : 'md',
   attach: null, evidence: null, incStep: 1, confirm: null, lastFocus: null, imp: null,
-  calMonth: new Date().toISOString().slice(0, 7),
+  calMonth: new Date().toISOString().slice(0, 7), calPic: 'ALL', calType: 'ALL',
 }
 const TP_HIST = {}
 let TP_SESS = (() => { try { const s = JSON.parse(localStorage.getItem(TP_SESSION_KEY) || 'null'); return s && s.id ? s : null } catch (e) { return null } })()
@@ -69,9 +71,92 @@ const tpHist = () => (TP_HIST[TP_SESS.id] ||= { undo: [], redo: [] })
 const tpScope = () => (tpIsKlien() ? (TP_SESS.brand || '__none__') : TP_UI.brand)
 const tpBrandOk = (it) => { const s = tpScope(); return s === 'ALL' || it.brand === s }
 /* Penglihatan per jabatan: direktur lihat semua, klien lihat brand sendiri, PIC hanya miliknya */
-const tpMayView = (it) => { if (!TP_SESS || !it) return false; if (tpIsKlien()) return tpBrandOk(it); if (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || TP_SESS.id === 'admin_handling') return true; if (TP_SESS.id === 'pic_desain' && it.owner === 'manajer') return true; return it.owner === TP_SESS.id }
+const tpMayView = (it) => { if (!TP_SESS || !it) return false; if (tpIsKlien()) return tpBrandOk(it); if (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || TP_SESS.id === 'admin_handling') return true; if (TP_SESS.id === 'pic_desain' && it.owner === 'manajer') return true; if (TP_SESS.id === 'talent_video' && (it.owner === 'manajer' || (it.format === 'Video' && it.owner === 'pic_konten'))) return true; return it.owner === TP_SESS.id }
 const tpTargetVisible = (mod, id) => { const col = Object.keys(TP_MOD).find((k) => TP_MOD[k] === mod); const it = col && tpFind(col, id); return !!it && tpMayView(it) }
 const tpFirstName = () => (tpIsKlien() ? (TP_SESS.brand || 'Klien') : tpJobLabel())
+function tpTodayWib() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  } catch {
+    return tpIso(new Date())
+  }
+}
+function tpSafeUrl(raw) {
+  const s = String(raw || '').trim()
+  if (!s || /\s/.test(s)) return ''
+  const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s) ? s : (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(s) ? 'https://' + s : '')
+  if (!candidate) return ''
+  try {
+    const u = new URL(candidate)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''
+  } catch {
+    return ''
+  }
+}
+function tpPlannerCfg() {
+  if (!TP.plannerConfig || typeof TP.plannerConfig !== 'object') {
+    TP.plannerConfig = typeof tpDefaultPlannerConfig === 'function' ? tpDefaultPlannerConfig() : { enabled: false, startDate: '', maxDate: '', autoLock: true, note: '', updatedBy: '', updatedAt: '', links: [] }
+  }
+  if (!Array.isArray(TP.plannerConfig.links)) TP.plannerConfig.links = []
+  return TP.plannerConfig
+}
+function tpPlannerWindowState() {
+  const cfg = tpPlannerCfg()
+  const today = tpTodayWib()
+  if (!cfg.enabled) {
+    return { active: false, locked: false, status: 'unset', today, startDate: cfg.startDate || '', maxDate: cfg.maxDate || '', daysLeft: null, reason: '' }
+  }
+  const s = cfg.startDate || ''
+  const e = cfg.maxDate || ''
+  if (s && today < s) {
+    return {
+      active: true,
+      locked: !!cfg.autoLock,
+      status: 'before',
+      today,
+      startDate: s,
+      maxDate: e,
+      daysLeft: null,
+      reason: `Pengisian belum dibuka. Rentang aktif mulai ${tpDayLong(s)}${e ? ' s.d. ' + tpDayLong(e) : ''}.`,
+    }
+  }
+  if (e && today > e) {
+    return {
+      active: true,
+      locked: !!cfg.autoLock,
+      status: 'expired',
+      today,
+      startDate: s,
+      maxDate: e,
+      daysLeft: -1,
+      reason: cfg.autoLock
+        ? `Sistem pengisian dikunci otomatis karena melewati tanggal maksimal (${tpDayLong(e)}). Hubungi Direktur atau Manajer Operasional untuk membuka kembali.`
+        : `Melewati batas waktu (${tpDayLong(e)}), penguncian otomatis tidak diaktifkan.`,
+    }
+  }
+  let daysLeft = null
+  if (e) {
+    const ms = new Date(e + 'T00:00:00') - new Date(today + 'T00:00:00')
+    daysLeft = Math.round(ms / 864e5)
+  }
+  return {
+    active: true,
+    locked: false,
+    status: 'open',
+    today,
+    startDate: s,
+    maxDate: e,
+    daysLeft,
+    reason: e
+      ? (daysLeft === 0 ? `Batas waktu pengisian hari ini (${tpDayLong(e)}).` : `Pengisian aktif s.d. ${tpDayLong(e)} (sisa ${daysLeft} hari).`)
+      : `Pengisian aktif mulai ${tpDayLong(s)}.`,
+  }
+}
+function tpIsPicSubmissionLocked() {
+  if (!TP_SESS) return false
+  if (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || TP_SESS.id === 'klien') return false
+  return tpPlannerWindowState().locked
+}
 
 /* ---------- Utilitas ---------- */
 const tpNum = (n) => Number(n || 0).toLocaleString('id-ID')
@@ -181,6 +266,7 @@ function tpRedo() {
 function tpSaveForm(form) {
   const col = form.dataset.col, id = form.dataset.id || null, mode = form.dataset.mode
   if (mode === 'PIC' && !tpCan(TP_EDIT_CAP[col])) return toast('Jabatan Anda tidak punya akses untuk mengubah data ini.')
+  if (mode === 'PIC' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   if (mode === 'CLIENT' && !(tpCan('client') && TP_CLIENT_COLS.includes(col))) return toast('Hanya klien yang bisa mengisi arahan ini.')
   const spec = TP_FIELDS[col].filter((f) => f.who === mode)
   const v = {}
@@ -202,8 +288,9 @@ function tpSaveForm(form) {
     tpRecord(col, before, item, 'Ubah ' + TP_LABEL[col])
     tpLog(tpActorTag(), 'UBAH DATA', (mode === 'PIC' ? 'Memperbarui ' : 'Mengisi arahan untuk ') + TP_LABEL[col] + ' (' + tpJobTag() + ').')
   } else {
-    const item = { id: TP_PREFIX[col] + Date.now().toString(36), ...TP_DEFAULT[col], ...v, isLocked: false, isDeleted: false }
+    const item = { id: TP_PREFIX[col] + Date.now().toString(36), owner: TP_SESS ? TP_SESS.id : 'manajer', ...TP_DEFAULT[col], ...v, isLocked: false, isDeleted: false }
     if (col === 'postMetrics') item.platform = item.platform || 'Instagram'
+    if (col === 'scheduledPosts' && !item.brand && tpScope() !== 'ALL') item.brand = tpScope()
     TP[col].push(item)
     tpRecord(col, null, item, 'Tambah ' + TP_LABEL[col])
     tpLog('PIC', 'TAMBAH DATA', 'Menambahkan ' + TP_LABEL[col] + ' (' + tpJobTag() + ').')
@@ -213,6 +300,7 @@ function tpSaveForm(form) {
 function tpAskDelete(col, id) {
   const item = tpFind(col, id)
   if (!item || item.isLocked || !tpCan(TP_EDIT_CAP[col])) return
+  if (tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   tpConfirm('Hapus data ini?', 'Data akan disembunyikan dari daftar. Anda masih bisa memulihkannya dengan tombol Batalkan.', 'Ya, sembunyikan', () => {
     const before = tpClone(item)
     item.isDeleted = true
@@ -238,14 +326,28 @@ function tpTogglePrio(id) {
   tpLog('CLIENT', 'PRODUK PRIORITAS', (item.isPriorityProduct ? 'Menandai' : 'Melepas tanda') + ' produk prioritas: ' + item.productName + '.')
   tpSave(); tpRefresh()
 }
-function tpMoveCal(id, date) {
-  const item = tpFind('scheduledPosts', id)
-  if (!item || !tpCan('kalender') || !date || item.date === date) return
+function tpMoveCal(rawId, date, colOverride) {
+  let col = colOverride || 'scheduledPosts', id = String(rawId || '')
+  if (id.includes(':')) {
+    const parts = id.split(':')
+    col = parts[0]
+    id = parts.slice(1).join(':')
+  }
+  if (!TP[col]) return
+  const item = tpFind(col, id)
+  if (!item || item.isDeleted || item.isLocked || !date) return
+  const cap = TP_EDIT_CAP[col]
+  if (!tpCan(cap)) return
+  if (tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
+  if (col === 'scheduledPosts' && !(TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || item.owner === TP_SESS.id)) return
+  const dateKey = col === 'kolCampaigns' ? 'postDate' : 'date'
+  if (item[dateKey] === date) return
   const before = tpClone(item)
-  item.date = date
-  tpRecord('scheduledPosts', before, item, 'Pindah jadwal "' + item.title + '"')
-  tpLog('PIC', 'KALENDER', 'Memindahkan jadwal "' + item.title + '" ke ' + tpDayLong(date) + '.')
-  tpSave(); tpRefresh(); toast('Jadwal dipindahkan ke ' + tpDayShort(date) + '.')
+  const lbl = item.title || item.platform || item.format || tpDayShort(date)
+  item[dateKey] = date
+  tpRecord(col, before, item, 'Pindah tanggal ' + (TP_LABEL[col] || 'jadwal') + ' "' + lbl + '"')
+  tpLog('PIC', 'KALENDER', 'Memindahkan tanggal ' + (TP_LABEL[col] || 'jadwal') + ' "' + lbl + '" ke ' + tpDayLong(date) + '.')
+  tpSave(); tpRefresh(); toast('Tanggal dipindahkan ke ' + tpDayShort(date) + '.')
 }
 function tpSetRisk(level) {
   if (!tpCan('risk') || !TP_RISK[level]) return
@@ -517,10 +619,15 @@ function tpOpenForm(col, id, defaults) {
   else if (tpCan('client') && TP_CLIENT_COLS.includes(col) && id) mode = 'CLIENT'
   if (!mode) return
   if (col === 'brandFollowers' && !id) mode = 'PIC'
+  if (mode === 'PIC' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   const spec = TP_FIELDS[col].filter((f) => f.who === mode)
-  const titles = { liveSessions: 'siaran live', postMetrics: 'unggahan konten', kolCampaigns: 'kampanye KOL', scheduledPosts: 'jadwal posting', brandFollowers: 'followers brand' }
+  const titles = { liveSessions: 'siaran live', postMetrics: 'unggahan konten', kolCampaigns: 'kampanye KOL', scheduledPosts: 'jadwal minggu ini', brandFollowers: 'followers brand' }
   const title = mode === 'CLIENT' ? 'Isi target & arahan' : (id ? 'Ubah ' : 'Tambah ') + titles[col]
-  const sub = mode === 'CLIENT' ? 'Tulis target atau arahan Anda. Angka hasil dari tim tidak diubah di sini.' : 'Isi dengan lengkap. Setelah klien menyetujui, laporan dikunci dan tidak bisa diubah.'
+  const sub = mode === 'CLIENT'
+    ? 'Tulis target atau arahan Anda. Angka hasil dari tim tidak diubah di sini.'
+    : col === 'scheduledPosts'
+      ? 'Isi tanggal, jam, jenis unggahan, status, dan catatan agar Direktur serta Manajer Operasional dapat membaca alasan atau rincian jadwal Anda.'
+      : 'Isi dengan lengkap. Setelah klien menyetujui, laporan dikunci dan tidak bisa diubah.'
   tpOpen(`${tpWho(mode === 'CLIENT' ? 'CLIENT' : 'PIC')}<h2 id="tp-ov-title">${title}</h2><p class="tp-hint" style="margin-bottom:1rem">${sub}</p>
     <form class="tp-form" data-tp-form="crud" data-col="${col}" data-id="${id || ''}" data-mode="${mode}">
       ${spec.map((f) => tpFieldHtml(f, item, defaults)).join('')}
@@ -580,6 +687,7 @@ async function tpImportFile(input) {
   if (!file) return
   const need = kind === 'konten' ? 'konten' : 'live'
   if (!tpCan(need)) return toast('Jabatan Anda tidak punya akses impor untuk laporan ini.')
+  if (tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   try {
     const X = await tpXlsx()
     const wb = X.read(await file.arrayBuffer(), { type: 'array' })
@@ -615,6 +723,7 @@ function tpOpenImport() {
 function tpImportCommit() {
   const im = TP_UI.imp
   if (!im || !im.ok.length) return
+  if (tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   const col = im.kind === 'konten' ? 'postMetrics' : 'liveSessions'
   TP[col].push(...im.ok)
   tpLog('PIC', 'IMPOR EXCEL', `Mengimpor ${im.ok.length} baris ${im.kind === 'konten' ? 'laporan konten' : 'laporan live'} dari ${im.file} (${tpJobTag()}).`)
@@ -686,6 +795,829 @@ async function tpPeriodic() {
   tpLog(tpActorTag(), 'LAPORAN BERKALA', 'Mengunduh laporan berkala (' + tpPeriodTxt() + ').')
   tpSave()
 }
+function tpPeriodicSheets() {
+  if (!tpCan('export')) return
+  const cur = tpAggLive(tpLive('cur')), posts = tpPosts('cur'), kpi = tpAggKol(tpKol('cur'))
+  const fol = tpFolSeries()
+  const summary = [
+    ['Ukuran', 'Nilai'],
+    ['Periode', tpPeriodTxt()],
+    ['Brand', tpScope() === 'ALL' ? 'Semua brand' : tpScope()],
+    ['Unggahan konten', posts.length],
+    ['Views konten', tpSumBy(posts, 'views')],
+    ['Engagement konten (%)', tpRate(tpEr(posts))],
+    ['Siaran live', cur.n],
+    ['Penonton live', cur.views],
+    ['Klik produk', cur.clicks],
+    ['Pesanan', cur.orders],
+    ['Kampanye KOL', kpi.n],
+    ['Reach KOL', kpi.reach],
+  ]
+  const kRows = posts.map((p) => ({ Tanggal: p.date, Brand: p.brand, 'Jenis unggahan': p.format, Platform: p.platform, Judul: p.title, Views: p.views, Like: p.likes, Comment: p.comments, Share: p.shares, Subscribe: p.format === 'Video' ? p.subscribes : 0 }))
+  const lRows = tpLive('cur').map((s) => ({ Tanggal: s.date, Brand: s.brand, Platform: s.platform, 'Total penonton': s.views, 'Klik produk': s.productClicks, Pesanan: s.orders }))
+  const kolRows = tpKol('cur').map((k) => ({ Brand: k.brand, Produk: k.productName, KOL: k.kolName, Tanggal: k.postDate, Reach: k.views, 'Klik tautan': k.productLinkClicks, 'Skor awareness': k.awarenessScore }))
+  const folRows = fol.brands.flatMap((b) => fol.months.map((m) => ({ Brand: b, Bulan: m, Followers: fol.at(b, m) })))
+  const sheets = [
+    ['Ringkasan', summary],
+    ['Laporan Konten', tpAoaFromObjects(['Tanggal', 'Brand', 'Jenis unggahan', 'Platform', 'Judul', 'Views', 'Like', 'Comment', 'Share', 'Subscribe'], kRows)],
+    ['Laporan Live', tpAoaFromObjects(['Tanggal', 'Brand', 'Platform', 'Total penonton', 'Klik produk', 'Pesanan'], lRows)],
+    ['KOL', tpAoaFromObjects(['Brand', 'Produk', 'KOL', 'Tanggal', 'Reach', 'Klik tautan', 'Skor awareness'], kolRows)],
+    ['Followers', tpAoaFromObjects(['Brand', 'Bulan', 'Followers'], folRows)],
+  ]
+  tpOpenGSheetsExport({
+    title: 'Ekspor Laporan Berkala ke Google Sheets',
+    defaultSpreadsheetTitle: `Laporan Berkala - Muda Group (${tpIso(new Date())})`,
+    sheets,
+    onComplete: (res) => {
+      tpLog(tpActorTag(), 'GOOGLE SHEETS', `Mengekspor laporan berkala ke Google Sheets "${res.title || res.spreadsheetId}" (${tpPeriodTxt()}).`)
+      tpSave()
+    },
+  })
+}
+
+/* ---------- Integrasi Google Workspace (Google Calendar & Google Sheets) ---------- */
+function tpGwsReady() {
+  return Boolean(window.GWS && typeof GWS.isReady === 'function' && GWS.isReady())
+}
+
+function tpAoaFromObjects(headers, rows) {
+  const cols = Array.isArray(headers) ? headers : []
+  const out = [cols]
+  ;(Array.isArray(rows) ? rows : []).forEach((r) => {
+    out.push(cols.map((h) => (r && r[h] != null ? r[h] : '')))
+  })
+  return out
+}
+
+function tpOpenGwsAuthModal(msg, onSignedIn) {
+  TP_UI.gwsAfterAuth = typeof onSignedIn === 'function' ? onSignedIn : null
+  const btnHtml = window.GWS && typeof GWS.renderSignInButton === 'function'
+    ? GWS.renderSignInButton('Sign in with Google', 'data-tp-act="gws-signin-modal"')
+    : '<button type="button" class="tp-btn tp-btn--primary" data-tp-act="gws-signin-modal">Sign in with Google</button>'
+  tpOpen(`
+    <h2 id="tp-ov-title">Hubungkan Akun Google</h2>
+    <p class="tp-lead-d">${esc(msg || 'Masuk dengan Google untuk mengakses Google Calendar dan Google Sheets langsung dari Portal Transparansi.')}</p>
+    <p class="tp-hint">Token akses disimpan sementara di memori browser dan akan terhapus otomatis saat keluar atau memuat ulang halaman.</p>
+    <div class="tp-form-actions" style="justify-content:flex-start;margin-top:1.1rem">
+      ${btnHtml}
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+    </div>`)
+}
+
+async function tpGwsHandleSignIn(afterFn) {
+  if (!window.GWS) return toast('Layanan Google Workspace sedang dimuat. Coba beberapa detik lagi.')
+  try {
+    const res = await GWS.signIn()
+    toast('Terhubung ke Google: ' + (res && res.user && res.user.email ? res.user.email : 'berhasil'))
+    if (typeof afterFn === 'function') {
+      afterFn()
+    } else if (TP_UI.gwsAfterAuth) {
+      const fn = TP_UI.gwsAfterAuth
+      TP_UI.gwsAfterAuth = null
+      fn()
+    } else {
+      if (TP_UI.tab === 'kalender') await tpGcalEnsureMonth(TP_UI.calMonth, true).catch(() => {})
+      tpRefresh()
+    }
+  } catch (err) {
+    const msg = (err && err.code === 'auth/popup-closed-by-user')
+      ? 'Login Google dibatalkan.'
+      : (err && err.message) || 'Gagal menghubungkan akun Google.'
+    toast(msg)
+  }
+}
+
+async function tpGwsHandleSignOut() {
+  if (!window.GWS) return
+  await GWS.signOut()
+  toast('Akun Google diputuskan.')
+  tpRefresh()
+}
+
+function tpGcalEnsureMonth(monthIso, force = false) {
+  if (!tpGwsReady()) return Promise.resolve([])
+  const c = GWS.calCache
+  if (!force && c.month === monthIso && (c.loading || c.lastSync)) return Promise.resolve(c.items)
+  return GWS.calListMonth(monthIso, force)
+    .then((items) => {
+      if (TP_UI.tab === 'kalender') tpRefresh()
+      return items
+    })
+    .catch((err) => {
+      if (TP_UI.tab === 'kalender') tpRefresh()
+      throw err
+    })
+}
+
+function tpGcalPayloadFromItem(col, item) {
+  const dateKey = col === 'kolCampaigns' ? 'postDate' : 'date'
+  const date = item[dateKey] || TP_UI.calDay || tpIso(new Date())
+  const time = /^\d{2}:\d{2}$/.test(String(item.time || '')) ? item.time : ''
+  const titleParts = []
+  if (col === 'liveSessions') titleParts.push(`[Live] ${item.brand || ''} ${item.platform || ''}`.trim())
+  else if (col === 'postMetrics') titleParts.push(`[Konten] ${item.brand || ''} · ${item.title || item.format || ''}`.trim())
+  else if (col === 'kolCampaigns') titleParts.push(`[KOL] ${item.brand || ''} · ${item.productName || ''} (${item.kolName || ''})`.trim())
+  else titleParts.push(`[Jadwal] ${item.brand ? item.brand + ' · ' : ''}${item.title || item.format || 'Unggahan'}`.trim())
+
+  const notes = [
+    item.brand ? `Brand: ${item.brand}` : '',
+    item.platform ? `Platform: ${item.platform}` : '',
+    item.format ? `Jenis: ${item.format}` : '',
+    item.note || item.picNote ? `Catatan PIC: ${item.note || item.picNote}` : '',
+    item.clientFeedback ? `Arahan Klien: ${item.clientFeedback}` : '',
+    item.clientTargetPromo ? `Target & Promo Klien: ${item.clientTargetPromo}` : '',
+  ].filter(Boolean).join('\n')
+
+  return {
+    title: titleParts[0] || 'Jadwal Muda Group',
+    date,
+    time,
+    description: notes,
+    location: item.platform || 'Muda Group',
+  }
+}
+
+function tpOpenGcalForm(ev) {
+  if (!tpGwsReady()) {
+    return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk menambah atau mengubah acara Google Calendar.', () => tpOpenGcalForm(ev))
+  }
+  const isEdit = Boolean(ev && ev.id)
+  const d = (ev && ev.date) || TP_UI.calDay || tpIso(new Date())
+  const st = (ev && !ev.allDay && ev.time) ? ev.time : ''
+  const et = (ev && !ev.allDay && ev.endTime) ? ev.endTime : ''
+  tpOpen(`
+    <h2 id="tp-ov-title">${isEdit ? 'Ubah Acara Google Calendar' : 'Tambah Acara Google Calendar'}</h2>
+    <p class="tp-hint" style="margin-bottom:.9rem">Acara akan disimpan ke Google Calendar utama akun Google Anda (${esc((GWS.getUser() && GWS.getUser().email) || 'Google')}). Anda akan diminta konfirmasi sebelum perubahan dikirim.</p>
+    <form class="tp-form" data-tp-form="gcal" data-id="${esc((ev && ev.id) || '')}">
+      <div class="tp-field"><label for="gc-title">Judul acara <span class="tp-req">(wajib)</span></label>
+        <input id="gc-title" name="title" type="text" required value="${esc((ev && ev.summary) || '')}" placeholder="Contoh: Meeting Evaluasi Konten Milkypedia"></div>
+      <div class="tp-field"><label for="gc-date">Tanggal <span class="tp-req">(wajib)</span></label>
+        <input id="gc-date" name="date" type="date" required value="${esc(d)}"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+        <div class="tp-field"><label for="gc-time">Jam mulai (opsional)</label>
+          <input id="gc-time" name="time" type="time" value="${esc(st)}">
+          <p class="tp-hint">Kosongkan untuk acara seharian.</p></div>
+        <div class="tp-field"><label for="gc-end">Jam selesai (opsional)</label>
+          <input id="gc-end" name="endTime" type="time" value="${esc(et)}"></div>
+      </div>
+      <div class="tp-field"><label for="gc-loc">Lokasi / Platform (opsional)</label>
+        <input id="gc-loc" name="location" type="text" value="${esc((ev && ev.location) || '')}" placeholder="Contoh: Google Meet / Kantor Muda Group"></div>
+      <div class="tp-field"><label for="gc-desc">Deskripsi / Catatan</label>
+        <textarea id="gc-desc" name="description" rows="3" placeholder="Agenda rapat, catatan PIC, atau tautan materi">${esc((ev && ev.description) || '')}</textarea></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Calendar', 18)} ${isEdit ? 'Lanjutkan Ubah' : 'Lanjutkan Simpan'}</button>
+      </div>
+    </form>`)
+}
+
+function tpSaveGcalForm(form) {
+  if (!tpGwsReady()) return toast('Silakan Sign in with Google terlebih dahulu.')
+  const id = form.dataset.id || ''
+  const payload = {
+    title: String(form.elements.title.value || '').trim(),
+    date: String(form.elements.date.value || '').trim(),
+    time: String(form.elements.time.value || '').trim(),
+    endTime: String(form.elements.endTime.value || '').trim(),
+    location: String(form.elements.location.value || '').trim(),
+    description: String(form.elements.description.value || '').trim(),
+  }
+  if (!payload.title || !payload.date) return toast('Judul dan tanggal acara wajib diisi.')
+  const actionLabel = id ? 'Perbarui acara di Google Calendar?' : 'Buat acara baru di Google Calendar?'
+  const timeTxt = payload.time ? ` pukul ${payload.time}${payload.endTime ? '–' + payload.endTime : ''} WIB` : ' (seharian)'
+  const detailTxt = `Acara <strong>"${esc(payload.title)}"</strong> pada <strong>${esc(tpDayLong(payload.date))}</strong>${esc(timeTxt)} akan ${id ? 'diperbarui di' : 'ditambahkan ke'} Google Calendar utama Anda.`
+  tpConfirm(actionLabel, detailTxt, id ? 'Ya, perbarui acara' : 'Ya, buat acara', async () => {
+    try {
+      if (id) {
+        await GWS.calUpdateEvent(id, payload)
+        tpLog('PIC', 'GOOGLE CALENDAR', `Memperbarui acara Google Calendar "${payload.title}" (${payload.date}).`)
+        toast('Acara Google Calendar diperbarui.')
+      } else {
+        await GWS.calCreateEvent(payload)
+        tpLog('PIC', 'GOOGLE CALENDAR', `Menambahkan acara Google Calendar "${payload.title}" (${payload.date}).`)
+        toast('Acara ditambahkan ke Google Calendar.')
+      }
+      tpSave()
+      await tpGcalEnsureMonth(payload.date.slice(0, 7), true).catch(() => {})
+      tpRefresh()
+    } catch (err) {
+      toast((err && err.message) || 'Gagal menyimpan ke Google Calendar.')
+    }
+  })
+}
+
+function tpDeleteGcal(eventId) {
+  if (!tpGwsReady()) return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk menghapus acara Google Calendar.')
+  const ev = (GWS.calCache.items || []).find((x) => x.id === eventId)
+  const label = ev ? ev.summary : 'acara ini'
+  const dateTxt = ev && ev.date ? ` pada ${tpDayLong(ev.date)}` : ''
+  tpConfirm(
+    'Hapus acara dari Google Calendar?',
+    `Acara <strong>"${esc(label)}"</strong>${esc(dateTxt)} akan dihapus permanen dari Google Calendar Anda.`,
+    'Ya, hapus dari Google Calendar',
+    async () => {
+      try {
+        await GWS.calDeleteEvent(eventId)
+        tpLog('PIC', 'GOOGLE CALENDAR', `Menghapus acara Google Calendar "${label}".`)
+        tpSave()
+        await tpGcalEnsureMonth(TP_UI.calMonth, true).catch(() => {})
+        tpRefresh()
+        toast('Acara dihapus dari Google Calendar.')
+      } catch (err) {
+        toast((err && err.message) || 'Gagal menghapus acara Google Calendar.')
+      }
+    },
+    'bad'
+  )
+}
+
+function tpPushOneToGcal(col, id) {
+  const item = tpFind(col, id)
+  if (!item) return
+  if (!tpGwsReady()) {
+    return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk menyinkronkan item ke Google Calendar.', () => tpPushOneToGcal(col, id))
+  }
+  const payload = tpGcalPayloadFromItem(col, item)
+  const isUpdate = Boolean(item.gcalEventId)
+  tpConfirm(
+    isUpdate ? 'Perbarui item ini di Google Calendar?' : 'Kirim jadwal ini ke Google Calendar?',
+    `Acara <strong>"${esc(payload.title)}"</strong> pada <strong>${esc(tpDayLong(payload.date))}</strong>${payload.time ? ` pukul ${esc(payload.time)} WIB` : ''} akan ${isUpdate ? 'diperbarui di' : 'ditambahkan ke'} Google Calendar Anda.`,
+    isUpdate ? 'Ya, perbarui' : 'Ya, kirim ke Google Calendar',
+    async () => {
+      try {
+        let res
+        if (isUpdate) {
+          try {
+            res = await GWS.calUpdateEvent(item.gcalEventId, payload)
+          } catch (err) {
+            if (err && err.status === 404) res = await GWS.calCreateEvent(payload)
+            else throw err
+          }
+        } else {
+          res = await GWS.calCreateEvent(payload)
+        }
+        item.gcalEventId = res.id
+        item.gcalLink = res.htmlLink
+        tpLog('PIC', 'GOOGLE CALENDAR', `${isUpdate ? 'Memperbarui' : 'Mengirim'} "${payload.title}" ke Google Calendar.`)
+        tpSave()
+        await tpGcalEnsureMonth(TP_UI.calMonth, true).catch(() => {})
+        tpRefresh()
+        toast(isUpdate ? 'Acara di Google Calendar diperbarui.' : 'Berhasil dikirim ke Google Calendar.')
+      } catch (err) {
+        toast((err && err.message) || 'Gagal mengirim ke Google Calendar.')
+      }
+    }
+  )
+}
+
+function tpPushMonthToGcal() {
+  if (!tpGwsReady()) {
+    return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk menyinkronkan jadwal bulan ini ke Google Calendar.', () => tpPushMonthToGcal())
+  }
+  const m = TP_UI.calMonth
+  const portalItems = tpCalItems(m, TP_UI.calPic || 'ALL', TP_UI.calType || 'ALL')
+    .filter((x) => ['scheduledPosts', 'liveSessions', 'postMetrics', 'kolCampaigns'].includes(x._col))
+  if (!portalItems.length) return toast('Tidak ada jadwal atau laporan pada bulan dan filter ini untuk disinkronkan.')
+  const monthLabel = new Date(m + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+  tpConfirm(
+    `Sinkronkan ${tpNum(portalItems.length)} item ke Google Calendar?`,
+    `Sebanyak <strong>${tpNum(portalItems.length)} jadwal &amp; laporan</strong> pada bulan <strong>${esc(monthLabel)}</strong> akan dikirim atau diperbarui ke Google Calendar utama Anda.`,
+    'Ya, sinkronkan sekarang',
+    async () => {
+      let ok = 0
+      let fail = 0
+      toast('Menyinkronkan ke Google Calendar...')
+      for (const calItem of portalItems) {
+        const real = tpFind(calItem._col, calItem.id)
+        if (!real) continue
+        const payload = tpGcalPayloadFromItem(calItem._col, real)
+        try {
+          let res
+          if (real.gcalEventId) {
+            try {
+              res = await GWS.calUpdateEvent(real.gcalEventId, payload)
+            } catch (err) {
+              if (err && err.status === 404) res = await GWS.calCreateEvent(payload)
+              else throw err
+            }
+          } else {
+            res = await GWS.calCreateEvent(payload)
+          }
+          real.gcalEventId = res.id
+          real.gcalLink = res.htmlLink
+          ok++
+        } catch {
+          fail++
+        }
+      }
+      tpLog('PIC', 'GOOGLE CALENDAR', `Menyinkronkan ${ok} item bulan ${monthLabel} ke Google Calendar${fail ? ` (${fail} gagal)` : ''}.`)
+      tpSave()
+      await tpGcalEnsureMonth(m, true).catch(() => {})
+      tpRefresh()
+      toast(fail ? `Tersinkron ${ok} item, ${fail} item gagal.` : `Semua ${ok} item berhasil disinkronkan ke Google Calendar.`)
+    }
+  )
+}
+
+/* ---------- Google Sheets Import & Export Modal Flows ---------- */
+function tpOpenGSheetsExport(opts) {
+  TP_UI.gsExp = {
+    title: opts.title || 'Ekspor ke Google Sheets',
+    defaultSpreadsheetTitle: opts.defaultSpreadsheetTitle || `Laporan Muda Group (${tpIso(new Date())})`,
+    sheets: Array.isArray(opts.sheets) && opts.sheets.length ? opts.sheets : [['Data', [['Keterangan'], ['Belum ada data']]]],
+    onComplete: opts.onComplete || null,
+    mode: 'new',
+    newTitle: opts.defaultSpreadsheetTitle || `Laporan Muda Group (${tpIso(new Date())})`,
+    spreadsheetInput: '',
+    meta: null,
+    selectedTab: '',
+    selectedSourceIdx: 0,
+    loading: false,
+    error: '',
+    result: null,
+  }
+  tpRenderGSheetsExport()
+}
+
+function tpRenderGSheetsExport() {
+  const st = TP_UI.gsExp
+  if (!st) return
+  if (!tpGwsReady()) {
+    return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk mengekspor data langsung ke Google Sheets Anda.', () => tpRenderGSheetsExport())
+  }
+  const user = GWS.getUser()
+  const totalRows = st.sheets.reduce((s, [, aoa]) => s + Math.max(0, (aoa ? aoa.length : 0) - 1), 0)
+
+  if (st.result) {
+    tpOpen(`
+      <h2 id="tp-ov-title">${esc(st.title)}</h2>
+      <div class="tp-gs-res">
+        <strong>Berhasil diekspor ke Google Sheets!</strong>
+        <p>Spreadsheet: <strong>${esc(st.result.title || st.selectedTab || 'Google Spreadsheet')}</strong>${st.result.sheetTitle ? ` · Tab: <strong>${esc(st.result.sheetTitle)}</strong>` : ''}</p>
+        <div class="tp-row-actions">
+          <a class="tp-btn tp-btn--primary" href="${esc(st.result.spreadsheetUrl)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 18)} Buka Google Spreadsheet</a>
+          <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="gs-copy-url" data-url="${esc(st.result.spreadsheetUrl)}">${ic('Copy', 16)} Salin Tautan</button>
+        </div>
+      </div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Tutup</button>
+      </div>`)
+    return
+  }
+
+  const modeNewHtml = `
+    <div class="tp-field">
+      <label for="gs-exp-title">Judul Google Spreadsheet baru</label>
+      <input id="gs-exp-title" class="tp-input" type="text" data-gs-bind="exp-newTitle" value="${esc(st.newTitle)}" placeholder="Masukkan judul file di Google Sheets">
+      <p class="tp-hint">Akan membuat ${st.sheets.length} tab (${st.sheets.map(([t]) => esc(t)).join(', ')}).</p>
+    </div>`
+
+  const tabsOpts = st.meta && st.meta.sheets.length
+    ? st.meta.sheets.map((s) => `<option value="${esc(s.title)}" ${st.selectedTab === s.title ? 'selected' : ''}>${esc(s.title)}</option>`).join('')
+    : ''
+  const srcTabPicker = st.sheets.length > 1
+    ? `<div class="tp-field"><label for="gs-exp-src">Pilih bagian data yang ditulis ke tab tersebut</label>
+        <select id="gs-exp-src" class="tp-input" data-gs-bind="exp-src">${st.sheets.map(([t, aoa], i) => `<option value="${i}" ${Number(st.selectedSourceIdx) === i ? 'selected' : ''}>${esc(t)} (${Math.max(0, aoa.length - 1)} baris)</option>`).join('')}</select></div>`
+    : ''
+  const modeExistingHtml = `
+    <div class="tp-field">
+      <label for="gs-exp-url">URL atau ID Google Spreadsheet yang sudah ada</label>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <input id="gs-exp-url" class="tp-input" style="flex:1 1 260px" type="text" data-gs-bind="exp-input" value="${esc(st.spreadsheetInput)}" placeholder="https://docs.google.com/spreadsheets/d/...">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="gs-exp-fetch" ${st.loading ? 'disabled' : ''}>${st.loading ? 'Memuat...' : 'Ambil Daftar Tab'}</button>
+      </div>
+    </div>
+    ${st.meta ? `
+      <div class="tp-summary">
+        <div><strong>Spreadsheet ditemukan:</strong> ${esc(st.meta.title)}</div>
+        <div class="tp-field" style="margin-top:.35rem">
+          <label for="gs-exp-tab">Pilih tab sheet tujuan (isi tab akan diperbarui)</label>
+          <select id="gs-exp-tab" class="tp-input" data-gs-bind="exp-tab">${tabsOpts}</select>
+        </div>
+        ${srcTabPicker}
+      </div>` : ''}`
+
+  tpOpen(`
+    <h2 id="tp-ov-title">${esc(st.title)}</h2>
+    <p class="tp-hint">Akun Google: <strong>${esc((user && user.email) || 'Google')}</strong> · Siap mengekspor <strong>${tpNum(totalRows)} baris</strong> (${st.sheets.length} tab).</p>
+    ${st.error ? `<div class="tp-alert" style="margin:.7rem 0">${ic('AlertTriangle', 18)}<span>${esc(st.error)}</span></div>` : ''}
+    <div class="tp-gs-box">
+      <div class="tp-choices" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <label class="tp-choice">
+          <input type="radio" name="gs-exp-mode" value="new" data-gs-bind="exp-mode" ${st.mode === 'new' ? 'checked' : ''}>
+          <div><strong>Buat Spreadsheet Baru</strong><span>Buat file Google Sheets baru otomatis.</span></div>
+        </label>
+        <label class="tp-choice">
+          <input type="radio" name="gs-exp-mode" value="existing" data-gs-bind="exp-mode" ${st.mode === 'existing' ? 'checked' : ''}>
+          <div><strong>Perbarui Spreadsheet Lama</strong><span>Pilih tab dari file Google Sheets yang ada.</span></div>
+        </label>
+      </div>
+      ${st.mode === 'new' ? modeNewHtml : modeExistingHtml}
+    </div>
+    <div class="tp-form-actions">
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="gs-exp-run" ${st.loading || (st.mode === 'existing' && (!st.meta || !st.selectedTab)) ? 'disabled' : ''}>${ic('Check', 18)} Lanjutkan ke Konfirmasi</button>
+    </div>`)
+}
+
+async function tpGsExpFetch() {
+  const st = TP_UI.gsExp
+  if (!st || !tpGwsReady()) return
+  const el = document.getElementById('gs-exp-url')
+  if (el) st.spreadsheetInput = el.value.trim()
+  st.loading = true
+  st.error = ''
+  tpRenderGSheetsExport()
+  try {
+    const meta = await GWS.sheetsGetMeta(st.spreadsheetInput)
+    st.meta = meta
+    st.selectedTab = (meta.sheets[0] && meta.sheets[0].title) || ''
+    if (!meta.sheets.length) st.error = 'Spreadsheet ini belum memiliki tab sheet.'
+  } catch (err) {
+    st.meta = null
+    st.selectedTab = ''
+    st.error = (err && err.message) || 'Gagal membaca metadata Google Spreadsheet.'
+  } finally {
+    st.loading = false
+    tpRenderGSheetsExport()
+  }
+}
+
+function tpGsExpConfirmAndRun() {
+  const st = TP_UI.gsExp
+  if (!st || !tpGwsReady()) return
+  if (st.mode === 'new') {
+    const titleEl = document.getElementById('gs-exp-title')
+    if (titleEl) st.newTitle = titleEl.value.trim()
+    const docTitle = st.newTitle || st.defaultSpreadsheetTitle
+    const totalRows = st.sheets.reduce((s, [, aoa]) => s + Math.max(0, aoa.length - 1), 0)
+    tpConfirm(
+      'Buat Google Spreadsheet baru?',
+      `Akan membuat file Google Sheets baru berjudul <strong>"${esc(docTitle)}"</strong> berisi <strong>${st.sheets.length} tab</strong> dan <strong>${tpNum(totalRows)} baris data</strong>.`,
+      'Ya, buat Google Spreadsheet',
+      async () => {
+        try {
+          toast('Membuat Google Spreadsheet...')
+          const res = await GWS.sheetsCreateSpreadsheet(docTitle, st.sheets)
+          st.result = res
+          TP_UI.gsExp = st
+          if (typeof st.onComplete === 'function') st.onComplete(res)
+          tpRenderGSheetsExport()
+          toast('Google Spreadsheet berhasil dibuat.')
+        } catch (err) {
+          st.error = (err && err.message) || 'Gagal membuat Google Spreadsheet.'
+          TP_UI.gsExp = st
+          tpRenderGSheetsExport()
+        }
+      }
+    )
+  } else {
+    if (!st.meta || !st.selectedTab) return toast('Ambil daftar tab Spreadsheet terlebih dahulu.')
+    const srcPair = st.sheets[Number(st.selectedSourceIdx) || 0] || st.sheets[0]
+    const aoa = srcPair ? srcPair[1] : []
+    tpConfirm(
+      `Perbarui tab "${esc(st.selectedTab)}"?`,
+      `Data saat ini pada tab <strong>"${esc(st.selectedTab)}"</strong> di Google Spreadsheet <strong>"${esc(st.meta.title)}"</strong> akan diganti dengan <strong>${tpNum(Math.max(0, aoa.length - 1))} baris data</strong> baru.`,
+      'Ya, perbarui Google Sheet',
+      async () => {
+        try {
+          toast('Memperbarui Google Sheet...')
+          const res = await GWS.sheetsWriteValues(st.meta.spreadsheetId, st.selectedTab, aoa)
+          st.result = { ...res, title: st.meta.title }
+          TP_UI.gsExp = st
+          if (typeof st.onComplete === 'function') st.onComplete(st.result)
+          tpRenderGSheetsExport()
+          toast('Google Sheet berhasil diperbarui.')
+        } catch (err) {
+          st.error = (err && err.message) || 'Gagal memperbarui Google Sheet.'
+          TP_UI.gsExp = st
+          tpRenderGSheetsExport()
+        }
+      },
+      'bad'
+    )
+  }
+}
+
+function tpOpenGSheetsImport(opts) {
+  TP_UI.gsImp = {
+    title: opts.title || 'Impor dari Google Sheets',
+    helpText: opts.helpText || 'Tempelkan URL atau ID Google Spreadsheet, pilih tab yang ingin dibaca, lalu pratinjau sebelum menyimpan.',
+    onRows: opts.onRows,
+    spreadsheetInput: '',
+    meta: null,
+    selectedTab: '',
+    loading: false,
+    error: '',
+  }
+  tpRenderGSheetsImport()
+}
+
+function tpRenderGSheetsImport() {
+  const st = TP_UI.gsImp
+  if (!st) return
+  if (!tpGwsReady()) {
+    return tpOpenGwsAuthModal('Masuk dengan Google terlebih dahulu untuk membaca data dari Google Sheets Anda.', () => tpRenderGSheetsImport())
+  }
+  const user = GWS.getUser()
+  const tabsOpts = st.meta && st.meta.sheets.length
+    ? st.meta.sheets.map((s) => `<option value="${esc(s.title)}" ${st.selectedTab === s.title ? 'selected' : ''}>${esc(s.title)}</option>`).join('')
+    : ''
+  tpOpen(`
+    <h2 id="tp-ov-title">${esc(st.title)}</h2>
+    <p class="tp-hint">Akun Google: <strong>${esc((user && user.email) || 'Google')}</strong>. ${esc(st.helpText)}</p>
+    ${st.error ? `<div class="tp-alert" style="margin:.7rem 0">${ic('AlertTriangle', 18)}<span>${esc(st.error)}</span></div>` : ''}
+    <div class="tp-gs-box">
+      <div class="tp-field">
+        <label for="gs-imp-url">URL atau ID Google Spreadsheet</label>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <input id="gs-imp-url" class="tp-input" style="flex:1 1 260px" type="text" data-gs-bind="imp-input" value="${esc(st.spreadsheetInput)}" placeholder="https://docs.google.com/spreadsheets/d/...">
+          <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="gs-imp-fetch" ${st.loading ? 'disabled' : ''}>${st.loading ? 'Memuat...' : 'Muat Daftar Tab'}</button>
+        </div>
+      </div>
+      ${st.meta ? `
+        <div class="tp-summary">
+          <div><strong>Spreadsheet:</strong> ${esc(st.meta.title)}</div>
+          <div class="tp-field" style="margin-top:.35rem">
+            <label for="gs-imp-tab">Pilih tab sheet yang akan dibaca</label>
+            <select id="gs-imp-tab" class="tp-input" data-gs-bind="imp-tab">${tabsOpts}</select>
+          </div>
+        </div>` : ''}
+    </div>
+    <div class="tp-form-actions">
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="gs-imp-read" ${st.loading || !st.meta || !st.selectedTab ? 'disabled' : ''}>${ic('FileUp', 18)} Baca &amp; Pratinjau Data</button>
+    </div>`)
+}
+
+async function tpGsImpFetch() {
+  const st = TP_UI.gsImp
+  if (!st || !tpGwsReady()) return
+  const el = document.getElementById('gs-imp-url')
+  if (el) st.spreadsheetInput = el.value.trim()
+  st.loading = true
+  st.error = ''
+  tpRenderGSheetsImport()
+  try {
+    const meta = await GWS.sheetsGetMeta(st.spreadsheetInput)
+    st.meta = meta
+    st.selectedTab = (meta.sheets[0] && meta.sheets[0].title) || ''
+    if (!meta.sheets.length) st.error = 'Spreadsheet ini tidak memiliki tab sheet.'
+  } catch (err) {
+    st.meta = null
+    st.selectedTab = ''
+    st.error = (err && err.message) || 'Gagal membaca daftar tab Google Spreadsheet.'
+  } finally {
+    st.loading = false
+    tpRenderGSheetsImport()
+  }
+}
+
+async function tpGsImpRead() {
+  const st = TP_UI.gsImp
+  if (!st || !st.meta || !st.selectedTab) return
+  st.loading = true
+  st.error = ''
+  tpRenderGSheetsImport()
+  try {
+    const values = await GWS.sheetsReadValues(st.meta.spreadsheetId, st.selectedTab)
+    const cb = st.onRows
+    const info = {
+      spreadsheetId: st.meta.spreadsheetId,
+      spreadsheetTitle: st.meta.title,
+      sheetTitle: st.selectedTab,
+      values,
+    }
+    TP_UI.gsImp = null
+    if (typeof cb === 'function') await cb(info)
+  } catch (err) {
+    st.loading = false
+    st.error = (err && err.message) || 'Gagal membaca isi Google Sheet.'
+    tpRenderGSheetsImport()
+  }
+}
+
+function tpGsheetsExportPortal(kind) {
+  if (!tpCan('export')) return
+  const rows = tpRowsForExport(kind)
+  const headers = rows.length
+    ? Object.keys(rows[0])
+    : TP_COLS[kind].map(([l]) => l)
+  const aoa = tpAoaFromObjects(headers, rows)
+  const today = tpIso(new Date())
+  const label = kind === 'konten' ? `Laporan Konten (${TP_UI.fmt})` : 'Laporan Live'
+  tpOpenGSheetsExport({
+    title: `Ekspor ${label} ke Google Sheets`,
+    defaultSpreadsheetTitle: `${label} - Muda Group (${today})`,
+    sheets: [[kind === 'konten' ? 'Laporan Konten' : 'Laporan Live', aoa]],
+    onComplete: (res) => {
+      tpLog(tpActorTag(), 'GOOGLE SHEETS', `Mengekspor ${label} ke Google Sheets "${res.title || res.spreadsheetId}" (${tpJobTag()}).`)
+      tpSave()
+    },
+  })
+}
+
+function tpGsheetsImportPortal(kind) {
+  const need = kind === 'konten' ? 'konten' : 'live'
+  if (!tpCan(need)) return toast('Jabatan Anda tidak punya akses impor untuk laporan ini.')
+  if (tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
+  const colsList = TP_COLS[kind].map(([l]) => l).join(', ')
+  tpOpenGSheetsImport({
+    title: `Impor ${kind === 'konten' ? 'Laporan Konten' : 'Laporan Live'} dari Google Sheets`,
+    helpText: `Pastikan baris pertama memuat nama kolom sesuai template (${colsList}).`,
+    onRows: ({ spreadsheetTitle, sheetTitle, values }) => {
+      if (!values || values.length < 2) {
+        tpCloseOverlay(true)
+        return toast('Tab sheet yang dipilih kosong atau tidak memiliki baris data.')
+      }
+      const hdr = (values[0] || []).map((h) => String(h || '').trim().toLowerCase())
+      const map = Object.fromEntries(TP_COLS[kind].map(([l, k]) => [l.toLowerCase(), k]))
+      const ok = []
+      const errs = []
+      values.slice(1).forEach((rowCells, i) => {
+        if (!rowCells || rowCells.every((c) => String(c ?? '').trim() === '')) return
+        const it = {}
+        hdr.forEach((h, idx) => {
+          const k = map[h]
+          if (k) it[k] = rowCells[idx] ?? ''
+        })
+        const e = tpValidate(kind, it)
+        if (e.length) errs.push(`Baris ${i + 2}: ${e.join('; ')}`)
+        else ok.push(tpNormalize(kind, it))
+      })
+      TP_UI.imp = { kind, ok, errs, total: Math.max(0, values.length - 1), file: `Google Sheets: ${spreadsheetTitle} (${sheetTitle})` }
+      tpOpenImport()
+    },
+  })
+}
+
+window.addEventListener('gws-change', () => {
+  if (TP_SESS && TP_UI.tab === 'kalender') tpRefresh()
+})
+
+/* ---------- Pengaturan Batas Waktu, Link Doc/PDF Planner & Bagikan ke Klien ---------- */
+function tpOpenPlannerCfgModal() {
+  if (!tpCan('plannerConfig')) return toast('Hanya Direktur atau Manajer Operasional yang dapat mengatur batas waktu.')
+  const cfg = tpPlannerCfg()
+  const st = tpPlannerWindowState()
+  tpOpen(`
+    <h2 id="tp-ov-title">Atur Batas Waktu &amp; Rentang Aktif Pengisian</h2>
+    <p class="tp-hint" style="margin-bottom:.9rem">Tentukan rentang tanggal aktif pengisian content planner dan laporan PIC. Jika penguncian otomatis aktif, seluruh input PIC akan terkunci otomatis setelah melewati tanggal maksimal.</p>
+    ${st.locked ? `<div class="tp-alert" style="margin-bottom:.8rem">${ic('Lock', 18)}<span>${esc(st.reason)}</span></div>` : ''}
+    <form class="tp-form" data-tp-form="planner-cfg">
+      <label class="tp-check">
+        <input type="checkbox" name="enabled" ${cfg.enabled ? 'checked' : ''}>
+        <span><strong>Aktifkan pembatasan rentang tanggal &amp; batas waktu (deadline)</strong></span>
+      </label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="pc-start">Tanggal mulai aktif (opsional)</label>
+          <input id="pc-start" name="startDate" type="date" value="${esc(cfg.startDate || '')}">
+          <p class="tp-hint">Kosongkan bila sudah langsung dibuka.</p></div>
+        <div class="tp-field"><label for="pc-max">Tanggal maksimal / deadline</label>
+          <input id="pc-max" name="maxDate" type="date" value="${esc(cfg.maxDate || '')}">
+          <p class="tp-hint">Tanggal terakhir PIC dapat mengisi data.</p></div>
+      </div>
+      <label class="tp-check">
+        <input type="checkbox" name="autoLock" ${cfg.autoLock !== false ? 'checked' : ''}>
+        <span><strong>Kunci sistem pengisian otomatis</strong> jika melewati tanggal maksimal (atau sebelum tanggal mulai)</span>
+      </label>
+      <div class="tp-field"><label for="pc-note">Catatan / instruksi batas waktu untuk PIC (opsional)</label>
+        <textarea id="pc-note" name="note" rows="3" placeholder="Contoh: Harap lengkapi list content planner dan laporan sebelum tanggal 15 pukul 23.59 WIB.">${esc(cfg.note || '')}</textarea></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Pengaturan</button>
+      </div>
+    </form>`)
+}
+
+function tpSavePlannerCfg(form) {
+  if (!tpCan('plannerConfig')) return toast('Hanya Direktur atau Manajer Operasional yang dapat menyimpan pengaturan ini.')
+  const enabled = !!form.elements.enabled.checked
+  const startDate = String(form.elements.startDate.value || '').trim()
+  const maxDate = String(form.elements.maxDate.value || '').trim()
+  const autoLock = !!form.elements.autoLock.checked
+  const note = String(form.elements.note.value || '').trim()
+  if (enabled && !startDate && !maxDate) return toast('Isi minimal tanggal mulai atau tanggal maksimal jika pembatasan diaktifkan.')
+  if (startDate && maxDate && maxDate < startDate) return toast('Tanggal maksimal tidak boleh lebih awal dari tanggal mulai aktif.')
+  const cfg = tpPlannerCfg()
+  Object.assign(cfg, {
+    enabled,
+    startDate,
+    maxDate,
+    autoLock,
+    note,
+    updatedBy: tpJobLabel(),
+    updatedAt: tpNowStr(),
+  })
+  const rangeTxt = enabled ? `${startDate || 'sekarang'} s.d. ${maxDate || 'tanpa batas akhir'}${autoLock ? ' (kunci otomatis aktif)' : ''}` : 'nonaktif'
+  tpLog('PIC', 'DEADLINE PLANNER', `${tpJobLabel()} mengatur batas waktu pengisian menjadi ${rangeTxt}.`)
+  tpSave(); tpCloseOverlay(true); tpRefresh()
+  toast(enabled ? 'Batas waktu pengisian diperbarui.' : 'Pembatasan batas waktu dinonaktifkan.')
+}
+
+function tpOpenPlannerLinkModal(linkId) {
+  if (!tpCan('plannerConfig')) return toast('Hanya Direktur atau Manajer Operasional yang dapat mengelola tautan.')
+  const cfg = tpPlannerCfg()
+  const item = linkId ? cfg.links.find((x) => x.id === linkId) : null
+  const kinds = ['PDF', 'Google Docs', 'Google Sheets', 'Tautan Lainnya']
+  const brandCur = item ? (item.brand || 'ALL') : (TP_UI.brand || 'ALL')
+  tpOpen(`
+    <h2 id="tp-ov-title">${item ? 'Ubah Link Dokumen Content Planner' : 'Tambah Link Doc / PDF Content Planner'}</h2>
+    <p class="tp-hint" style="margin-bottom:.9rem">Tambahkan tautan dokumen referensi (PDF, Google Docs, atau daftar content planner) agar dapat diakses oleh tim PIC.</p>
+    <form class="tp-form" data-tp-form="planner-link" data-id="${esc(item ? item.id : '')}">
+      <div class="tp-field"><label for="pl-title">Judul / nama dokumen <span class="tp-req">(wajib)</span></label>
+        <input id="pl-title" name="title" type="text" required value="${esc(item ? item.title : '')}" placeholder="Contoh: List Content Planner Desember 2026 (PDF)"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="pl-kind">Jenis file / tautan</label>
+          <select id="pl-kind" name="kind">${kinds.map((k) => `<option value="${esc(k)}" ${(item && item.kind === k) ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+        <div class="tp-field"><label for="pl-brand">Untuk brand</label>
+          <select id="pl-brand" name="brand"><option value="ALL" ${brandCur === 'ALL' ? 'selected' : ''}>Semua brand</option>${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${brandCur === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
+      </div>
+      <div class="tp-field"><label for="pl-url">Tautan (URL Doc / PDF) <span class="tp-req">(wajib)</span></label>
+        <input id="pl-url" name="url" type="text" required value="${esc(item ? item.url : '')}" placeholder="https://drive.google.com/... atau https://docs.google.com/...">
+        <p class="tp-hint">Gunakan alamat tautan lengkap dengan http:// atau https://.</p></div>
+      <div class="tp-field"><label for="pl-note">Catatan singkat (opsional)</label>
+        <textarea id="pl-note" name="note" rows="2" placeholder="Contoh: Panduan konten &amp; jadwal revisi terbaru dari manajemen.">${esc(item ? item.note : '')}</textarea></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} ${item ? 'Simpan Perubahan' : 'Tambahkan Link'}</button>
+      </div>
+    </form>`)
+}
+
+function tpSavePlannerLink(form) {
+  if (!tpCan('plannerConfig')) return toast('Hanya Direktur atau Manajer Operasional yang dapat mengelola tautan.')
+  const id = form.dataset.id || ''
+  const title = String(form.elements.title.value || '').trim()
+  const kind = String(form.elements.kind.value || 'PDF').trim()
+  const brand = String(form.elements.brand.value || 'ALL').trim()
+  const url = tpSafeUrl(form.elements.url.value)
+  const note = String(form.elements.note.value || '').trim()
+  if (!title) return toast('Judul dokumen wajib diisi.')
+  if (!url) return toast('Tautan tidak valid. Pastikan alamat URL menggunakan http:// atau https://.')
+  const cfg = tpPlannerCfg()
+  if (id) {
+    const it = cfg.links.find((x) => x.id === id)
+    if (it) Object.assign(it, { title, kind, brand, url, note, updatedBy: tpJobLabel(), updatedAt: tpNowStr() })
+    tpLog('PIC', 'TAUTAN PLANNER', `${tpJobLabel()} memperbarui tautan "${title}" (${kind}).`)
+    toast('Tautan dokumen diperbarui.')
+  } else {
+    cfg.links.unshift({ id: 'pl-' + Date.now().toString(36), title, kind, brand, url, note, addedBy: tpJobLabel(), addedAt: tpNowStr() })
+    tpLog('PIC', 'TAUTAN PLANNER', `${tpJobLabel()} menambahkan tautan "${title}" (${kind}).`)
+    toast('Tautan dokumen ditambahkan.')
+  }
+  tpSave(); tpCloseOverlay(true); tpRefresh()
+}
+
+function tpDeletePlannerLink(linkId) {
+  if (!tpCan('plannerConfig')) return
+  const cfg = tpPlannerCfg()
+  const it = cfg.links.find((x) => x.id === linkId)
+  if (!it) return
+  tpConfirm(
+    'Hapus tautan dokumen ini?',
+    `Tautan <strong>"${esc(it.title)}"</strong> akan dihapus dari daftar informasi content planner.`,
+    'Ya, hapus tautan',
+    () => {
+      cfg.links = cfg.links.filter((x) => x.id !== linkId)
+      tpLog('PIC', 'TAUTAN PLANNER', `${tpJobLabel()} menghapus tautan "${it.title}".`)
+      tpSave(); tpRefresh(); toast('Tautan dihapus.')
+    },
+    'bad'
+  )
+}
+
+function tpPlannerShareUrl(brand) {
+  const slug = String(brand || TP_BRANDS[0]).toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  return location.href.split('#')[0] + '#/planner-klien/' + slug
+}
+
+function tpOpenPlannerShareModal(defaultBrand) {
+  const brand = TP_BRANDS.includes(defaultBrand) ? defaultBrand : (TP_UI.brand !== 'ALL' && TP_BRANDS.includes(TP_UI.brand) ? TP_UI.brand : TP_BRANDS[0])
+  const url = tpPlannerShareUrl(brand)
+  const slug = brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  tpOpen(`
+    <h2 id="tp-ov-title">Bagikan Content Planner ke Klien</h2>
+    <p class="tp-lead-d">Tautan ini dibatasi khusus untuk klien: <strong>hanya menampilkan jadwal kalender saja</strong> (tanpa laporan metrik, catatan internal PIC, Google Calendar, atau fitur lain).</p>
+    <div class="tp-field" style="margin-top:.8rem">
+      <label for="ps-brand">Pilih brand klien</label>
+      <select id="ps-brand" class="tp-input" data-tp-share-brand>
+        ${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${b === brand ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="tp-field">
+      <label for="ps-url">Tautan Content Planner Klien (jadwal kalender saja)</label>
+      <input id="ps-url" class="tp-input" type="text" readonly value="${esc(url)}">
+    </div>
+    <div class="tp-row-actions" style="margin-top:.8rem">
+      <button type="button" id="ps-copy" class="tp-btn tp-btn--primary" data-tp-act="share-copy" data-text="${esc(url)}">${ic('Copy', 16)} Salin Tautan</button>
+      <a id="ps-wa" class="tp-btn tp-btn--ghost" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent('Jadwal Content Planner ' + brand + ': ' + url)}">${ic('Send', 16)} Kirim via WhatsApp</a>
+      <a id="ps-preview" class="tp-btn tp-btn--ghost" href="#/planner-klien/${esc(slug)}">${ic('Eye', 16)} Lihat Tampilan Klien</a>
+    </div>
+    <div class="tp-form-actions">
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Tutup</button>
+    </div>`)
+}
 
 /* ---------- Komponen tampilan ---------- */
 const tpChip = (cls, icon, txt) => `<span class="tp-chip tp-chip--${cls}">${icon ? ic(icon, 15) : ''}${txt}</span>`
@@ -722,9 +1654,14 @@ function tpActions(col, item) {
   if (item.isLocked) {
     out.push(tpChip('ok', 'Lock', 'Dikunci'))
   } else {
+    const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
     if (tpCan(TP_EDIT_CAP[col])) {
-      out.push(`<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="edit" data-col="${col}" data-id="${esc(item.id)}">${ic('Pencil', 16)} Ubah</button>`)
-      out.push(`<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="delete" data-col="${col}" data-id="${esc(item.id)}">${ic('Trash2', 16)} Hapus</button>`)
+      if (subLocked) {
+        out.push(tpChip('warn', 'Lock', 'Terkunci batas waktu'))
+      } else {
+        out.push(`<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="edit" data-col="${col}" data-id="${esc(item.id)}">${ic('Pencil', 16)} Ubah</button>`)
+        out.push(`<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="delete" data-col="${col}" data-id="${esc(item.id)}">${ic('Trash2', 16)} Hapus</button>`)
+      }
     } else if (tpCan('client') && TP_CLIENT_COLS.includes(col)) {
       out.push(`<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="edit" data-col="${col}" data-id="${esc(item.id)}">${ic('Pencil', 16)} ${col === 'liveSessions' ? 'Isi target & promo' : 'Tulis arahan'}</button>`)
     }
@@ -865,6 +1802,8 @@ function tpNoBrandNotice() {
 function tpRefresh() {
   const root = $('#tp-root'); if (!root) return
   if (root.querySelector('.tp-roles')) { root.outerHTML = tpRolePage(); return }
+  const cp = root.getAttribute('data-tp-client-planner')
+  if (cp !== null && typeof tpClientPlannerPage === 'function') { root.outerHTML = tpClientPlannerPage(cp); return }
   const a = document.activeElement
   const sig = a && root.contains(a) ? { id: a.id || '', act: a.dataset.tpAct || '', did: a.dataset.id || '' } : null
   const y = window.scrollY
@@ -896,15 +1835,183 @@ function tpScrollPanel() {
 
 /* ---------- Panel: Cakupan Portofolio (analisis unggahan) ---------- */
 
-/* ---------- Panel: Kalender posting (Manajer Operasional) ---------- */
-function tpCalItems(monthIso) {
-  const posts = TP.scheduledPosts.filter((s) => !s.isDeleted && tpMayView(s) && s.date.slice(0, 7) === monthIso && (tpScope() === 'ALL' || s.brand === tpScope())).map((s) => ({ ...s, _col: 'scheduledPosts' }))
-  /* KOL: tanggal posting kampanye KOL ikut tampil di kalender Manajer Operasional (hanya dibaca di kalender) */
-  const kol = TP.kolCampaigns.filter((k) => !k.isDeleted && tpMayView(k) && k.postDate && k.postDate.slice(0, 7) === monthIso && (tpScope() === 'ALL' || k.brand === tpScope())).map((k) => ({
-    id: k.id, _col: 'kolCampaigns', date: k.postDate, time: '', brand: k.brand, platform: 'KOL', format: 'Kampanye KOL',
-    title: 'KOL · ' + (k.productName || '') + ' · ' + (k.kreator || k.kolName || ''), status: k.isLocked ? 'tayang' : 'terjadwal',
-  }))
-  return [...posts, ...kol].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+/* ---------- Panel: Kalender terintegrasi semua PIC (Laporan Live, Laporan Konten, Jadwal, KOL, Desain) ---------- */
+function tpCalItems(monthIso, picFilter = 'ALL', typeFilter = 'ALL', opts = {}) {
+  const clientOnly = !!opts.clientOnly || tpIsKlien()
+  const scope = opts.brand || tpScope()
+  if (clientOnly) {
+    if (!scope || scope === 'ALL' || scope === '__none__') return []
+    const okClientBrand = (x) => x && x.brand === scope
+    const schedList = (TP.scheduledPosts || [])
+      .filter((s) => !s.isDeleted && s.date && s.date.slice(0, 7) === monthIso && okClientBrand(s))
+      .map((s) => {
+        const picId = s.owner || 'manajer'
+        const jobObj = typeof PIC_JOBS !== 'undefined' ? PIC_JOBS.find((j) => j.id === picId) : null
+        const picLabel = (typeof TP_JOB_LABEL !== 'undefined' && TP_JOB_LABEL[picId]) || (jobObj && jobObj.label) || 'Tim Agensi'
+        return {
+          id: s.id,
+          date: s.date,
+          time: s.time || '',
+          brand: s.brand,
+          platform: s.platform || '',
+          format: s.format || 'Jadwal',
+          title: s.title || s.format || 'Jadwal Unggahan',
+          status: s.status || 'terjadwal',
+          note: '',
+          isLocked: true,
+          _col: 'scheduledPosts',
+          _pic: picId,
+          _picLabel: picLabel,
+          _typeLabel: 'Jadwal ' + picLabel,
+        }
+      })
+    const kontenList = (TP.postMetrics || [])
+      .filter((p) => !p.isDeleted && p.date && p.date.slice(0, 7) === monthIso && okClientBrand(p))
+      .map((p) => ({
+        id: p.id,
+        date: p.date,
+        time: '',
+        brand: p.brand,
+        platform: p.platform || '',
+        format: p.format || 'Konten',
+        title: p.title || p.format || 'Postingan Konten',
+        status: p.isLocked ? 'tayang' : (p.status === 'scheduled' ? 'terjadwal' : 'tayang'),
+        note: '',
+        isLocked: true,
+        _col: 'postMetrics',
+        _pic: 'pic_konten',
+        _picLabel: 'PIC Konten',
+        _typeLabel: 'Postingan Konten',
+      }))
+    const liveList = (TP.liveSessions || [])
+      .filter((l) => !l.isDeleted && l.date && l.date.slice(0, 7) === monthIso && okClientBrand(l))
+      .map((l) => ({
+        id: l.id,
+        date: l.date,
+        time: l.time || '',
+        brand: l.brand,
+        platform: l.platform || 'Live',
+        format: 'Siaran Live',
+        title: (l.platform || 'Siaran Live') + (l.durationMinutes ? ' (' + l.durationMinutes + ' mnt)' : ''),
+        status: l.status === 'scheduled' ? 'terjadwal' : 'tayang',
+        note: '',
+        isLocked: true,
+        _col: 'liveSessions',
+        _pic: 'pic_live',
+        _picLabel: 'PIC Live',
+        _typeLabel: 'Jadwal Live',
+      }))
+    const kolList = (TP.kolCampaigns || [])
+      .filter((k) => !k.isDeleted && k.postDate && k.postDate.slice(0, 7) === monthIso && okClientBrand(k))
+      .map((k) => ({
+        id: k.id,
+        date: k.postDate,
+        time: '',
+        brand: k.brand,
+        platform: 'KOL',
+        format: 'Kampanye KOL',
+        title: (k.productName || 'Postingan KOL') + (k.kolName ? ' · ' + k.kolName : ''),
+        status: k.isLocked ? 'tayang' : 'terjadwal',
+        note: '',
+        isLocked: true,
+        _col: 'kolCampaigns',
+        _pic: 'pic_kol',
+        _picLabel: 'PIC KOL',
+        _typeLabel: 'Postingan KOL',
+      }))
+    return [...schedList, ...kontenList, ...liveList, ...kolList]
+      .filter((item) => picFilter === 'ALL' || item._pic === picFilter)
+      .filter((item) => typeFilter === 'ALL' || item._col === typeFilter)
+      .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+  }
+  const okBrand = (x) => scope === 'ALL' || !x.brand || x.brand === scope
+  const todayIso = tpIso(new Date())
+  const posts = TP.scheduledPosts
+    .filter((s) => !s.isDeleted && (opts.brand ? true : tpMayView(s)) && s.date && s.date.slice(0, 7) === monthIso && okBrand(s))
+    .map((s) => {
+      const picId = s.owner || 'manajer'
+      const jobObj = typeof PIC_JOBS !== 'undefined' ? PIC_JOBS.find((j) => j.id === picId) : null
+      const picLabel = (typeof TP_JOB_LABEL !== 'undefined' && TP_JOB_LABEL[picId]) || (jobObj && jobObj.label) || 'Manajer Operasional'
+      return {
+        ...s,
+        title: s.title || s.format || 'Jadwal Unggahan',
+        note: s.note || s.picNote || '',
+        isLocked: false,
+        _col: 'scheduledPosts',
+        _pic: picId,
+        _picLabel: picLabel,
+        _typeLabel: 'Jadwal',
+      }
+    })
+  const konten = (TP.postMetrics || [])
+    .filter((p) => !p.isDeleted && tpMayView(p) && p.date && p.date.slice(0, 7) === monthIso && okBrand(p))
+    .map((p) => ({
+      id: p.id, _col: 'postMetrics', _pic: 'pic_konten', _picLabel: 'PIC Konten', _typeLabel: 'Laporan Konten',
+      date: p.date, time: '', brand: p.brand, platform: p.platform, format: p.format, contentPillar: p.contentPillar,
+      title: p.title || p.format || 'Unggahan Konten',
+      status: p.isLocked ? 'tayang' : (p.status === 'scheduled' ? 'terjadwal' : 'tayang'),
+      rawStatus: p.status, isLocked: !!p.isLocked,
+      views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, subscribes: p.subscribes,
+      picNote: p.picNote || '', clientFeedback: p.clientFeedback || '',
+      note: p.picNote || '', gcalEventId: p.gcalEventId || '', gcalLink: p.gcalLink || '',
+    }))
+  const live = (TP.liveSessions || [])
+    .filter((l) => !l.isDeleted && tpMayView(l) && l.date && l.date.slice(0, 7) === monthIso && okBrand(l))
+    .map((l) => ({
+      id: l.id, _col: 'liveSessions', _pic: 'pic_live', _picLabel: 'PIC Live', _typeLabel: 'Laporan Live',
+      date: l.date, time: l.time || '', brand: l.brand, platform: l.platform, format: 'Siaran Live',
+      title: (l.platform || 'Siaran Live') + (l.durationMinutes ? ' (' + l.durationMinutes + ' mnt)' : ''),
+      status: l.status === 'scheduled' ? 'terjadwal' : 'tayang',
+      rawStatus: l.status, isLocked: !!l.isLocked,
+      durationMinutes: l.durationMinutes, views: l.views, productClicks: l.productClicks, orders: l.orders,
+      hasIncident: !!l.hasIncident, picNote: l.picNote || '', clientTargetPromo: l.clientTargetPromo || '',
+      note: l.picNote || '', gcalEventId: l.gcalEventId || '', gcalLink: l.gcalLink || '',
+    }))
+  const kol = (TP.kolCampaigns || [])
+    .filter((k) => !k.isDeleted && tpMayView(k) && k.postDate && k.postDate.slice(0, 7) === monthIso && okBrand(k))
+    .map((k) => ({
+      id: k.id, _col: 'kolCampaigns', _pic: 'pic_kol', _picLabel: 'PIC KOL', _typeLabel: 'KOL per Produk',
+      date: k.postDate, time: '', brand: k.brand, platform: 'KOL', format: 'Kampanye KOL',
+      title: (k.productName || 'KOL') + (k.kreator || k.kolName ? ' · ' + (k.kreator || k.kolName) : ''),
+      status: k.isLocked ? 'tayang' : 'terjadwal', isLocked: !!k.isLocked,
+      views: k.views, productLinkClicks: k.productLinkClicks, awarenessScore: k.awarenessScore,
+      note: k.picNote || '', gcalEventId: k.gcalEventId || '', gcalLink: k.gcalLink || '',
+    }))
+  const desain = (TP.designAssets || [])
+    .filter((d) => !d.isDeleted && tpMayView(d) && d.date && d.date.slice(0, 7) === monthIso && okBrand(d))
+    .map((d) => ({
+      id: d.id, _col: 'designAssets', _pic: 'pic_desain', _picLabel: 'PIC Desain', _typeLabel: 'Aset Desain',
+      date: d.date, time: '', brand: d.brand, platform: d.type, format: 'Aset Desain',
+      title: d.title || d.type, status: d.isLocked ? 'tayang' : 'terjadwal', views: d.views,
+    }))
+  const gcal = (typeof tpGwsReady === 'function' && tpGwsReady() && window.GWS && GWS.calCache.month === monthIso)
+    ? (GWS.calCache.items || []).map((ev) => ({
+        id: 'gcal-' + ev.id,
+        gcalId: ev.id,
+        _col: 'gcal',
+        _pic: 'gcal',
+        _picLabel: 'Google Calendar',
+        _typeLabel: 'Google Calendar',
+        date: ev.date,
+        time: ev.allDay ? 'Seharian' : (ev.time || ''),
+        endTime: ev.endTime || '',
+        allDay: !!ev.allDay,
+        brand: '',
+        platform: ev.location || 'Google Calendar',
+        format: 'Acara Google Calendar',
+        title: ev.summary || '(Tanpa judul)',
+        description: ev.description || '',
+        location: ev.location || '',
+        htmlLink: ev.htmlLink || '',
+        status: ev.date < todayIso ? 'tayang' : 'terjadwal',
+        isLocked: false,
+        note: ev.description || '',
+      }))
+    : []
+  return [...posts, ...konten, ...live, ...kol, ...desain, ...gcal]
+    .filter((item) => picFilter === 'ALL' || item._pic === picFilter)
+    .filter((item) => typeFilter === 'ALL' || item._col === typeFilter)
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
 }
 
 /* ---------- Panel: Risiko & insiden ---------- */
@@ -997,16 +2104,19 @@ function tpRolePage() {
 function tpCompanyPage() {
   const cards = TP_SUBS.map((s) => {
     const href = s.active ? '#/peran/upsociety' : s.href
+    const markEl = s.logo
+      ? `<span class="beerdy-badge beerdy-badge--co" aria-hidden="true"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(s.logo)}" alt="Logo ${esc(s.name)}" /></span>`
+      : `<span class="tp-co-mark" aria-hidden="true">${esc(s.mark)}</span>`
     if (href) {
       const target = s.ext ? ' target="_blank" rel="noopener noreferrer"' : ''
       const label = s.linkLabel || (s.active ? 'Masuk' : 'Kunjungi situs')
       return `<a class="tp-co tp-co--link" href="${esc(href)}"${target}>
-        <span class="tp-co-mark" aria-hidden="true">${esc(s.mark)}</span>
+        ${markEl}
         <span class="tp-co-body"><strong>${esc(s.name)}</strong>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}</span>
         <span class="tp-co-go">${esc(label)} ${ic('ArrowRight', 18)}</span></a>`
     }
     return `<div class="tp-co" aria-disabled="true">
-        <span class="tp-co-mark" aria-hidden="true">${esc(s.mark)}</span>
+        ${markEl}
         <span class="tp-co-body"><strong>${esc(s.name)}</strong>${s.desc ? `<span>${esc(s.desc)}</span>` : ''}</span></div>`
   }).join('')
   return `
@@ -1039,7 +2149,7 @@ function tpRoleListPage() {
         <a class="tp-role" href="#/masuk"><span class="num">1</span><span><strong>Klien (Brand Owner)</strong><span>${TP_KLIEN_DESC}</span></span>${ic('ArrowRight', 20)}</a>
         <a class="tp-role" href="#/masuk/pic"><span class="num">2</span><span><strong>PIC / Pimpinan</strong><span>Masuk dengan username dan kata sandi. Jabatan ditetapkan oleh Direktur.</span></span>${ic('ArrowRight', 20)}</a>
       </div>
-      <p class="tp-sub" style="margin-top:1.5rem">Belum punya akun? <a href="#/daftar" style="color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px">Daftar klien</a> · <a href="#/daftar/pic" style="color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px">Daftar PIC</a></p>
+      <p class="tp-sub" style="margin-top:1.5rem">Belum punya akun klien? <a href="#/daftar" style="color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px">Daftar akun klien</a> · <span style="color:var(--muted)">Akun PIC ditetapkan secara internal oleh Direktur.</span></p>
     </main>
   </div>`
 }
@@ -1055,7 +2165,14 @@ const TP_ACTS = {
   discuss: (el) => tpOpenDiscuss(el.dataset.mod, el.dataset.id),
   resolve: (el) => tpToggleResolve(el.dataset.mod, el.dataset.id),
   'open-unresolved': () => { const u = tpUnresolved()[0]; if (u) tpOpenDiscuss(u.mod, u.id) },
-  new: (el) => tpOpenForm(el.dataset.col, null, el.dataset.col === 'scheduledPosts' ? { date: el.dataset.day || TP_UI.calDay || TP_UI.calMonth + '-01', brand: tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0] } : null),
+  new: (el) => {
+    const col = el.dataset.col
+    const day = el.dataset.day
+    const pre = (col === 'scheduledPosts' || day)
+      ? { date: day || TP_UI.calDay || TP_UI.calMonth + '-01', brand: tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0] }
+      : null
+    tpOpenForm(col, null, pre)
+  },
   edit: (el) => tpOpenForm(el.dataset.col, el.dataset.id),
   delete: (el) => tpAskDelete(el.dataset.col, el.dataset.id),
   approve: (el) => tpAskApprove(el.dataset.col, el.dataset.id),
@@ -1073,9 +2190,43 @@ const TP_ACTS = {
   template: (el) => tpTemplate(el.dataset.id),
   periodic: () => tpPeriodic(),
   'import-commit': () => tpImportCommit(),
+  'gws-signin': () => tpGwsHandleSignIn(),
+  'gws-signin-modal': () => tpGwsHandleSignIn(),
+  'gws-signout': () => tpGwsHandleSignOut(),
+  'gcal-sync': () => { tpGcalEnsureMonth(TP_UI.calMonth, true).then(() => toast('Google Calendar diperbarui.')).catch((e) => toast((e && e.message) || 'Gagal memuat Google Calendar.')) },
+  'gcal-new': (el) => tpOpenGcalForm({ date: el.dataset.day || TP_UI.calDay || tpIso(new Date()) }),
+  'gcal-edit': (el) => { const ev = window.GWS && GWS.calCache.items.find((x) => x.id === el.dataset.id); tpOpenGcalForm(ev || { id: el.dataset.id }) },
+  'gcal-delete': (el) => tpDeleteGcal(el.dataset.id),
+  'gcal-push-one': (el) => tpPushOneToGcal(el.dataset.col, el.dataset.id),
+  'gcal-push-month': () => tpPushMonthToGcal(),
+  'gs-export-tp': (el) => tpGsheetsExportPortal(el.dataset.id),
+  'gs-import-tp': (el) => tpGsheetsImportPortal(el.dataset.id),
+  'gs-periodic': () => tpPeriodicSheets(),
+  'gs-exp-fetch': () => tpGsExpFetch(),
+  'gs-exp-run': () => tpGsExpConfirmAndRun(),
+  'gs-imp-fetch': () => tpGsImpFetch(),
+  'gs-imp-read': () => tpGsImpRead(),
+  'gs-copy-url': (el) => { if (navigator.clipboard && el.dataset.url) { navigator.clipboard.writeText(el.dataset.url).then(() => toast('Tautan Google Sheets disalin.')).catch(() => toast('Salin manual tautan di atas.')) } },
   'cal-prev': () => { TP_UI.calMonth = tpAddM(TP_UI.calMonth + '-01', -1).slice(0, 7); tpRefresh() },
   'cal-next': () => { TP_UI.calMonth = tpAddM(TP_UI.calMonth + '-01', 1).slice(0, 7); tpRefresh() },
-  'cal-today': () => { TP_UI.calMonth = tpIso(new Date()).slice(0, 7); tpRefresh() },
+  'cal-today': () => { const now = tpIso(new Date()); TP_UI.calMonth = now.slice(0, 7); TP_UI.calDay = now; tpRefresh() },
+  'cal-type': (el) => { TP_UI.calType = el.dataset.id || 'ALL'; tpRefresh() },
+  'planner-cfg': () => tpOpenPlannerCfgModal(),
+  'planner-link-add': () => tpOpenPlannerLinkModal(),
+  'planner-link-edit': (el) => tpOpenPlannerLinkModal(el.dataset.id),
+  'planner-link-del': (el) => tpDeletePlannerLink(el.dataset.id),
+  'planner-share': () => tpOpenPlannerShareModal(),
+  'cal-jump': (el) => {
+    const d = el.dataset.day || ''
+    if (d.length >= 7) {
+      TP_UI.calMonth = d.slice(0, 7)
+      TP_UI.calDay = d.length >= 10 ? d.slice(0, 10) : d.slice(0, 7) + '-01'
+    }
+    if (el.dataset.calType && !tpIsKlien()) TP_UI.calType = el.dataset.calType
+    TP_UI.tab = 'kalender'
+    tpRefresh()
+    tpScrollPanel()
+  },
 }
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target.closest('[data-tp-act]') : null
@@ -1090,6 +2241,8 @@ document.addEventListener('change', (e) => {
     const k = t.dataset.tpFilter
     if (k === 'period') TP_UI.period = t.value
     if (k === 'brand') TP_UI.brand = t.value
+    if (k === 'calPic') TP_UI.calPic = t.value
+    if (k === 'calType') TP_UI.calType = t.value
     if (k === 'platform') TP_UI.platform = t.value
     if (k === 'product') { TP_UI.product = t.value; TP_UI.kolSlide = 0 }
     if (k === 'dType') TP_UI.dType = t.value
@@ -1100,7 +2253,29 @@ document.addEventListener('change', (e) => {
     tpImportFile(t)
   } else if (t.matches('[data-tp-file]')) {
     tpReadFile(t)
+  } else if (t.matches('[data-gs-bind]')) {
+    const b = t.dataset.gsBind
+    if (b === 'exp-mode' && TP_UI.gsExp) { TP_UI.gsExp.mode = t.value; tpRenderGSheetsExport() }
+    else if (b === 'exp-tab' && TP_UI.gsExp) { TP_UI.gsExp.selectedTab = t.value }
+    else if (b === 'exp-src' && TP_UI.gsExp) { TP_UI.gsExp.selectedSourceIdx = Number(t.value) || 0 }
+    else if (b === 'imp-tab' && TP_UI.gsImp) { TP_UI.gsImp.selectedTab = t.value }
+  } else if (t.matches('[data-tp-share-brand]')) {
+    const brand = t.value
+    const url = tpPlannerShareUrl(brand)
+    const slug = brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const uEl = document.getElementById('ps-url'); if (uEl) uEl.value = url
+    const cEl = document.getElementById('ps-copy'); if (cEl) cEl.dataset.text = url
+    const wEl = document.getElementById('ps-wa'); if (wEl) wEl.href = 'https://wa.me/?text=' + encodeURIComponent('Jadwal Content Planner ' + brand + ': ' + url)
+    const pEl = document.getElementById('ps-preview'); if (pEl) pEl.href = '#/planner-klien/' + slug
   }
+})
+document.addEventListener('input', (e) => {
+  const t = e.target
+  if (!(t instanceof HTMLElement) || !t.matches('[data-gs-bind]')) return
+  const b = t.dataset.gsBind
+  if (b === 'exp-newTitle' && TP_UI.gsExp) TP_UI.gsExp.newTitle = t.value
+  else if (b === 'exp-input' && TP_UI.gsExp) TP_UI.gsExp.spreadsheetInput = t.value
+  else if (b === 'imp-input' && TP_UI.gsImp) TP_UI.gsImp.spreadsheetInput = t.value
 })
 function tpReadFile(input) {
   const file = input.files && input.files[0]
@@ -1128,14 +2303,17 @@ document.addEventListener('submit', (e) => {
   else if (k === 'claim') tpAddClaim(f)
   else if (k === 'reply') tpPostReply(f)
   else if (k === 'incident') tpSaveIncident(f)
-  else if (k === 'move') tpMoveCal(f.dataset.id, f.elements.date.value)
+  else if (k === 'move') tpMoveCal(f.dataset.id, f.elements.date.value, f.dataset.col)
   else if (k === 'acc') tpSetAcc(f, e.submitter)
+  else if (k === 'gcal') tpSaveGcalForm(f)
+  else if (k === 'planner-cfg') tpSavePlannerCfg(f)
+  else if (k === 'planner-link') tpSavePlannerLink(f)
 })
 /* Seret & lepas jadwal (Google Calendar style) */
 document.addEventListener('dragstart', (e) => {
   const t = e.target.closest && e.target.closest('[data-tp-drag]')
   if (!t) return
-  if (!tpCan('kalender')) { e.preventDefault(); return }
+  if (tpIsPicSubmissionLocked() || !(tpCan('kalender') || tpCan('live') || tpCan('konten'))) { e.preventDefault(); return }
   e.dataTransfer.setData('text/plain', t.dataset.tpDrag)
   e.dataTransfer.effectAllowed = 'move'
   t.classList.add('is-drag')
@@ -1143,7 +2321,7 @@ document.addEventListener('dragstart', (e) => {
 document.addEventListener('dragend', (e) => { const t = e.target.closest && e.target.closest('[data-tp-drag]'); t && t.classList.remove('is-drag') })
 document.addEventListener('dragover', (e) => {
   const d = e.target.closest && e.target.closest('[data-tp-day]')
-  if (!d || !tpCan('kalender')) return
+  if (!d || tpIsPicSubmissionLocked() || !(tpCan('kalender') || tpCan('live') || tpCan('konten'))) return
   e.preventDefault(); d.classList.add('is-over')
 })
 document.addEventListener('dragleave', (e) => { const d = e.target.closest && e.target.closest('[data-tp-day]'); d && d.classList.remove('is-over') })

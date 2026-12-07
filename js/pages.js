@@ -20,36 +20,44 @@ const EDITORIAL_IMAGES = {
 
 /* ---------- Beranda ---------- */
 function heroSection() {
+  const renderLogoItems = (extra = false) => clients.map((c) => {
+    const src = c.src.startsWith('/') ? c.src : A(c.src)
+    return `
+      <li class="flex h-12 shrink-0 items-center justify-center px-1 sm:h-14 ${extra ? 'logo-marquee-extra' : ''}">
+        <img loading="eager" decoding="async" referrerpolicy="no-referrer" src="${src}" alt="Logo ${esc(c.name)}" class="${c.cls || 'h-10 sm:h-11'} w-auto max-w-[160px] object-contain opacity-100 transition-transform duration-300 hover:scale-105" />
+      </li>`
+  }).join('')
+  const groupHtml = `${renderLogoItems(false)}${renderLogoItems(true)}`
   return `
   <section id="beranda" class="hero-surface overflow-hidden text-white">
-    <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-6 pt-14 lg:grid-cols-12 lg:gap-10 lg:pt-20">
-      <div class="hero-in flex flex-col justify-center pb-4 lg:col-span-6 lg:self-center lg:pb-20">
+    <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-6 pt-10 sm:pt-14 lg:grid-cols-12 lg:gap-10 lg:pt-16">
+      <div class="hero-in flex flex-col justify-center pb-2 lg:col-span-6 lg:self-center lg:pb-16">
         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">Agensi Pemasaran Digital &amp; Teknologi</p>
-        <h1 class="mt-4 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
+        <h1 class="mt-4 font-display text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
           Brand yang Kuat Dibangun dengan Strategi Terukur
         </h1>
         <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
           Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.
         </p>
-        <div class="mt-8 flex flex-wrap items-center gap-4">
+        <div class="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
           ${heroPrimaryBtn('#kontak', 'Mulai Booking Jasa')}
           <a href="#portofolio" class="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50 hover:bg-white/10">Lihat Portofolio ${ic('ArrowRight', 16)}</a>
         </div>
       </div>
       <div class="hero-in-delay relative flex items-end justify-center lg:col-span-6">
         <div aria-hidden="true" class="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(circle_at_50%_55%,rgba(56,189,248,0.22),transparent_68%)]"></div>
-        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye brand" class="relative z-10 mx-auto max-h-[420px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[470px] lg:max-h-[500px]" />
+        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye brand" class="relative z-10 mx-auto max-h-[340px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[430px] lg:max-h-[490px]" />
       </div>
     </div>
     <div class="border-y border-slate-200 bg-white py-8 text-[#0F172A]">
       <div class="mx-auto max-w-[1200px] px-6">
         <p class="mb-5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Dipercaya oleh brand dan mitra kami</p>
-        <ul class="grid grid-cols-2 items-center justify-items-center gap-6 sm:grid-cols-4 lg:grid-cols-7">
-          ${clients.map((c) => `
-            <li class="flex h-14 w-full items-center justify-center rounded-lg px-2">
-              <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(c)}" alt="Logo mitra Muda Group" class="max-h-10 w-auto max-w-full object-contain opacity-90 transition hover:opacity-100" />
-            </li>`).join('')}
-        </ul>
+      </div>
+      <div class="logo-marquee mx-auto max-w-[1440px]" role="region" aria-label="Brand dan mitra Muda Group">
+        <div class="logo-marquee-track">
+          <ul class="logo-marquee-group">${groupHtml}</ul>
+          <ul class="logo-marquee-group logo-marquee-group--dup" aria-hidden="true">${groupHtml}</ul>
+        </div>
       </div>
     </div>
   </section>`
@@ -90,8 +98,11 @@ function aboutSection() {
     const isUps = s.name === 'Upsociety'
     const href = isUps ? '#/upsociety' : s.href
     const linkLabel = isUps ? 'Lihat portofolio' : s.linkLabel
+    const logoSrc = s.logo ? (s.logo.startsWith('/') ? s.logo : A(s.logo)) : ''
     const mark = s.logo
-      ? `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${A(s.logo)}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-6'} w-auto max-w-full object-contain" />`
+      ? (s.darkBadge
+          ? `<span class="beerdy-badge"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${logoSrc}" alt="Logo ${esc(s.name)}" /></span>`
+          : `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${logoSrc}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-6'} w-auto max-w-full object-contain" />`)
       : `<span class="sub-text font-display font-bold text-[#0B1F3A]">${esc(s.text)}</span>`
     const link = href
       ? `<a href="${href}" ${s.ext ? 'target="_blank" rel="noopener noreferrer"' : ''} class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(linkLabel)} ${ic('ArrowRight', 12)}</a>`
@@ -173,17 +184,22 @@ function servicesSection() {
         }).join('')}
       </div>
       <div class="mt-6 grid gap-6 md:grid-cols-3">
-        ${secondary.map((s) => `
+        ${secondary.map((s) => {
+          const badge = s.logo && s.darkBadge
+            ? `<span class="beerdy-badge beerdy-badge--sm"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.logo}" alt="Logo ${esc(s.title)}" /></span>`
+            : `<span class="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[#0F4C81]">${ic(s.icon, 18)}</span>`
+          return `
           <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
             <div>
               <div class="flex items-center gap-3">
-                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[#0F4C81]">${ic(s.icon, 18)}</span>
+                ${badge}
                 <h3 class="font-display text-base font-bold text-[#0B1F3A]">${esc(s.title)}</h3>
               </div>
               <p class="mt-3 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
             </div>
             ${s.href ? `<a href="${s.href}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(s.linkLabel)} ${ic('ArrowRight', 12)}</a>` : ''}
-          </article>`).join('')}
+          </article>`
+        }).join('')}
       </div>
     </div>
   </section>`
@@ -195,38 +211,45 @@ function portfolioSection() {
     {
       img: EDITORIAL_IMAGES.fnb,
       title: 'Kampanye Konten & Edukasi F&B',
-      client: 'Milkypedia',
-      meta: 'Minuman & Kuliner · Konten Edukasi & Visual',
+      tag: 'Milkypedia · Konten & Visual',
+      desc: 'Menawarkan perencanaan pilar konten, produksi foto serta video pendek edukatif, dan penulisan copy untuk mendorong interaksi audiens.',
+      cta: 'Lihat portofolio',
       href: '#/portofolio/milkypedia',
     },
     {
       img: EDITORIAL_IMAGES.beauty,
       title: 'Identitas Visual & Tutorial Produk',
-      client: 'Neabeauty',
-      meta: 'Kecantikan · Strategi Konten & Testimoni',
+      tag: 'Neabeauty · Branding & Kecantikan',
+      desc: 'Menawarkan perancangan identitas visual brand, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
+      cta: 'Lihat portofolio',
       href: '#/portofolio/neabeauty',
     },
     {
       img: EDITORIAL_IMAGES.studio,
       title: 'Produksi Video & Live Streaming Studio',
-      client: 'UPSociety Studio',
-      meta: 'Social Media Specialist · Portofolio 2025',
+      tag: 'UPSociety Studio · Live & Video',
+      desc: 'Menawarkan pengelolaan siaran live commerce, setup studio produksi profesional, host terlatih, serta laporan performa berkala.',
+      cta: 'Lihat layanan',
       href: '#/upsociety',
     },
   ]
   return `
   <section id="portofolio" class="bg-white py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
-      ${sectionTitle('Portofolio & Studi Kasus', 'Eksplorasi produksi visual dan laporan perkembangan awareness dari brand yang bekerja sama dengan kami.', 'Karya Pilihan')}
-      <div class="grid gap-6 lg:grid-cols-12">
-        ${showcases.map((s, i) => `
-          <a href="${s.href}" class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 ${i === 2 ? 'lg:col-span-6' : 'lg:col-span-3'}">
-            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.img}" alt="${esc(s.title)}" class="h-72 w-full object-cover transition duration-500 group-hover:scale-[1.03] lg:h-80" />
-            <div class="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/30 to-transparent"></div>
-            <div class="absolute inset-x-0 bottom-0 p-5 text-white">
-              <p class="text-xs font-medium text-slate-200">${esc(s.meta)}</p>
-              <h3 class="mt-1 font-display text-lg font-bold leading-snug text-white">${esc(s.title)}</h3>
-              <span class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#38BDF8]">Buka studi kasus ${ic('ArrowRight', 13)}</span>
+      ${sectionTitle('Portofolio', 'Eksplorasi produksi kreatif, pengelolaan media sosial, dan capaian brand yang bekerja sama dengan kami.', 'Karya Pilihan')}
+      <div class="grid gap-6 md:grid-cols-3">
+        ${showcases.map((s) => `
+          <a href="${s.href}" class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-[#0F4C81] hover:shadow-md">
+            <div class="relative aspect-[16/10] overflow-hidden bg-slate-100">
+              <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.img}" alt="${esc(s.title)}" class="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+            </div>
+            <div class="flex flex-1 flex-col justify-between p-6">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#0284C7]">${esc(s.tag)}</p>
+                <h3 class="mt-1.5 font-display text-lg font-bold leading-snug text-[#0B1F3A] group-hover:text-[#0F4C81]">${esc(s.title)}</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
+              </div>
+              <span class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C81]">${esc(s.cta)} ${ic('ArrowRight', 13)}</span>
             </div>
           </a>`).join('')}
       </div>
@@ -243,7 +266,7 @@ function portfolioSection() {
 
       <div class="mt-12">
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Studi Kasus Brand</h3>
+          <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Portofolio Brand</h3>
           <span class="text-xs text-slate-500">Pilih brand untuk melihat metrik &amp; grafik awareness</span>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -291,6 +314,10 @@ function clientFormSection() {
               <dd class="mt-1 text-slate-700">${company.address}</dd>
             </div>
           </dl>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F4C81] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">${ic('MessageCircle', 17)} Chat WhatsApp</a>
+            <button type="button" data-act="wa-qr" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:border-[#0F4C81] hover:bg-slate-50">${ic('QrCode', 17)} Scan QR</button>
+          </div>
         </div>
         <div class="mt-8">
           <a href="#/kontak" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F4C81] hover:underline">Lihat alamat cabang Surabaya &amp; Malang ${ic('ArrowRight', 14)}</a>
@@ -548,7 +575,7 @@ function portfolioDetail(slug) {
           <img referrerpolicy="no-referrer" src="${A(b.logo)}" alt="Logo ${b.name}" class="max-h-20 w-auto max-w-[150px] object-contain" />
         </div>
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Studi Kasus Instagram · ${b.category}</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Portofolio Instagram · ${b.category}</p>
           <h1 class="mt-2 font-display text-3xl font-bold sm:text-5xl">${b.name}</h1>
           <p class="mt-1 font-mono text-sm font-medium text-slate-300">${b.handle}</p>
           <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">${b.about}</p>
@@ -612,7 +639,7 @@ function upsocietyPage() {
     <div class="mx-auto max-w-[1200px]">
       ${backLinkDark('#tentang')}
       <div class="grid items-center gap-8 lg:grid-cols-[auto_1fr]">
-        <div class="grid h-24 w-64 place-items-center rounded-xl bg-white px-5"><img referrerpolicy="no-referrer" src="${A('brand/logo-upsociety.png')}" alt="Logo upsociety" class="h-10 w-auto object-contain" /></div>
+        <div class="grid h-24 w-full max-w-[260px] place-items-center rounded-xl bg-white px-5"><img referrerpolicy="no-referrer" src="${A('brand/logo-upsociety.png')}" alt="Logo upsociety" class="h-10 w-auto object-contain" /></div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Anak Perusahaan Muda Group</p>
           <h1 class="mt-2 font-display text-3xl font-bold sm:text-5xl">Social Media Specialist</h1>
@@ -688,6 +715,7 @@ function contactPage() {
         <p class="mt-4 max-w-lg text-base leading-relaxed text-slate-300">Punya rencana kampanye atau ingin konsultasi? Hubungi tim Muda Group melalui kanal resmi di bawah ini. Kami membalas dalam 1x24 jam kerja.</p>
         <div class="mt-7 flex flex-wrap gap-3">
           <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-3 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">${ic('MessageCircle', 18)} Chat WhatsApp</a>
+          <button type="button" data-act="wa-qr" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">${ic('QrCode', 18)} Scan QR</button>
         </div>
       </div>
       <div class="lg:col-span-6">
@@ -770,27 +798,21 @@ const agreeField = (text) => `
     <p data-err="agree" role="alert" class="mt-1 text-xs font-medium text-red-600"></p>
   </div>`
 
-function registerPage(role = 'user') {
-  const pic = role === 'pic'
-  const fields = pic ? `
-      ${authField('Nama lengkap', 'name', textInput('name', 'autocomplete="name" placeholder="Nama sesuai identitas"'))}
-      ${authField('Username', 'username', textInput('username', 'autocomplete="username" placeholder="mis. nama.anda"'), 'Huruf kecil, angka, titik, atau garis bawah.')}` : `
+function registerPage() {
+  return authShell('Daftar Akun Klien', 'Buat akun klien untuk masuk ke dasbor brand Anda.', `
+    <form id="register-form" data-role="user" novalidate class="space-y-4">
       ${authField('Nama lengkap', 'name', textInput('name', 'autocomplete="name" placeholder="Nama sesuai identitas"'))}
       <div class="grid gap-4 sm:grid-cols-2">
         ${authField('Email', 'email', textInput('email', 'type="email" autocomplete="email" placeholder="nama@email.com"'))}
         ${authField('Nomor HP', 'phone', textInput('phone', 'type="tel" autocomplete="tel" placeholder="0812xxxxxxxx"'))}
-      </div>`
-  return authShell(pic ? 'Daftar Akun PIC' : 'Daftar Akun', pic ? 'Akses dasbor PIC ditetapkan oleh Direktur setelah pendaftaran.' : 'Buat akun untuk masuk ke dasbor brand Anda.', `
-    ${roleTabs('daftar', role)}
-    <form id="register-form" data-role="${role}" novalidate class="space-y-4">
-      ${fields}
+      </div>
       <div class="grid gap-4 sm:grid-cols-2">
         ${authField('Kata sandi', 'pw', pwInput('pw', 'new-password'))}
         ${authField('Ulangi kata sandi', 'pw2', pwInput('pw2', 'new-password'))}
       </div>
-      ${agreeField(pic ? 'Saya memahami data di portal PIC bersifat rahasia dan hanya untuk keperluan internal.' : 'Saya menyetujui syarat dan ketentuan serta kebijakan privasi Muda Group.')}
-      ${authSubmit(pic ? 'Daftar sebagai PIC' : 'Daftar')}
-      <p class="text-center text-xs text-slate-600">Sudah punya akun? <a href="#/masuk${pic ? '/pic' : ''}" class="font-semibold text-[#0F4C81] hover:underline">Masuk</a></p>
+      ${agreeField('Saya menyetujui syarat dan ketentuan serta kebijakan privasi Muda Group.')}
+      ${authSubmit('Daftar')}
+      <p class="text-center text-xs text-slate-600">Sudah punya akun? <a href="#/masuk" class="font-semibold text-[#0F4C81] hover:underline">Masuk</a></p>
     </form>
     <button type="button" data-act="back-confirm" class="mt-5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 15)} Kembali ke Beranda</button>`)
 }
@@ -798,7 +820,7 @@ function registerPage(role = 'user') {
 function loginPage(role = 'user') {
   const pic = role === 'pic'
   const identField = pic
-    ? authField('Username', 'ident', textInput('ident', 'autocomplete="username" placeholder="username Anda"'))
+    ? authField('Username', 'ident', textInput('ident', 'autocomplete="username" placeholder="mis. ariqoh@direktur"'))
     : authField('Email', 'ident', textInput('ident', 'type="email" autocomplete="email" placeholder="nama@email.com"'))
   return authShell(pic ? 'Masuk Portal PIC' : 'Masuk', pic ? 'Khusus pimpinan dan penanggung jawab (PIC) Muda Group. Gunakan username dan kata sandi.' : 'Masuk dengan email dan kata sandi Anda.', `
     ${roleTabs('masuk', role)}
@@ -807,9 +829,35 @@ function loginPage(role = 'user') {
       ${authField('Kata sandi', 'pw', pwInput('pw', 'current-password'))}
       <p id="login-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"></p>
       ${authSubmit(pic ? 'Masuk ke Portal PIC' : 'Masuk')}
-      <p class="text-center text-xs text-slate-600">Belum punya akun? <a href="#/daftar${pic ? '/pic' : ''}" class="font-semibold text-[#0F4C81] hover:underline">Daftar</a></p>
+      ${pic
+        ? '<p class="text-center text-xs text-slate-500">Akun PIC dikelola secara internal oleh Direktur Muda Group.</p>'
+        : '<p class="text-center text-xs text-slate-600">Belum punya akun? <a href="#/daftar" class="font-semibold text-[#0F4C81] hover:underline">Daftar</a></p>'}
     </form>
     <a href="#beranda" class="mt-5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 15)} Kembali ke Beranda</a>`)
+}
+
+function waQrModal() {
+  return `
+  <div id="wa-qr-modal" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-6 backdrop-blur-xs" data-act="wa-qr-bg">
+    <div role="dialog" aria-modal="true" aria-labelledby="waqr-title" class="w-full max-w-sm animate-[fadeUp_.2s_ease-out] rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
+      <div class="flex items-start justify-between gap-3">
+        <div class="text-left">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[#0284C7]">WhatsApp Resmi</p>
+          <h2 id="waqr-title" class="font-display text-xl font-bold text-[#0B1F3A]">Scan QR WhatsApp</h2>
+        </div>
+        <button type="button" data-act="wa-qr-close" aria-label="Tutup" class="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 hover:text-[#0B1F3A]">${ic('X', 18)}</button>
+      </div>
+      <div class="mt-5 flex justify-center">
+        <img src="/api/wa-qr" alt="QR Code WhatsApp ${esc(company.phone)}" width="208" height="208" class="size-52 rounded-xl border border-slate-200 bg-white p-2" />
+      </div>
+      <p class="mt-4 font-mono text-sm font-bold tabular-nums text-[#0B1F3A]">${esc(company.phone)}</p>
+      <p class="mt-1 text-xs leading-relaxed text-slate-600">Pindai QR di atas menggunakan kamera atau aplikasi WhatsApp untuk terhubung langsung ke tim Muda Group.</p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button type="button" id="wa-qr-close-btn" data-act="wa-qr-close" class="min-h-[42px] rounded-lg border border-slate-300 bg-white py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">Tutup</button>
+        <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[#0F4C81] py-2 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">${ic('MessageCircle', 16)} Buka Chat</a>
+      </div>
+    </div>
+  </div>`
 }
 
 function confirmModal() {

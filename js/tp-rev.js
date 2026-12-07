@@ -10,24 +10,26 @@
    ========================================================= */
 
 /* ---------- Label jabatan & judul menu ---------- */
-Object.assign(TP_JOB_LABEL, { pic_mc: 'PIC Marketing Communication' })
-Object.assign(TP_JOB_CODE, { pic_mc: 'MKC' })
+Object.assign(TP_JOB_LABEL, { pic_mc: 'PIC Marketing Communication', talent_video: 'Talent Video' })
+Object.assign(TP_JOB_CODE, { pic_mc: 'MKC', talent_video: 'TVD' })
 Object.assign(TP_TITLES, { materi: 'Unggah Materi' })
 Object.assign(TP_NAV_ICON, { materi: 'FileUp' })
 
 Object.assign(TP_TIPS, {
-  pic_konten: ['Unggah video yang baru tayang lewat form di Analisis video.', 'Isi judul, tanggal, dan angka performa sebelum menyimpan.', 'Periksa engagement video dibanding rata-rata periode ini.'],
-  pic_live: ['Lihat siaran terdekat dan siapkan naskah serta batas klaim.', 'Catat insiden dari platform beserta bukti tangkapan.', 'Pantau penjualan siaran di grafik dashboard.'],
-  pic_desain: ['Buka Unggah Materi, pilih jadwal posting, lalu unggah gambar atau video.', 'Jadwal yang belum punya materi ditandai di daftar.', 'Bandingkan performa visual lewat Performa Brand.'],
-  pic_mc: ['Impor rekomendasi dan monitoring klien terbaru di Data Klien.', 'Tinjau klien dengan monitoring yang turun.', 'Sampaikan rekomendasi klien ke Manajer Operasional.'],
+  pic_konten: ['Unggah video yang baru tayang lewat form di Analisis video.', 'Tambahkan jadwal minggu ini, Laporan Konten, dan Catatan alasan di Kalender.', 'Periksa engagement video dibanding rata-rata periode ini.'],
+  pic_live: ['Lihat siaran terdekat serta jadwal & Laporan Live terintegrasi di Kalender.', 'Catat insiden dari platform beserta bukti tangkapan.', 'Pantau penjualan siaran di grafik dashboard.'],
+  pic_desain: ['Buka Unggah Materi, pilih jadwal posting, lalu unggah gambar atau video.', 'Tambahkan jadwal minggu ini & Catatan kendala desain di Kalender.', 'Bandingkan performa visual lewat Performa Brand.'],
+  pic_mc: ['Impor rekomendasi dan monitoring klien terbaru di Data Klien.', 'Isi jadwal minggu ini & Catatan untuk Direktur/Manajer di Kalender.', 'Sampaikan rekomendasi klien ke Manajer Operasional.'],
+  talent_video: ['Lihat jadwal syuting dan posting video di Kalender.', 'Pantau performa video pada tab Analisis Video & Performa Brand.', 'Periksa catatan arahan dari Manajer Operasional atau PIC Konten di Kalender.'],
 })
 
 /* ---------- Navigasi final per jabatan (menimpa susunan lama) ---------- */
 Object.assign(TP_NAV_BY_ROLE, {
-  pic_konten: ['ringkasan', 'video'],
-  pic_live: ['ringkasan', 'live', 'risiko', 'livetalent', 'performa', 'riwayat', 'bayar'],
-  pic_desain: ['ringkasan', 'materi', 'aset', 'performa', 'riwayat'],
-  pic_mc: ['ringkasan', 'dataklien', 'performa', 'riwayat'],
+  pic_konten: ['ringkasan', 'video', 'kalender'],
+  pic_live: ['ringkasan', 'live', 'kalender', 'risiko', 'livetalent', 'performa', 'riwayat', 'bayar'],
+  pic_desain: ['ringkasan', 'materi', 'kalender', 'aset', 'performa', 'riwayat'],
+  pic_mc: ['ringkasan', 'kalender', 'dataklien', 'performa', 'riwayat'],
+  talent_video: ['ringkasan', 'kalender', 'video', 'performa', 'riwayat'],
 })
 TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Menu utama', ['ringkasan']],
@@ -36,7 +38,7 @@ TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Dokumen', ['template']],
   ['Pengawasan', ['risiko', 'riwayat']],
   ['Monitoring', ['pantau', 'dataklien']],
-  ['Keuangan', ['bayar', 'pph']],
+  ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']],
   ['Surat', ['surat']])
 
 /* ---------- Utilitas kecil ---------- */
@@ -118,6 +120,7 @@ function tpPanelMateri() {
     .filter((s) => !s.isDeleted && tpMayView(s) && tpBrandOk(s) && s.date >= from)
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
   const sudah = list.filter((s) => s.material).length
+  const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
   const rows = list.map((s) => {
     const m = s.material
     const preview = m && m.thumb ? `<img src="${m.thumb}" alt="Pratinjau ${esc(m.name)}" class="tp-mat-thumb">` : `<span class="tp-mat-thumb tp-mat-thumb--none" aria-hidden="true">${ic('Image', 22)}</span>`
@@ -127,31 +130,38 @@ function tpPanelMateri() {
     const info = m
       ? `<p class="tp-hint">${esc(m.name)} · ${tpBytes(m.size)} · ${esc(m.uploadedAt)}</p>`
       : '<p class="tp-hint">Unggah gambar atau video untuk jadwal ini.</p>'
+    const schedLbl = s.title || s.format || 'Jadwal Unggahan'
+    const schedMeta = [s.brand, s.title && s.title !== s.format ? s.format : '', s.platform].filter(Boolean).join(' · ')
+    const actsHtml = subLocked
+      ? `<p class="tp-hint">${ic('Lock', 15)} Pengisian dikunci otomatis melewati batas waktu.</p>`
+      : `<div class="tp-row-actions">
+          <label class="tp-btn tp-btn--ghost tp-file">${ic('FileUp', 18)} ${m ? 'Ganti materi' : 'Unggah materi'}
+            <input type="file" class="tp-sr" accept="image/*,video/*" data-tp-materi="${esc(s.id)}" aria-label="Unggah materi untuk ${esc(schedLbl)}"></label>
+          ${m ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="materi-clear" data-id="${esc(s.id)}">${ic('Trash2', 18)} Hapus materi</button>` : ''}
+        </div>`
     return `<li class="tp-card tp-mat">
       <div class="tp-mat-l">${preview}</div>
       <div class="tp-mat-b">
         <p class="tp-kicker-sm">${tpDayLong(s.date)}${s.time ? ' · ' + esc(s.time) : ''}</p>
-        <p class="tp-media-t">${esc(s.title)}</p>
-        <p class="tp-plat">${esc(s.brand)} · ${esc(s.format)} · ${esc(s.platform)}</p>
+        <p class="tp-media-t">${esc(schedLbl)}</p>
+        ${schedMeta ? `<p class="tp-plat">${esc(schedMeta)}</p>` : ''}
+        ${s.note ? `<p class="tp-hint" style="margin:.25rem 0"><strong>Catatan:</strong> ${esc(s.note)}</p>` : ''}
         <div style="margin:.35rem 0">${status}</div>
         ${info}
-        <div class="tp-row-actions">
-          <label class="tp-btn tp-btn--ghost tp-file">${ic('FileUp', 18)} ${m ? 'Ganti materi' : 'Unggah materi'}
-            <input type="file" class="tp-sr" accept="image/*,video/*" data-tp-materi="${esc(s.id)}" aria-label="Unggah materi untuk ${esc(s.title)}"></label>
-          ${m ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="materi-clear" data-id="${esc(s.id)}">${ic('Trash2', 18)} Hapus materi</button>` : ''}
-        </div>
+        ${actsHtml}
       </div>
     </li>`
   }).join('')
   return `
   <div class="tp-head"><div><h2 class="tp-h2">Unggah materi</h2>
-    <p class="tp-sub">Pilih jadwal posting, lalu unggah materinya. Materi yang sudah diunggah langsung tampil di Kalender Posting Manajer Operasional.</p></div></div>
+    <p class="tp-sub">Pilih jadwal posting, lalu unggah materinya. Materi yang sudah diunggah langsung tampil di Kalender Manajer Operasional.</p></div></div>
+  ${typeof tpDeadlineNoticeHtml === 'function' ? tpDeadlineNoticeHtml() : ''}
   <div class="tp-stats-row tp-stats-row--3">
     <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Jadwal aktif</span><span class="tp-stat-v">${tpNum(list.length)}</span><span class="tp-stat-s">14 hari terakhir dan mendatang</span></div>
     <div class="tp-stat tp-stat--blue2"><span class="tp-stat-l">Sudah ada materi</span><span class="tp-stat-v">${tpNum(sudah)}</span><span class="tp-stat-s">terhubung ke jadwal</span></div>
     <div class="tp-stat tp-stat--blue3"><span class="tp-stat-l">Belum ada materi</span><span class="tp-stat-v">${tpNum(list.length - sudah)}</span><span class="tp-stat-s">perlu diunggah</span></div>
   </div>
-  ${list.length ? `<ul class="tp-mat-list">${rows}</ul>` : tpEmpty('Belum ada jadwal posting. Manajer Operasional menambahkan jadwal di Kalender Posting.')}`
+  ${list.length ? `<ul class="tp-mat-list">${rows}</ul>` : tpEmpty('Belum ada jadwal. Manajer Operasional menambahkan jadwal di Kalender.')}`
 }
 
 function tpMakeThumb(file) {
@@ -177,34 +187,42 @@ function tpMakeThumb(file) {
 
 async function tpMateriSet(id, file) {
   if (!tpCan('materi')) return toast('Jabatan Anda tidak punya akses untuk mengunggah materi.')
+  if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   const item = tpFind('scheduledPosts', id)
   if (!item || item.isDeleted || !file) return toast('Jadwal tidak ditemukan.')
   const thumb = await tpMakeThumb(file)
   const before = tpClone(item)
   item.material = { name: file.name, type: file.type || 'berkas', size: file.size, uploadedAt: tpNowStr(), by: 'PIC Desain', thumb }
-  tpRecord('scheduledPosts', before, item, 'Unggah materi "' + item.title + '"')
-  tpLog('PIC', 'MATERI', 'Mengunggah materi untuk jadwal "' + item.title + '" (' + tpDayShort(item.date) + ').')
-  tpSave(); tpRefresh(); toast('Materi tersimpan dan tampil di Kalender Posting.')
+  const lbl = item.title || item.format || tpDayShort(item.date)
+  tpRecord('scheduledPosts', before, item, 'Unggah materi "' + lbl + '"')
+  tpLog('PIC', 'MATERI', 'Mengunggah materi untuk jadwal "' + lbl + '" (' + tpDayShort(item.date) + ').')
+  tpSave(); tpRefresh(); toast('Materi tersimpan dan tampil di Kalender.')
 }
 
 Object.assign(TP_ACTS, {
   'materi-clear': (el) => {
+    if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
     const item = tpFind('scheduledPosts', el.dataset.id)
     if (!item || !tpCan('materi') || !item.material) return
     const before = tpClone(item)
+    const lbl = item.title || item.format || tpDayShort(item.date)
     delete item.material
-    tpRecord('scheduledPosts', before, item, 'Hapus materi "' + item.title + '"')
-    tpLog('PIC', 'MATERI', 'Menghapus materi dari jadwal "' + item.title + '".')
+    tpRecord('scheduledPosts', before, item, 'Hapus materi "' + lbl + '"')
+    tpLog('PIC', 'MATERI', 'Menghapus materi dari jadwal "' + lbl + '".')
     tpSave(); tpRefresh(); toast('Materi dihapus dari jadwal.')
   },
 })
 
 /* Form unggah video (PIC Konten) */
 function tpVideoUploadHtml() {
+  if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) {
+    return typeof tpDeadlineNoticeHtml === 'function' ? tpDeadlineNoticeHtml() : ''
+  }
   const brandDefault = tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0]
   const sel = (name, opts, cur) => `<select name="${name}" class="tp-input">${opts.map((o) => `<option ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
   const num = (name, label) => `<label>${label}<input type="number" min="0" name="${name}" class="tp-input" value="0"></label>`
   return `
+  ${typeof tpDeadlineNoticeHtml === 'function' ? tpDeadlineNoticeHtml() : ''}
   <section class="tp-card" aria-labelledby="up-vid-h" style="margin-bottom:1.2rem">
     <h2 id="up-vid-h" class="tp-h2" style="font-size:1.05rem">Unggah video baru</h2>
     <p class="tp-hint">Pilih berkas video dan isi angka performanya. Berkas disimpan sebagai info (nama, ukuran, durasi) di browser ini.</p>
@@ -224,6 +242,7 @@ function tpVideoUploadHtml() {
 
 function tpVideoSubmit(f) {
   if (!tpCan('uploadVideo')) return toast('Jabatan Anda tidak punya akses untuk mengunggah video.')
+  if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   const title = String(f.elements.title.value || '').trim()
   const file = f.elements.berkas.files[0]
   if (!title) return toast('Isi judul video terlebih dahulu.')
@@ -282,7 +301,13 @@ document.addEventListener('submit', (e) => {
 /* Cakupan Data Portofolio: menu analisis untuk Direktur (kartu di Dashboard PIC menautkan ke #/pic/portofolio) */
 Object.assign(TP_TITLES, { portofolio: 'Cakupan Portofolio' })
 Object.assign(TP_NAV_ICON, { portofolio: 'BarChart3' })
-TP_NAV_BY_ROLE.direktur = [...TP_NAV_BY_ROLE.direktur.filter((x) => x !== 'portofolio'), 'portofolio']
+{
+  const baseDir = TP_NAV_BY_ROLE.direktur.filter((x) => x !== 'portofolio' && x !== 'kalender')
+  const kolIdx = baseDir.indexOf('kol')
+  if (kolIdx >= 0) baseDir.splice(kolIdx + 1, 0, 'kalender')
+  else baseDir.push('kalender')
+  TP_NAV_BY_ROLE.direktur = [...baseDir, 'portofolio']
+}
 
 /* ---------- Admin Handling: jadwal posting dan catatan ACC ---------- */
 TP_CAPS.accNote = ['admin_handling']
@@ -296,6 +321,9 @@ function tpAccBlock(s) {
     : tpChip('mute', 'Clock', 'Belum ada catatan ACC')
   const note = a && a.catatan ? `<p class="tp-hint">Catatan: ${esc(a.catatan)}</p>` : ''
   if (!tpCan('accNote')) return `<div style="margin:.4rem 0">${chip}</div>${note}`
+  if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) {
+    return `<div style="margin:.4rem 0">${chip}</div>${note}<p class="tp-hint">${ic('Lock', 14)} Pengisian ACC dikunci otomatis melewati batas waktu.</p>`
+  }
   return `<div style="margin:.4rem 0">${chip}</div>${note}
     <form class="tp-acc" data-tp-form="acc" data-id="${esc(s.id)}" style="display:grid;gap:.4rem;margin-top:.4rem">
       <label class="tp-label-b" for="acc-${esc(s.id)}">Catatan ACC (opsional)</label>
@@ -310,12 +338,14 @@ function tpAccBlock(s) {
 function tpSetAcc(f, submitter) {
   const item = tpFind('scheduledPosts', f.dataset.id)
   if (!item || !tpCan('accNote')) return
+  if (typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
   const status = submitter && submitter.value === 'tidak_acc' ? 'tidak_acc' : 'acc'
   const catatan = String(f.elements.catatan.value || '').trim().slice(0, 500)
   const before = tpClone(item)
   item.acc = { status, catatan, oleh: tpJobLabel(), waktu: tpNowStr() }
-  tpRecord('scheduledPosts', before, item, (status === 'acc' ? 'ACC' : 'Tidak ACC') + ' jadwal "' + item.title + '"')
-  tpLog('PIC', 'KALENDER', (status === 'acc' ? 'Menyetujui' : 'Tidak menyetujui') + ' jadwal "' + item.title + '".')
+  const lbl = item.title || item.format || tpDayShort(item.date)
+  tpRecord('scheduledPosts', before, item, (status === 'acc' ? 'ACC' : 'Tidak ACC') + ' jadwal "' + lbl + '"')
+  tpLog('PIC', 'KALENDER', (status === 'acc' ? 'Menyetujui' : 'Tidak menyetujui') + ' jadwal "' + lbl + '".')
   tpSave()
   tpRefresh()
 }

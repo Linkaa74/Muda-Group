@@ -32,7 +32,9 @@ const TP_CAPS = {
   kol: ['pic_kol'],
   incident: ['pic_live'],
   risk: ['manajer'],
-  kalender: ['manajer'],
+  kalender: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc'],
+  talentVideo: ['talent_video'],
+  plannerConfig: ['direktur', 'manajer'],
   claimAdd: ['manajer'],
   approve: ['klien'],
   client: ['klien'],
@@ -94,13 +96,12 @@ const TP_FIELDS = {
     { k: 'clientFeedback', l: 'Penilaian & arahan klien', t: 'textarea', who: 'CLIENT' },
   ],
   scheduledPosts: [
-    { k: 'date', l: 'Tanggal posting', t: 'date', r: 1, who: 'PIC' },
-    { k: 'time', l: 'Jam', t: 'time', who: 'PIC' },
-    { k: 'brand', l: 'Brand', t: 'select', o: TP_BRANDS, who: 'PIC' },
+    { k: 'brand', l: 'Brand', t: 'select', o: TP_BRANDS, r: 1, who: 'PIC' },
+    { k: 'date', l: 'Tanggal', t: 'date', r: 1, who: 'PIC' },
+    { k: 'time', l: 'Jam', t: 'time', r: 1, who: 'PIC' },
     { k: 'format', l: 'Jenis unggahan', t: 'select', o: TP_FORMATS, who: 'PIC' },
-    { k: 'platform', l: 'Platform', t: 'select', o: TP_POST_PLAT, who: 'PIC' },
-    { k: 'title', l: 'Judul / tema', t: 'text', r: 1, who: 'PIC' },
     { k: 'status', l: 'Status', t: 'select', o: Object.entries(TP_CAL_STATUS), who: 'PIC' },
+    { k: 'note', l: 'Catatan', t: 'textarea', r: 1, hint: 'Tulis alasan, rincian konten, atau pesan untuk dibaca Direktur dan Manajer Operasional.', who: 'PIC' },
   ],
   brandFollowers: [
     { k: 'brand', l: 'Brand', t: 'select', o: TP_BRANDS, who: 'PIC' },
@@ -217,12 +218,12 @@ function tpSeedRaw() {
       { id: 'inc-001', sessionId: 'ls-003', platform: 'TikTok Live', category: 'ai_sensitivity', sessionDate: '2026-11-28', picAnalysis: 'Kata "mencerahkan instan" pada menit ke-45 terdeteksi sistem AI TikTok. Siaran langsung dijeda untuk melindungi akun.', evidencePreviewUrl: 'images/tp/sample-ai-warning-evidence.png', handoverRequested: true, handoverApprovedByClient: true, clientHandoverFeedback: 'Disetujui jeda 1 x 24 jam untuk evaluasi naskah bersama tim brand.', createdAt: '28 Nov 2026, 21.10 WIB' },
     ],
     scheduledPosts: [
-      { id: 'sp-01', date: '2026-12-03', time: '19:00', brand: 'Neabeauty', format: 'Video', platform: 'TikTok', title: 'Tutorial serum pagi', status: 'terjadwal', isDeleted: false },
-      { id: 'sp-02', date: '2026-12-03', time: '12:00', brand: 'Alto', format: 'Foto/Feed Instagram', platform: 'Instagram', title: 'Katalog backpack akhir pekan', status: 'draft', isDeleted: false },
-      { id: 'sp-03', date: '2026-12-05', time: '09:00', brand: 'Milkypedia', format: 'Story', platform: 'Instagram', title: 'Jadwal live minggu ini', status: 'terjadwal', isDeleted: false },
-      { id: 'sp-04', date: '2026-12-08', time: '20:00', brand: 'Trily', format: 'Video', platform: 'YouTube', title: 'Cerita bahan daun kelor', status: 'draft', isDeleted: false },
-      { id: 'sp-05', date: '2026-12-10', time: '18:30', brand: 'Neabeauty', format: 'Foto/Feed Instagram', platform: 'Instagram', title: 'Tips memilih sunscreen', status: 'terjadwal', isDeleted: false },
-      { id: 'sp-06', date: '2026-12-12', time: '19:30', brand: 'Alto', format: 'Video', platform: 'TikTok', title: 'Review backpack laptop', status: 'draft', isDeleted: false },
+      { id: 'sp-01', date: '2026-12-03', time: '19:00', brand: 'Neabeauty', format: 'Video', platform: 'TikTok', title: 'Tutorial serum pagi', note: 'Video edukasi pemakaian serum pagi tayang jam prime time setelah approval klaim aman.', status: 'terjadwal', isDeleted: false },
+      { id: 'sp-02', date: '2026-12-03', time: '12:00', brand: 'Alto', format: 'Foto/Feed Instagram', platform: 'Instagram', title: 'Katalog backpack akhir pekan', note: 'Menunggu finalisasi foto katalog warna hitam dari tim desain sebelum dijadwalkan tayang.', status: 'draft', isDeleted: false },
+      { id: 'sp-03', date: '2026-12-05', time: '09:00', brand: 'Milkypedia', format: 'Story', platform: 'Instagram', title: 'Jadwal live minggu ini', note: 'Story pengingat sesi live promo akhir pekan agar traffic awal lebih siap.', status: 'terjadwal', isDeleted: false },
+      { id: 'sp-04', date: '2026-12-08', time: '20:00', brand: 'Trily', format: 'Video', platform: 'YouTube', title: 'Cerita bahan daun kelor', note: 'Digeser ke malam hari menyesuaikan hasil insight audiens pekan lalu.', status: 'draft', isDeleted: false },
+      { id: 'sp-05', date: '2026-12-10', time: '18:30', brand: 'Neabeauty', format: 'Foto/Feed Instagram', platform: 'Instagram', title: 'Tips memilih sunscreen', note: 'Feed carousel edukasi SPF 50 untuk melengkapi kampanye KOL minggu ini.', status: 'terjadwal', isDeleted: false },
+      { id: 'sp-06', date: '2026-12-12', time: '19:30', brand: 'Alto', format: 'Video', platform: 'TikTok', title: 'Review backpack laptop', note: 'Masih draf karena menunggu sampel unit tas varian terbaru tiba di studio.', status: 'draft', isDeleted: false },
     ],
   }
   return {
@@ -232,6 +233,7 @@ function tpSeedRaw() {
     kolCampaigns: [...nov.kolCampaigns, ...g.kolCampaigns],
     brandFollowers: g.brandFollowers,
     scheduledPosts: nov.scheduledPosts,
+    plannerConfig: tpDefaultPlannerConfig(),
     accountRisk: nov.accountRisk,
     claimRules: nov.claimRules,
     incidentTickets: nov.incidentTickets,
@@ -267,12 +269,29 @@ function tpSeed() {
   return d
 }
 
+function tpDefaultPlannerConfig() {
+  return {
+    enabled: false,
+    startDate: '',
+    maxDate: '',
+    autoLock: true,
+    note: '',
+    updatedBy: '',
+    updatedAt: '',
+    links: [],
+  }
+}
+
 function tpLoad() {
   try {
     const raw = localStorage.getItem(TP_KEY)
     if (raw) {
       const d = JSON.parse(raw)
-      if (d && d.v === 5) return d
+      if (d && d.v === 5) {
+        if (!d.plannerConfig || typeof d.plannerConfig !== 'object') d.plannerConfig = tpDefaultPlannerConfig()
+        if (!Array.isArray(d.plannerConfig.links)) d.plannerConfig.links = []
+        return d
+      }
     }
   } catch (e) { /* data rusak: pakai data awal */ }
   return tpSeed()
@@ -289,7 +308,7 @@ function tpSave() {
 /* Anak perusahaan di halaman Daftar / Masuk (#/peran). Upsociety menuju pilihan peran internal, sedangkan Econ dan Beerdy mempertahankan tautan situs sebelumnya. */
 const TP_SUBS = [
   { id: 'upsociety', name: 'Upsociety', mark: 'U', desc: 'Social Media Specialist: pengelolaan media sosial brand, perusahaan, dan kreator.', active: true, href: '#/peran/upsociety', linkLabel: 'Masuk' },
-  { id: 'econ', name: 'Econ', mark: 'E', desc: '', active: false, href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true },
-  { id: 'beerdy', name: 'Beerdy', mark: 'B', desc: 'Digital management tools and ecosystem.', active: false, href: 'https://beerdy.my.id/katalog/biz_219dfacd07af', linkLabel: 'Kunjungi situs', ext: true },
+  { id: 'econ', name: 'Econ', mark: 'E', desc: '', active: false, href: 'https://miduconnect.rf.gd/volunteer-submission/', linkLabel: 'Kunjungi situs', ext: true },
+  { id: 'beerdy', name: 'Beerdy', mark: 'B', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', desc: 'Digital management tools and ecosystem.', active: false, href: 'https://beerdy.my.id/mitra', linkLabel: 'Kunjungi situs', ext: true },
   { id: 'mipo', name: 'Mipo', mark: 'M', desc: '', active: false },
 ]

@@ -13,12 +13,27 @@ const EXT_KEY = 'muda_ext_v1'
 const EXT_CAPS = {
   pantauSet: ['direktur', 'manajer'],
   dataImpor: ['manajer', 'pic_mc'],
+  empView: ['direktur', 'manajer'],
+  empEdit: ['direktur', 'manajer'],
+  gajiInput: ['direktur', 'manajer'],
   bayarAjukan: ['manajer', 'pic_live', 'pic_kol'],
   bayarPutus: ['manajer'],
   pphUbah: ['manajer'],
   pphVerif: ['direktur'],
   suratImpor: ['manajer'],
 }
+const EXT_POSITIONS = [
+  { roleId: 'direktur', position: 'Direktur Utama', defaultName: 'Ariqoh', username: 'ariqoh@direktur' },
+  { roleId: 'manajer', position: 'Manajer Operasional', defaultName: 'Okta', username: 'okta@manajemen' },
+  { roleId: 'pic_konten', position: 'Content Creator (PIC Konten)', defaultName: 'Samudra', username: 'samudra@konten' },
+  { roleId: 'pic_desain', position: 'Graphic Design (PIC Desain)', defaultName: 'Arofi', username: 'arofi@desain' },
+  { roleId: 'pic_live', position: 'PIC Live', defaultName: 'Rizky', username: 'rizky@live' },
+  { roleId: 'talent_live', position: 'Talent Live', defaultName: 'Raka Pratama', username: '' },
+  { roleId: 'talent_video', position: 'Talent Video', defaultName: 'Dinda', username: 'dinda@talentvideo' },
+  { roleId: 'pic_kol', position: 'PIC KOL', defaultName: 'Faiza', username: 'faiza@kol' },
+  { roleId: 'pic_mc', position: 'PIC Marketing Communication', defaultName: 'Nadia', username: 'pic.mc' },
+  { roleId: 'admin_handling', position: 'Admin Handling', defaultName: 'Bagas', username: 'pic.admin' },
+]
 const EXT_ST = { terunggah: 'Terunggah', belum_terunggah: 'Belum terunggah', perlu_diperbarui: 'Perlu diperbarui', menunggu_persetujuan: 'Menunggu persetujuan' }
 const EXT_ST_ICON = { terunggah: 'Check', belum_terunggah: 'Clock', perlu_diperbarui: 'AlertTriangle', menunggu_persetujuan: 'ShieldCheck' }
 const EXT_CRIT = { feed: { rasio: ['1:1', '4:5'] }, video: { rasio: ['9:16'], maxDetik: 60 }, story: { rasio: ['9:16'] } }
@@ -40,21 +55,112 @@ const EXT_DATA = {
 }
 
 /* ---------- Penyimpanan ---------- */
+function extSeedEmployees() {
+  const baseByRole = { direktur: 3500000, manajer: 2000000, pic_konten: 1000000, pic_desain: 1000000, pic_live: 1000000, talent_live: 750000, talent_video: 750000, pic_kol: 1000000, pic_mc: 1000000, admin_handling: 1000000 }
+  return EXT_POSITIONS.map((p) => ({
+    id: 'emp-' + p.roleId,
+    roleId: p.roleId,
+    position: p.position,
+    name: p.defaultName,
+    username: p.username,
+    phone: '',
+    status: 'Aktif',
+    baseSalary: baseByRole[p.roleId] || 0,
+    note: '',
+    updatedBy: 'Sistem',
+    updatedAt: 'Data awal',
+  }))
+}
+function extSeedClientSalaries() {
+  const weights = {
+    Alto: { manajer: 1000000, pic_konten: 1200000, pic_desain: 900000, pic_live: 900000, talent_live: 800000, talent_video: 750000, pic_kol: 700000, pic_mc: 600000, admin_handling: 500000, direktur: 1200000 },
+    Neabeauty: { manajer: 1200000, pic_konten: 1500000, pic_desain: 1100000, pic_live: 1200000, talent_live: 1000000, talent_video: 950000, pic_kol: 1100000, pic_mc: 700000, admin_handling: 600000, direktur: 1400000 },
+    Milkypedia: { manajer: 900000, pic_konten: 1100000, pic_desain: 850000, pic_live: 950000, talent_live: 850000, talent_video: 700000, pic_kol: 650000, pic_mc: 550000, admin_handling: 500000, direktur: 1000000 },
+    Trily: { manajer: 800000, pic_konten: 950000, pic_desain: 750000, pic_live: 800000, talent_live: 700000, talent_video: 650000, pic_kol: 600000, pic_mc: 500000, admin_handling: 450000, direktur: 900000 },
+  }
+  const out = []
+  Object.entries(weights).forEach(([clientName, roles]) => {
+    EXT_POSITIONS.forEach((p) => {
+      out.push({
+        id: `cs-${clientName.toLowerCase()}-${p.roleId}`,
+        clientName,
+        roleId: p.roleId,
+        position: p.position,
+        employeeId: 'emp-' + p.roleId,
+        amount: roles[p.roleId] || 0,
+        note: 'Alokasi bulanan posisi ' + p.position,
+        updatedBy: 'Manajer Operasional',
+        updatedAt: 'Data awal',
+      })
+    })
+  })
+  return out
+}
+function extEnsureStore(d) {
+  if (!d || typeof d !== 'object') return extDefault()
+  if (!Array.isArray(d.employees) || !d.employees.length) {
+    d.employees = extSeedEmployees()
+  } else {
+    EXT_POSITIONS.forEach((p) => {
+      if (!d.employees.some((e) => e.roleId === p.roleId || e.id === 'emp-' + p.roleId)) {
+        d.employees.push({
+          id: 'emp-' + p.roleId,
+          roleId: p.roleId,
+          position: p.position,
+          name: p.defaultName,
+          username: p.username,
+          phone: '',
+          status: 'Aktif',
+          baseSalary: p.roleId === 'talent_video' || p.roleId === 'talent_live' ? 750000 : 0,
+          note: '',
+          updatedBy: 'Sistem',
+          updatedAt: 'Pembaruan sistem',
+        })
+      }
+    })
+  }
+  if (!Array.isArray(d.clientSalaries)) {
+    d.clientSalaries = extSeedClientSalaries()
+  } else {
+    // Pastikan posisi talent_video juga terisi di seed klien standar jika belum ada
+    const brands = typeof TP_BRANDS !== 'undefined' ? TP_BRANDS : ['Alto', 'Neabeauty', 'Milkypedia', 'Trily']
+    brands.forEach((b) => {
+      if (d.clientSalaries.some((x) => x.clientName === b) && !d.clientSalaries.some((x) => x.clientName === b && x.roleId === 'talent_video')) {
+        d.clientSalaries.push({
+          id: `cs-${b.toLowerCase()}-talent_video`,
+          clientName: b,
+          roleId: 'talent_video',
+          position: 'Talent Video',
+          employeeId: 'emp-talent_video',
+          amount: 700000,
+          note: 'Alokasi bulanan posisi Talent Video',
+          updatedBy: 'Sistem',
+          updatedAt: 'Pembaruan sistem',
+        })
+      }
+    })
+  }
+  if (!Array.isArray(d.customClients)) d.customClients = []
+  return d
+}
 function extDefault() {
   return {
     v: 1, status: {}, payments: [], pay: [], keu: [], sources: [],
+    employees: extSeedEmployees(),
+    clientSalaries: extSeedClientSalaries(),
+    customClients: [],
     pph: { versi: 1, pengurang: '', dasar: '', berlaku: '', brackets: [{ bawah: '', atas: '', tarif: '' }, { bawah: '', atas: '', tarif: '' }, { bawah: '', atas: '', tarif: '' }], verif: { status: 'belum', oleh: '', kapan: '' }, log: [] },
     letters: { penawaran: [], perjalanan: [], invoice: [], klien: [] },
     data: { rekomendasi: [], monitoring: [] },
   }
 }
 function extLoad() {
-  try { const d = JSON.parse(localStorage.getItem(EXT_KEY) || 'null'); if (d && d.v === 1) return d } catch (e) { /* data rusak: mulai baru */ }
+  try { const d = JSON.parse(localStorage.getItem(EXT_KEY) || 'null'); if (d && d.v === 1) return extEnsureStore(d) } catch (e) { /* data rusak: mulai baru */ }
   return extDefault()
 }
 let EXT = extLoad()
 function extSave() { try { localStorage.setItem(EXT_KEY, JSON.stringify(EXT)) } catch (e) { toast('Penyimpanan browser penuh.') } }
-const EXT_UI = { from: '', to: '', fst: 'ALL', pay: 'daftar', letter: 'penawaran', dupMode: 'lewati', dupOk: false, imp: null, periode: '', calc: null, open: null, dsJenis: 'rekomendasi' }
+const EXT_UI = { from: '', to: '', fst: 'ALL', pay: 'daftar', letter: 'penawaran', dupMode: 'lewati', dupOk: false, imp: null, periode: '', calc: null, open: null, dsJenis: 'rekomendasi', selectedClient: 'Alto', empTab: 'daftar', empSearch: '' }
 
 /* ---------- Peran ---------- */
 const extCan = (cap) => !!TP_SESS && EXT_CAPS[cap].includes(TP_SESS.id)
@@ -253,16 +359,245 @@ function extDataCommit() {
     alasan: p.rows.filter((r) => r.errors.length).slice(0, 10).map((r) => `Baris ${r.no}: ${r.errors.join('; ')}`) })
   EXT_UI.imp = null; extSave(); tpRefresh(); toast('Tersimpan ' + valid.length + ' baris dari ' + p.file + '.')
 }
+function extAllClients() {
+  const base = typeof TP_BRANDS !== 'undefined' ? TP_BRANDS : []
+  const fromLetters = (EXT.letters && EXT.letters.klien ? EXT.letters.klien.map((x) => x.nama) : []).filter(Boolean)
+  const fromSalaries = (EXT.clientSalaries || []).map((x) => x.clientName).filter(Boolean)
+  const custom = (EXT.customClients || []).filter(Boolean)
+  return [...new Set([...base, ...custom, ...fromLetters, ...fromSalaries])]
+}
+
+function extFindEmpForAlloc(alloc) {
+  const list = EXT.employees || []
+  return list.find((e) => e.id === alloc.employeeId) || list.find((e) => e.roleId === alloc.roleId) || null
+}
+
+function extComputePayroll() {
+  const employees = EXT.employees || []
+  const salaries = EXT.clientSalaries || []
+  const clients = extAllClients()
+  const byClient = {}
+  clients.forEach((c) => { byClient[c] = { clientName: c, total: 0, count: 0, items: [] } })
+
+  const empMap = new Map()
+  employees.forEach((emp) => {
+    empMap.set(emp.id, {
+      emp,
+      clientBreakdown: [],
+      clientTotal: 0,
+      baseSalary: Number(emp.baseSalary || 0),
+      totalSalary: Number(emp.baseSalary || 0),
+    })
+  })
+
+  salaries.forEach((s) => {
+    const amt = Math.max(0, Number(s.amount || 0))
+    const target = extFindEmpForAlloc(s)
+    if (!byClient[s.clientName]) byClient[s.clientName] = { clientName: s.clientName, total: 0, count: 0, items: [] }
+    byClient[s.clientName].items.push({ ...s, employeeName: target ? target.name : '-' })
+    byClient[s.clientName].total += amt
+    if (amt > 0) byClient[s.clientName].count += 1
+    if (target && empMap.has(target.id)) {
+      const rec = empMap.get(target.id)
+      if (amt > 0) {
+        rec.clientBreakdown.push({ id: s.id, clientName: s.clientName, roleId: s.roleId, position: s.position, amount: amt, note: s.note || '' })
+        rec.clientTotal += amt
+        rec.totalSalary = rec.clientTotal + rec.baseSalary
+      }
+    }
+  })
+
+  const byEmp = [...empMap.values()]
+  const clientTotal = byEmp.reduce((a, r) => a + r.clientTotal, 0)
+  const baseTotal = byEmp.reduce((a, r) => a + r.baseSalary, 0)
+  const grandTotal = clientTotal + baseTotal
+  const activeEmployees = employees.filter((e) => e.status !== 'Nonaktif').length
+  return { byEmp, byClient, clients, totals: { grandTotal, clientTotal, baseTotal, activeEmployees } }
+}
+
+function extClientRows(clientName) {
+  const existing = (EXT.clientSalaries || []).filter((s) => s.clientName === clientName)
+  const rows = []
+  EXT_POSITIONS.forEach((p) => {
+    const match = existing.find((x) => x.roleId === p.roleId)
+    if (match) {
+      rows.push(match)
+    } else {
+      const defEmp = (EXT.employees || []).find((e) => e.roleId === p.roleId)
+      rows.push({
+        id: `cs-${clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${p.roleId}`,
+        clientName,
+        roleId: p.roleId,
+        position: p.position,
+        employeeId: defEmp ? defEmp.id : '',
+        amount: 0,
+        note: '',
+        updatedBy: '',
+        updatedAt: '',
+      })
+    }
+  })
+  const baseRoles = new Set(EXT_POSITIONS.map((p) => p.roleId))
+  existing.filter((x) => !baseRoles.has(x.roleId)).forEach((x) => rows.push(x))
+  return rows
+}
+
+function extSaveClientSalaries(clientName) {
+  if (!extCan('gajiInput')) return toast('Hak akses input & pembaruan gaji klien dipegang oleh Pimpinan (Direktur / Manajer Operasional).')
+  const wrap = document.querySelector(`[data-x-client-form="${clientName}"]`)
+  if (!wrap) return
+  const trs = [...wrap.querySelectorAll('tr[data-cs-id]')]
+  const who = extWho(), stamp = tpNowStr()
+  let touched = 0
+  trs.forEach((tr) => {
+    const id = tr.dataset.csId
+    const roleId = tr.dataset.roleId
+    const position = tr.dataset.position
+    const empSel = tr.querySelector('[data-cs-field="employeeId"]')
+    const amtInp = tr.querySelector('[data-cs-field="amount"]')
+    const noteInp = tr.querySelector('[data-cs-field="note"]')
+    const employeeId = empSel ? empSel.value : ''
+    const amount = Math.max(0, Number(amtInp ? amtInp.value : 0) || 0)
+    const note = noteInp ? noteInp.value.trim() : ''
+    let rec = EXT.clientSalaries.find((x) => x.id === id || (x.clientName === clientName && x.roleId === roleId && x.position === position))
+    if (rec) {
+      Object.assign(rec, { employeeId, amount, note, updatedBy: who, updatedAt: stamp })
+    } else if (amount > 0 || note) {
+      EXT.clientSalaries.push({ id, clientName, roleId, position, employeeId, amount, note, updatedBy: who, updatedAt: stamp })
+    }
+    touched++
+  })
+  if (typeof tpLog === 'function') {
+    tpLog('PIC', 'GAJI KLIEN', `${who} memperbarui rincian alokasi gaji klien ${clientName} (${touched} posisi).`)
+    tpSave()
+  }
+  extSave(); tpRefresh()
+  toast(`Rincian gaji klien ${clientName} disimpan dan otomatis terakumulasi ke Data Karyawan.`)
+}
+
+function extOpenAddClientModal() {
+  if (!extCan('gajiInput')) return toast('Hanya Direktur atau Manajer Operasional yang dapat menambah klien.')
+  tpOpen(`<h2 id="tp-ov-title">Tambah Klien Baru</h2>
+    <p class="tp-hint" style="margin-bottom:.8rem">Tambahkan klien baru agar muncul di daftar rincian gaji per klien dan rekap gaji karyawan.</p>
+    <form class="tp-form" data-x-form="client-add">
+      <div class="tp-field"><label for="xc-name">Nama Klien / Brand <span class="tp-req">(wajib)</span></label>
+        <input id="xc-name" name="name" class="tp-input" required placeholder="Contoh: Kopi Nusantara"></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Tambah Klien</button>
+      </div>
+    </form>`)
+}
+
+function extOpenAddClientPosModal(clientName) {
+  if (!extCan('gajiInput')) return toast('Hak akses input gaji dipegang oleh Direktur / Manajer Operasional.')
+  const empOpts = (EXT.employees || []).map((e) => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.position)})</option>`).join('')
+  tpOpen(`<h2 id="tp-ov-title">Tambah Posisi Gaji untuk ${esc(clientName)}</h2>
+    <p class="tp-hint" style="margin-bottom:.8rem">Tambahkan alokasi gaji posisi tambahan pada klien ${esc(clientName)}. Nominal otomatis masuk ke rekap gaji karyawan terkait.</p>
+    <form class="tp-form" data-x-form="client-pos-add" data-client="${esc(clientName)}">
+      <div class="tp-field"><label for="xcp-pos">Nama Posisi <span class="tp-req">(wajib)</span></label>
+        <input id="xcp-pos" name="position" class="tp-input" required placeholder="Contoh: Editor Video Tambahan / Host Cadangan"></div>
+      <div class="tp-field"><label for="xcp-emp">Karyawan yang Handle</label>
+        <select id="xcp-emp" name="employeeId" class="tp-input">${empOpts}</select></div>
+      <div class="tp-field"><label for="xcp-amt">Alokasi Gaji (Rp) <span class="tp-req">(wajib)</span></label>
+        <input id="xcp-amt" name="amount" type="number" min="0" class="tp-input" required value="500000"></div>
+      <div class="tp-field"><label for="xcp-note">Keterangan (opsional)</label>
+        <input id="xcp-note" name="note" class="tp-input" placeholder="Contoh: Tambahan produksi video campaign"></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Alokasi</button>
+      </div>
+    </form>`)
+}
+
 function extPanelData() {
   const can = extCan('dataImpor'), ds = EXT.data
+  const canSalary = extCan('gajiInput')
   const last = EXT.sources.length ? EXT.sources[EXT.sources.length - 1].waktu : null
   const srcName = (id) => { const s = EXT.sources.find((x) => x.id === id); return s ? esc(s.file) + ' (' + esc(s.waktu) + ')' : '-' }
   const table = (arr, cols) => arr.slice(-20).reverse().map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c])}</td>`).join('')}<td class="tp-hint">${srcName(r._src)}</td></tr>`).join('')
     || '<tr><td colspan="5">Belum ada data.</td></tr>'
-  return `<section class="tp-card"><div class="tp-head"><div><h2 class="tp-h2">Data klien (PIC Marketing Communication)</h2>
+
+  const payroll = extComputePayroll()
+  const clients = payroll.clients
+  if (!EXT_UI.selectedClient || !clients.includes(EXT_UI.selectedClient)) {
+    EXT_UI.selectedClient = clients[0] || 'Alto'
+  }
+  const selClient = EXT_UI.selectedClient
+  const clientCards = clients.map((c) => {
+    const info = payroll.byClient[c] || { total: 0, count: 0 }
+    const active = c === selClient
+    return `<button type="button" class="x-client-card${active ? ' is-on' : ''}" data-tp-act="x-cli-select" data-id="${esc(c)}" aria-pressed="${active}">
+      <span class="x-client-name">${esc(c)}</span>
+      <span class="x-client-meta">${info.count} posisi terisi</span>
+      <strong class="x-client-amt">${rp(info.total)}</strong>
+    </button>`
+  }).join('')
+
+  const selRows = extClientRows(selClient)
+  const selTotal = selRows.reduce((a, r) => a + (Number(r.amount) || 0), 0)
+  const employees = EXT.employees || []
+  const salRowsHtml = selRows.map((r) => {
+    const curEmp = extFindEmpForAlloc(r)
+    const empSel = canSalary
+      ? `<select class="tp-input x-emp-sel" data-cs-field="employeeId" aria-label="Karyawan untuk ${esc(r.position)}">
+          <option value="">-- Belum dipilih --</option>
+          ${employees.map((e) => `<option value="${esc(e.id)}" ${curEmp && curEmp.id === e.id ? 'selected' : ''}>${esc(e.name)} (${esc(e.position)})</option>`).join('')}
+        </select>`
+      : `<strong>${esc(curEmp ? curEmp.name : '-')}</strong>`
+    const amtCell = canSalary
+      ? `<input class="tp-input x-amt-in" type="number" min="0" step="50000" data-cs-field="amount" value="${Number(r.amount || 0)}" aria-label="Nominal gaji ${esc(r.position)}">`
+      : `<strong>${rp(r.amount)}</strong>`
+    const noteCell = canSalary
+      ? `<input class="tp-input" type="text" data-cs-field="note" value="${esc(r.note || '')}" placeholder="Keterangan alokasi" aria-label="Catatan ${esc(r.position)}">`
+      : `<span class="tp-hint">${esc(r.note || '-')}</span>`
+    return `<tr data-cs-id="${esc(r.id)}" data-role-id="${esc(r.roleId || '')}" data-position="${esc(r.position)}">
+      <td><strong>${esc(r.position)}</strong></td>
+      <td>${empSel}</td>
+      <td>${amtCell}</td>
+      <td>${noteCell}</td>
+    </tr>`
+  }).join('')
+
+  return `
+  <section class="tp-card" aria-label="Rincian gaji per klien">
+    <div class="tp-head">
+      <div>
+        <h2 class="tp-h2">Data Klien &amp; Rincian Gaji per Posisi</h2>
+        <p class="tp-sub">Klik salah satu klien di bawah untuk melihat dan mengatur rincian alokasi gaji tiap posisi. Nilainya otomatis terakumulasi ke menu <strong>Gaji</strong> di halaman Data Karyawan.</p>
+      </div>
+      <div class="tp-row-actions">
+        ${canSalary ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-cli-add">${ic('Plus', 16)} Tambah Klien</button>` : ''}
+        ${extCan('empView') ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-goto-gaji">${ic('Users', 16)} Rekap Gaji Otomatis</button>` : ''}
+      </div>
+    </div>
+    <div class="x-client-grid" role="group" aria-label="Pilih klien">${clientCards}</div>
+    <div class="x-client-detail" data-x-client-form="${esc(selClient)}">
+      <div class="x-client-detail-h">
+        <div>
+          <h3 class="tp-section-t">Rincian Alokasi Gaji — Klien ${esc(selClient)}</h3>
+          <p class="tp-hint">Total alokasi gaji untuk klien <strong>${esc(selClient)}</strong>: <strong>${rp(selTotal)}</strong> · ${selRows.filter((r) => Number(r.amount) > 0).length} posisi aktif.</p>
+        </div>
+        ${canSalary ? `<div class="tp-row-actions">
+          <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-cli-pos-add" data-id="${esc(selClient)}">${ic('Plus', 16)} Tambah Posisi</button>
+          <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-cli-sal-save" data-id="${esc(selClient)}">${ic('Check', 16)} Simpan Rincian Gaji</button>
+        </div>` : `<span class="tp-hint">Input &amp; perubahan gaji dikelola oleh Direktur / Manajer Operasional.</span>`}
+      </div>
+      <div class="tp-table-wrap">
+        <table class="tp-table">
+          <thead><tr><th>Posisi / Jabatan</th><th>Karyawan yang Handle</th><th>Alokasi Gaji (Rp)</th><th>Keterangan</th></tr></thead>
+          <tbody>${salRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section class="tp-card"><div class="tp-head"><div><h2 class="tp-h2">Data klien (Rekomendasi &amp; Monitoring)</h2>
     <p class="tp-sub">Rekomendasi dan monitoring klien dari spreadsheet. Data terakhir diimpor: ${last ? esc(last) : 'belum ada impor'}.</p></div></div>
     ${can ? `<div class="x-row">Jenis data: <select aria-label="Jenis data" data-x-filter="dsJenis">${Object.keys(EXT_DATA).map((k) => `<option value="${k}" ${EXT_UI.dsJenis === k ? 'selected' : ''}>${EXT_DATA[k].label}</option>`).join('')}</select>
-      <input type="file" accept=".csv,.xlsx,.xls" data-ext-file="data" aria-label="Pilih berkas data klien"></div>` : '<p class="tp-hint">Impor data hanya untuk PIC Marketing Communication dan Manajer Operasional.</p>'}
+      <input type="file" accept=".csv,.xlsx,.xls" data-ext-file="data" aria-label="Pilih berkas data klien">
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-import" data-id="data">${ic('FileUp', 16)} Impor Google Sheets</button>
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="data">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>` : `<div class="x-row"><span class="tp-hint">Impor data hanya untuk PIC Marketing Communication dan Manajer Operasional.</span>
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="data">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>`}
     </section>
     ${extImpPreview()}
     <section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem">Sumber data impor</h3>
@@ -400,7 +735,8 @@ function extPanelPph() {
       <p><strong>Total PPh 21: ${rp(r.pajak)}</strong> <span class="x-badge x-s-perlu_diperbarui">Belum diverifikasi akuntan. Bukan angka resmi.</span></p>`) : ''}</section>
   <section class="tp-card"><h2 class="tp-h2">Laporan keuangan</h2>
     <div class="x-row">Periode: <input type="month" value="${esc(EXT_UI.periode)}" data-x-filter="periode"> <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-pph-all">Semua</button>
-      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-export">${ic('Download', 16)} Ekspor rekap (CSV)</button></div>
+      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-export">${ic('Download', 16)} Ekspor rekap (CSV)</button>
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="pph">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>
     <p>Pemasukan: <strong>${rp(tIn)}</strong> &nbsp; Pengeluaran: <strong>${rp(tOut)}</strong> &nbsp; Selisih: <strong>${rp(tIn - tOut)}</strong></p>
     <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Nominal</th><th>Keterangan</th></tr></thead><tbody>
     ${keu.map((x) => `<tr><td>${esc(x.tanggal)}</td><td>${esc(x.jenis)}</td><td>${esc(x.kategori)}</td><td>${rp(x.nominal)}</td><td>${esc(x.ket)}</td></tr>`).join('') || '<tr><td colspan="5">Belum ada data.</td></tr>'}</tbody></table></div>
@@ -420,6 +756,29 @@ function extLetterExport() {
   const t = EXT_UI.letter, def = EXT_LETTERS[t]
   const headers = [...def.cols.map((c) => c[0]), 'diubahOleh', 'diubahPada']
   extXlsxOut(t + '-' + extToday() + '.xlsx', EXT.letters[t], headers)
+}
+function extLetterPdf(btnEl) {
+  const t = EXT_UI.letter, def = EXT_LETTERS[t], list = EXT.letters[t]
+  const hdr = def.cols.map((c) => c[0])
+  const today = extToday()
+  const fname = `rekap-${t}-${today}.pdf`
+  const payload = {
+    kind: 'letter',
+    filename: fname,
+    title: `REKAP ${def.label.toUpperCase()}`,
+    docNumber: `REKAP/${t.toUpperCase()}/${today.replace(/-/g, '')}`,
+    issuedDate: typeof tpDayLong === 'function' ? tpDayLong(today) : today,
+    blocks: [
+      { type: 'p', text: `Rekapitulasi resmi daftar ${def.label} yang tercatat pada Portal Transparansi Muda Group per ${typeof tpDayLong === 'function' ? tpDayLong(today) : today}. Total data: ${list.length} entri.` },
+    ],
+    tableHead: ['No', ...hdr],
+    tableRows: list.length
+      ? list.map((r, i) => [i + 1, ...hdr.map((h) => r[h] ?? '-')])
+      : [['-', ...hdr.map((_, idx) => (idx === 0 ? 'Belum ada data tercatat' : '-'))]],
+    signatures: ['Manajer Operasional, Muda Group', 'Direktur Utama'],
+  }
+  if (typeof tpDownloadPdf === 'function') return tpDownloadPdf(payload, fname, btnEl)
+  return toast('Fitur unduh PDF belum tersedia.')
 }
 function extLetterCommit() {
   const p = EXT_UI.imp; if (!p || !extCan('suratImpor')) return toast('Hanya Manajer Operasional yang bisa mengimpor surat.')
@@ -447,11 +806,13 @@ function extLetterCommit() {
 function extPanelSurat() {
   const t = EXT_UI.letter, def = EXT_LETTERS[t], list = EXT.letters[t]
   const hdr = def.cols.map((c) => c[0])
-  return `<section class="tp-card"><h2 class="tp-h2">Surat &amp; data via Excel</h2>
+  return `<section class="tp-card"><h2 class="tp-h2">Surat &amp; Spreadsheet</h2>
     <div class="x-row">Jenis: <select aria-label="Jenis surat" data-x-filter="letter">${Object.keys(EXT_LETTERS).map((k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${EXT_LETTERS[k].label}</option>`).join('')}</select>
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-tpl">Unduh templat Excel</button>
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-letter-export">${ic('Download', 16)} Ekspor data (Excel)</button>
-      ${extCan('suratImpor') ? `<input type="file" accept=".xlsx,.xls,.csv" data-ext-file="letter" aria-label="Pilih berkas surat">` : '<span class="tp-hint">Impor hanya untuk Manajer Operasional.</span>'}</div>
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="letter">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button>
+      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-letter-pdf">${ic('Download', 16)} Unduh Rekap Surat (PDF)</button>
+      ${extCan('suratImpor') ? `<input type="file" accept=".xlsx,.xls,.csv" data-ext-file="letter" aria-label="Pilih berkas surat"><button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-import" data-id="letter">${ic('FileUp', 16)} Impor Google Sheets</button>` : '<span class="tp-hint">Impor hanya untuk Manajer Operasional.</span>'}</div>
     <p class="tp-hint">Kolom: ${hdr.join(', ')}. Format tanggal YYYY-MM-DD. Data tidak ditimpa tanpa konfirmasi.</p></section>
   ${extImpPreview()}
   <section class="tp-card"><div class="tp-table-wrap"><table class="tp-table"><thead><tr>${hdr.map((h) => `<th>${h}</th>`).join('')}<th>Diubah</th></tr></thead><tbody>
@@ -459,19 +820,427 @@ function extPanelSurat() {
   </tbody></table></div></section>`
 }
 
+/* ---------- Google Sheets untuk Data Klien, PPh 21 & Surat ---------- */
+function extRowsFromMatrix(m) {
+  const hdr = (m[0] || []).map((h) => String(h).trim().toLowerCase().replace(/\s+/g, '_'))
+  const rows = m.slice(1).filter((r) => Array.isArray(r) && r.some((x) => String(x).trim() !== '')).map((r) => {
+    const o = {}
+    hdr.forEach((h, i) => { o[h] = String(r[i] ?? '').trim() })
+    return o
+  })
+  return { hdr, rows }
+}
+
+function extGsImport(kind) {
+  if (kind === 'data' && !extCan('dataImpor')) return toast('Jabatan Anda tidak bisa mengimpor data klien.')
+  if (kind === 'letter' && !extCan('suratImpor')) return toast('Hanya Manajer Operasional yang bisa mengimpor surat.')
+  const type = kind === 'data' ? EXT_UI.dsJenis : EXT_UI.letter
+  const def = kind === 'data' ? EXT_DATA[type] : EXT_LETTERS[type]
+  const colsTxt = def.cols.map((c) => c[0]).join(', ')
+  tpOpenGSheetsImport({
+    title: `Impor ${def.label} dari Google Sheets`,
+    helpText: `Pastikan baris pertama pada tab Google Sheet memuat kolom: ${colsTxt}.`,
+    onRows: ({ spreadsheetTitle, sheetTitle, values }) => {
+      tpCloseOverlay(true)
+      const { hdr, rows } = extRowsFromMatrix(values || [])
+      const missing = def.cols.filter(([k, req]) => req && !hdr.includes(k)).map(([k]) => k)
+      const keyField = kind === 'letter' ? def.key : null
+      const existing = kind === 'letter' ? EXT.letters[type] : null
+      EXT_UI.imp = {
+        kind,
+        type,
+        file: `Google Sheets: ${spreadsheetTitle} (${sheetTitle})`,
+        time: tpNowStr(),
+        missing,
+        total: rows.length,
+        rows: missing.length ? [] : extValidate(rows, def.cols, def.cross || null, keyField, existing),
+      }
+      EXT_UI.dupMode = 'lewati'
+      EXT_UI.dupOk = false
+      tpRefresh()
+      toast(`Berhasil membaca ${rows.length} baris dari Google Sheets. Tinjau pratinjau sebelum menyimpan.`)
+    },
+  })
+}
+
+function extGsExport(kind) {
+  const today = extToday()
+  if (kind === 'data') {
+    const rekCols = EXT_DATA.rekomendasi.cols.map((c) => c[0])
+    const monCols = EXT_DATA.monitoring.cols.map((c) => c[0])
+    const sheets = [
+      ['Rekomendasi Klien', [rekCols, ...EXT.data.rekomendasi.map((r) => rekCols.map((c) => r[c] ?? ''))]],
+      ['Monitoring Klien', [monCols, ...EXT.data.monitoring.map((r) => monCols.map((c) => r[c] ?? ''))]],
+    ]
+    return tpOpenGSheetsExport({
+      title: 'Ekspor Data Klien ke Google Sheets',
+      defaultSpreadsheetTitle: `Data Klien - Muda Group (${today})`,
+      sheets,
+      onComplete: (res) => {
+        tpLog('PIC', 'GOOGLE SHEETS', `Mengekspor Data Klien ke Google Sheets "${res.title || res.spreadsheetId}".`)
+        tpSave()
+      },
+    })
+  }
+  if (kind === 'pph') {
+    const c = EXT.pph
+    const p = EXT_UI.periode
+    const keu = EXT.keu.filter((x) => !p || x.tanggal.startsWith(p))
+    const rekapAoa = [
+      ['Dokumen', 'Rekap PPh 21 dan Laporan Keuangan (Prototipe)'],
+      ['Periode data', p || 'Semua periode'],
+      ['Versi konfigurasi', c.versi],
+      ['Status verifikasi', c.verif.status === 'terverifikasi' ? 'Diverifikasi ' + c.verif.oleh + ' (' + c.verif.kapan + ')' : 'BELUM DIVERIFIKASI'],
+      [],
+      ['Lapisan', 'Batas bawah', 'Batas atas', 'Tarif (%)'],
+      ...c.brackets.map((b, i) => ['Lapisan ' + (i + 1), b.bawah, b.atas, b.tarif]),
+      ['Parameter pengurang', c.pengurang || '(belum diisi)'],
+      ['Dasar hukum', c.dasar || '(belum diisi akuntan)'],
+      ['Berlaku mulai', c.berlaku || '(belum diisi akuntan)'],
+    ]
+    const keuAoa = [
+      ['Tanggal', 'Jenis', 'Kategori', 'Nominal', 'Keterangan'],
+      ...keu.map((x) => [x.tanggal, x.jenis, x.kategori, x.nominal, x.ket]),
+    ]
+    return tpOpenGSheetsExport({
+      title: 'Ekspor Rekap PPh 21 & Keuangan ke Google Sheets',
+      defaultSpreadsheetTitle: `Rekap PPh 21 & Keuangan${p ? ' ' + p : ''} - Muda Group`,
+      sheets: [['Konfigurasi PPh 21', rekapAoa], ['Laporan Keuangan', keuAoa]],
+      onComplete: (res) => {
+        tpLog('PIC', 'GOOGLE SHEETS', `Mengekspor Rekap PPh 21 & Keuangan ke Google Sheets "${res.title || res.spreadsheetId}".`)
+        tpSave()
+      },
+    })
+  }
+  const t = EXT_UI.letter
+  const def = EXT_LETTERS[t]
+  const headers = [...def.cols.map((c) => c[0]), 'diubahOleh', 'diubahPada']
+  const aoa = [headers, ...EXT.letters[t].map((r) => headers.map((h) => r[h] ?? ''))]
+  return tpOpenGSheetsExport({
+    title: `Ekspor ${def.label} ke Google Sheets`,
+    defaultSpreadsheetTitle: `${def.label} - Muda Group (${today})`,
+    sheets: [[def.label, aoa]],
+    onComplete: (res) => {
+      tpLog('PIC', 'GOOGLE SHEETS', `Mengekspor ${def.label} ke Google Sheets "${res.title || res.spreadsheetId}".`)
+      tpSave()
+    },
+  })
+}
+
+/* ---------- 6. Data PIC / Karyawan & Rekap Gaji Otomatis ---------- */
+function extSaveEmpInline(empId) {
+  if (!extCan('empEdit')) return toast('Hanya Direktur atau Manajer Operasional yang dapat memperbarui data karyawan.')
+  const emp = (EXT.employees || []).find((e) => e.id === empId)
+  if (!emp) return
+  const tr = document.querySelector(`tr[data-emp-row="${empId}"]`)
+  if (!tr) return
+  const nameInp = tr.querySelector('[data-emp-field="name"]')
+  const posInp = tr.querySelector('[data-emp-field="position"]')
+  const stSel = tr.querySelector('[data-emp-field="status"]')
+  const newName = nameInp ? nameInp.value.trim() : emp.name
+  const newPos = posInp ? posInp.value.trim() : emp.position
+  if (!newName) return toast('Nama karyawan wajib diisi.')
+  emp.name = newName
+  if (newPos) emp.position = newPos
+  if (stSel) emp.status = stSel.value
+  emp.updatedBy = extWho()
+  emp.updatedAt = tpNowStr()
+  if (typeof tpLog === 'function') {
+    tpLog('PIC', 'DATA KARYAWAN', `${extWho()} memperbarui PIC posisi ${emp.position} menjadi ${emp.name}.`)
+    tpSave()
+  }
+  extSave(); tpRefresh()
+  toast(`Data ${emp.position} (${emp.name}) diperbarui.`)
+}
+
+function extOpenEmpModal(empId) {
+  if (!extCan('empEdit')) return toast('Hanya Direktur atau Manajer Operasional yang dapat mengelola data karyawan.')
+  const emp = empId ? (EXT.employees || []).find((e) => e.id === empId) : null
+  const roleOpts = EXT_POSITIONS.map((p) => `<option value="${esc(p.roleId)}" ${emp && emp.roleId === p.roleId ? 'selected' : ''}>${esc(p.position)}</option>`).join('')
+  tpOpen(`<h2 id="tp-ov-title">${emp ? 'Ubah Data Karyawan' : 'Tambah Karyawan / Posisi Baru'}</h2>
+    <p class="tp-hint" style="margin-bottom:.8rem">Perbarui nama karyawan yang handle posisi ini. Perubahan nama otomatis tersinkron ke Rincian Gaji per Klien dan Rekap Gaji.</p>
+    <form class="tp-form" data-x-form="emp-save" data-id="${esc(emp ? emp.id : '')}">
+      <div class="tp-field"><label for="xe-name">Nama Karyawan yang Handle <span class="tp-req">(wajib)</span></label>
+        <input id="xe-name" name="name" class="tp-input" required value="${esc(emp ? emp.name : '')}" placeholder="Contoh: Raka Pratama"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="xe-pos">Posisi / Jabatan <span class="tp-req">(wajib)</span></label>
+          <input id="xe-pos" name="position" class="tp-input" required value="${esc(emp ? emp.position : '')}" placeholder="Contoh: Talent Video"></div>
+        <div class="tp-field"><label for="xe-role">Kelompok Peran</label>
+          <select id="xe-role" name="roleId" class="tp-input">${roleOpts}<option value="lainnya" ${emp && !EXT_POSITIONS.some((p) => p.roleId === emp.roleId) ? 'selected' : ''}>Posisi Lainnya</option></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="xe-user">Username Portal (opsional)</label>
+          <input id="xe-user" name="username" class="tp-input" value="${esc(emp ? emp.username || '' : '')}" placeholder="mis. dinda@talentvideo"></div>
+        <div class="tp-field"><label for="xe-phone">No. HP / WhatsApp (opsional)</label>
+          <input id="xe-phone" name="phone" class="tp-input" value="${esc(emp ? emp.phone || '' : '')}" placeholder="0812xxxxxxxx"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="xe-status">Status</label>
+          <select id="xe-status" name="status" class="tp-input">
+            <option value="Aktif" ${!emp || emp.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
+            <option value="Nonaktif" ${emp && emp.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
+          </select></div>
+        <div class="tp-field"><label for="xe-base">Gaji Pokok / Tambahan (Rp)</label>
+          <input id="xe-base" name="baseSalary" type="number" min="0" step="50000" class="tp-input" value="${Number(emp ? emp.baseSalary || 0 : 0)}"></div>
+      </div>
+      <div class="tp-field"><label for="xe-note">Catatan (opsional)</label>
+        <textarea id="xe-note" name="note" rows="2" class="tp-input">${esc(emp ? emp.note || '' : '')}</textarea></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Karyawan</button>
+      </div>
+    </form>`)
+}
+
+function extDeleteEmp(empId) {
+  if (!extCan('empEdit')) return
+  const emp = (EXT.employees || []).find((e) => e.id === empId)
+  if (!emp) return
+  if (emp.id.startsWith('emp-')) return toast('Posisi inti perusahaan tidak dihapus; ubah nama karyawan yang handle atau ubah status menjadi Nonaktif.')
+  tpConfirm('Hapus karyawan ini?', `Data karyawan <strong>"${esc(emp.name)}"</strong> (${esc(emp.position)}) akan dihapus dari daftar.`, 'Ya, hapus', () => {
+    EXT.employees = EXT.employees.filter((e) => e.id !== empId)
+    extSave(); tpRefresh(); toast('Karyawan dihapus.')
+  }, 'bad')
+}
+
+function extOpenGajiInputModal(defaultEmpId) {
+  if (!extCan('gajiInput')) return toast('Hak akses input/pembuatan data gaji hanya untuk pimpinan berwenang (Direktur / Manajer Operasional).')
+  const emps = EXT.employees || []
+  const clients = extAllClients()
+  const selEmp = emps.find((e) => e.id === defaultEmpId) || emps[0]
+  tpOpen(`<h2 id="tp-ov-title">Input / Buat Data Gaji Karyawan</h2>
+    <p class="tp-hint" style="margin-bottom:.8rem">Input alokasi gaji dari klien tertentu atau perbarui gaji pokok/tambahan karyawan. Data dari setiap klien langsung terakumulasi otomatis ke rekap gaji.</p>
+    <form class="tp-form" data-x-form="gaji-input">
+      <div class="tp-field"><label for="xg-emp">Pilih Karyawan <span class="tp-req">(wajib)</span></label>
+        <select id="xg-emp" name="employeeId" class="tp-input">${emps.map((e) => `<option value="${esc(e.id)}" ${selEmp && selEmp.id === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.position)}</option>`).join('')}</select></div>
+      <div class="tp-field"><label for="xg-mode">Sumber / Jenis Input Gaji</label>
+        <select id="xg-mode" name="mode" class="tp-input">
+          <option value="client">Alokasi Gaji dari Klien (otomatis masuk Rekap &amp; Data Klien)</option>
+          <option value="base">Gaji Pokok / Tambahan Tetap Karyawan</option>
+        </select></div>
+      <div class="tp-field"><label for="xg-client">Nama Klien / Brand (untuk alokasi per klien)</label>
+        <select id="xg-client" name="clientName" class="tp-input">${clients.map((c) => `<option value="${esc(c)}" ${EXT_UI.selectedClient === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="tp-field"><label for="xg-amt">Nominal (Rp) <span class="tp-req">(wajib)</span></label>
+        <input id="xg-amt" name="amount" type="number" min="0" step="50000" class="tp-input" required value="${Number(selEmp ? selEmp.baseSalary || 0 : 1000000)}"></div>
+      <div class="tp-field"><label for="xg-note">Catatan (opsional)</label>
+        <input id="xg-note" name="note" class="tp-input" placeholder="Contoh: Fee produksi video / bonus performa"></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Data Gaji</button>
+      </div>
+    </form>`)
+}
+
+function extGajiExportExcel() {
+  const payroll = extComputePayroll()
+  const rows = payroll.byEmp.map((r, i) => ({
+    No: i + 1,
+    Nama: r.emp.name,
+    Posisi: r.emp.position,
+    Status: r.emp.status || 'Aktif',
+    'Rincian Per Klien': r.clientBreakdown.map((b) => `${b.clientName}: ${rp(b.amount)}`).join('; ') || '-',
+    'Subtotal Klien (Rp)': r.clientTotal,
+    'Gaji Pokok/Tambahan (Rp)': r.baseSalary,
+    'Total Gaji Otomatis (Rp)': r.totalSalary,
+  }))
+  extXlsxOut(`rekap-gaji-karyawan-${extToday()}.xlsx`, rows, ['No', 'Nama', 'Posisi', 'Status', 'Rincian Per Klien', 'Subtotal Klien (Rp)', 'Gaji Pokok/Tambahan (Rp)', 'Total Gaji Otomatis (Rp)'])
+}
+
+function extGajiExportGs() {
+  const payroll = extComputePayroll()
+  const empHeader = ['No', 'Nama Karyawan', 'Posisi', 'Status', 'Rincian Per Klien', 'Subtotal Klien', 'Gaji Pokok/Tambahan', 'Total Gaji']
+  const empRows = payroll.byEmp.map((r, i) => [
+    i + 1,
+    r.emp.name,
+    r.emp.position,
+    r.emp.status || 'Aktif',
+    r.clientBreakdown.map((b) => `${b.clientName}: ${rp(b.amount)}`).join(' | ') || '-',
+    r.clientTotal,
+    r.baseSalary,
+    r.totalSalary,
+  ])
+  const cliHeader = ['Klien', 'Posisi', 'Karyawan', 'Nominal (Rp)', 'Keterangan']
+  const cliRows = (EXT.clientSalaries || []).map((s) => {
+    const e = extFindEmpForAlloc(s)
+    return [s.clientName, s.position, e ? e.name : '-', Number(s.amount || 0), s.note || '']
+  })
+  tpOpenGSheetsExport({
+    title: 'Ekspor Rekap Gaji Karyawan ke Google Sheets',
+    defaultSpreadsheetTitle: `Rekap Gaji Karyawan - Muda Group (${extToday()})`,
+    sheets: [['Rekap Gaji Otomatis', [empHeader, ...empRows]], ['Rincian Gaji per Klien', [cliHeader, ...cliRows]]],
+    onComplete: (res) => {
+      tpLog('PIC', 'GOOGLE SHEETS', `Mengekspor Rekap Gaji Karyawan ke Google Sheets "${res.title || res.spreadsheetId}".`)
+      tpSave()
+    },
+  })
+}
+
+function extGajiExportPdf(btnEl) {
+  const payroll = extComputePayroll()
+  const today = extToday()
+  const fname = `rekap-gaji-karyawan-${today}.pdf`
+  const payload = {
+    kind: 'letter',
+    filename: fname,
+    title: 'REKAPITULASI GAJI KARYAWAN & PIC (OTOMATIS PER KLIEN)',
+    docNumber: `GAJI/MG/${today.replace(/-/g, '')}`,
+    issuedDate: typeof tpDayLong === 'function' ? tpDayLong(today) : today,
+    blocks: [
+      { type: 'p', text: `Rekapitulasi otomatis gaji karyawan Muda Group berdasarkan akumulasi rincian alokasi gaji per klien dan gaji pokok/tambahan. Total pengeluaran gaji: ${rp(payroll.totals.grandTotal)} (${payroll.totals.activeEmployees} karyawan aktif).` },
+    ],
+    tableHead: ['No', 'Nama', 'Posisi', 'Rincian Klien', 'Subtotal Klien', 'Gaji Pokok', 'Total Gaji'],
+    tableRows: payroll.byEmp.map((r, i) => [
+      i + 1,
+      r.emp.name,
+      r.emp.position,
+      r.clientBreakdown.map((b) => `${b.clientName}: ${rp(b.amount)}`).join(', ') || '-',
+      rp(r.clientTotal),
+      rp(r.baseSalary),
+      rp(r.totalSalary),
+    ]),
+    signatures: ['Manajer Operasional, Muda Group', 'Direktur Utama'],
+  }
+  if (typeof tpDownloadPdf === 'function') return tpDownloadPdf(payload, fname, btnEl)
+  return toast('Fitur unduh PDF belum tersedia.')
+}
+
+function extPanelKaryawan() {
+  const canEdit = extCan('empEdit')
+  const canGaji = extCan('gajiInput')
+  const payroll = extComputePayroll()
+  const q = (EXT_UI.empSearch || '').trim().toLowerCase()
+  const filteredRows = payroll.byEmp.filter((r) => !q || [r.emp.name, r.emp.position, r.emp.username].some((v) => String(v || '').toLowerCase().includes(q)))
+  const sub = `<div class="x-subtabs" role="tablist" aria-label="Bagian Data Karyawan">
+    <button type="button" class="tp-btn ${EXT_UI.empTab === 'daftar' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-emp-tab" data-id="daftar">${ic('Users', 16)} Data PIC / Karyawan (${payroll.byEmp.length})</button>
+    <button type="button" class="tp-btn ${EXT_UI.empTab === 'gaji' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-emp-tab" data-id="gaji">${ic('BarChart3', 16)} Gaji — Rekap Otomatis (${rp(payroll.totals.grandTotal)})</button>
+  </div>`
+
+  if (EXT_UI.empTab === 'gaji') {
+    const clientSummaryCards = payroll.clients.map((c) => {
+      const info = payroll.byClient[c] || { total: 0, count: 0 }
+      return `<button type="button" class="x-client-card" data-tp-act="x-goto-client" data-id="${esc(c)}">
+        <span class="x-client-name">${esc(c)}</span>
+        <span class="x-client-meta">${info.count} posisi teralokasi</span>
+        <strong class="x-client-amt">${rp(info.total)}</strong>
+      </button>`
+    }).join('')
+    const gajiRows = filteredRows.map((r) => {
+      const chips = r.clientBreakdown.length
+        ? `<div class="x-pay-chips">${r.clientBreakdown.map((b) => `<span class="x-pay-chip"><strong>${esc(b.clientName)}</strong> ${rp(b.amount)}</span>`).join('')}</div>`
+        : '<span class="tp-hint">Belum ada alokasi klien</span>'
+      return `<tr>
+        <td><strong>${esc(r.emp.name)}</strong><br><small class="tp-hint">${esc(r.emp.status || 'Aktif')}</small></td>
+        <td>${esc(r.emp.position)}</td>
+        <td>${chips}</td>
+        <td>${rp(r.clientTotal)}</td>
+        <td>${rp(r.baseSalary)}</td>
+        <td><strong style="color:var(--ink)">${rp(r.totalSalary)}</strong></td>
+        <td>${canGaji ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-gaji-input" data-id="${esc(r.emp.id)}">${ic('Pencil', 15)} Input / Atur</button>` : '<span class="tp-hint">Baca saja</span>'}</td>
+      </tr>`
+    }).join('')
+    return `
+    <section class="tp-card">
+      <div class="tp-head">
+        <div>
+          <h2 class="tp-h2">Data Karyawan &amp; Rekap Gaji Otomatis</h2>
+          <p class="tp-sub">Rincian alokasi gaji per klien di menu <strong>Data Klien</strong> otomatis terakumulasi ke menu Gaji ini. Hak akses input &amp; pembuatan data gaji dipegang oleh Direktur dan Manajer Operasional.</p>
+        </div>
+        <div class="tp-row-actions">
+          ${canGaji ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-gaji-input">${ic('Plus', 16)} Input / Buat Data Gaji</button>` : ''}
+        </div>
+      </div>
+      ${sub}
+      <div class="tp-stats-row" style="margin:.9rem 0">
+        <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Total Pengeluaran Gaji</span><span class="tp-stat-v">${rp(payroll.totals.grandTotal)}</span><span class="tp-stat-s">akumulasi klien + pokok</span></div>
+        <div class="tp-stat tp-stat--blue2"><span class="tp-stat-l">Akumulasi dari Klien</span><span class="tp-stat-v">${rp(payroll.totals.clientTotal)}</span><span class="tp-stat-s">dari ${payroll.clients.length} klien</span></div>
+        <div class="tp-stat tp-stat--blue3"><span class="tp-stat-l">Gaji Pokok / Tambahan</span><span class="tp-stat-v">${rp(payroll.totals.baseTotal)}</span><span class="tp-stat-s">komponen tetap</span></div>
+        <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Karyawan Aktif</span><span class="tp-stat-v">${tpNum(payroll.totals.activeEmployees)}</span><span class="tp-stat-s">posisi terdaftar</span></div>
+      </div>
+      <div class="x-row">
+        <input id="x-emp-q" type="search" class="tp-input" style="max-width:280px" data-x-search="empSearch" value="${esc(EXT_UI.empSearch)}" placeholder="Cari nama atau posisi...">
+        <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-gaji-excel">${ic('Download', 16)} Ekspor Excel</button>
+        <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-gaji-gs">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button>
+        <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-gaji-pdf">${ic('Download', 16)} Unduh Rekap Gaji (PDF)</button>
+      </div>
+      <div class="tp-table-wrap">
+        <table class="tp-table">
+          <thead><tr><th>Karyawan</th><th>Posisi</th><th>Rincian dari Klien</th><th>Subtotal Klien</th><th>Pokok / Tambahan</th><th>Total Gaji</th><th>Aksi</th></tr></thead>
+          <tbody>${gajiRows || '<tr><td colspan="7">Tidak ada data karyawan yang cocok.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+    <section class="tp-card" style="margin-top:1rem">
+      <h3 class="tp-section-t">Ringkasan Alokasi per Klien (Klik untuk buka rincian di Data Klien)</h3>
+      <div class="x-client-grid" style="margin-top:.75rem">${clientSummaryCards}</div>
+    </section>`
+  }
+
+  const listRows = filteredRows.map((r) => {
+    const e = r.emp
+    const nameCell = canEdit
+      ? `<input class="tp-input x-emp-in" type="text" data-emp-field="name" value="${esc(e.name)}" aria-label="Nama karyawan posisi ${esc(e.position)}">`
+      : `<strong>${esc(e.name)}</strong>`
+    const statusCell = canEdit
+      ? `<select class="tp-input" style="width:auto;min-width:105px" data-emp-field="status" aria-label="Status ${esc(e.name)}">
+          <option value="Aktif" ${e.status !== 'Nonaktif' ? 'selected' : ''}>Aktif</option>
+          <option value="Nonaktif" ${e.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
+        </select>`
+      : tpChip(e.status === 'Nonaktif' ? 'mute' : 'ok', '', e.status || 'Aktif')
+    const actCell = canEdit
+      ? `<div class="tp-row-actions">
+          <button type="button" class="tp-ib tp-ib--ok" data-tp-act="x-emp-save" data-id="${esc(e.id)}">${ic('Check', 15)}<span>Simpan</span></button>
+          <button type="button" class="tp-ib tp-ib--edit" data-tp-act="x-emp-edit" data-id="${esc(e.id)}">${ic('Pencil', 15)}<span>Detail</span></button>
+          ${!e.id.startsWith('emp-') ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="x-emp-del" data-id="${esc(e.id)}">${ic('Trash2', 15)}<span>Hapus</span></button>` : ''}
+        </div>`
+      : '<span class="tp-hint">-</span>'
+    return `<tr data-emp-row="${esc(e.id)}">
+      <td><strong>${esc(e.position)}</strong>${e.username ? `<br><small class="tp-hint">${esc(e.username)}</small>` : ''}</td>
+      <td>${nameCell}</td>
+      <td>${statusCell}</td>
+      <td><strong>${rp(r.totalSalary)}</strong><br><small class="tp-hint">${r.clientBreakdown.length} klien (${rp(r.clientTotal)})</small></td>
+      <td class="tp-hint">${esc(e.updatedBy || '-')} · ${esc(e.updatedAt || '-')}</td>
+      <td>${actCell}</td>
+    </tr>`
+  }).join('')
+
+  return `
+  <section class="tp-card">
+    <div class="tp-head">
+      <div>
+        <h2 class="tp-h2">Data Karyawan &amp; PIC per Posisi</h2>
+        <p class="tp-sub">Daftar karyawan yang bertugas (handle) di setiap posisi, termasuk Talent Live dan Talent Video. Ubah nama langsung lalu tekan <strong>Simpan</strong> agar langsung terhubung ke Data Klien &amp; Gaji.</p>
+      </div>
+      <div class="tp-row-actions">
+        ${canEdit ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-emp-add">${ic('Plus', 16)} Tambah Karyawan / Posisi</button>` : ''}
+      </div>
+    </div>
+    ${sub}
+    <div class="x-row">
+      <input id="x-emp-q" type="search" class="tp-input" style="max-width:280px" data-x-search="empSearch" value="${esc(EXT_UI.empSearch)}" placeholder="Cari posisi, nama, atau username...">
+      <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-emp-tab" data-id="gaji">${ic('BarChart3', 16)} Buka Rekap Gaji Otomatis</button>
+    </div>
+    <div class="tp-table-wrap">
+      <table class="tp-table">
+        <thead><tr><th>Posisi / Jabatan</th><th>Nama Karyawan yang Handle</th><th>Status</th><th>Akumulasi Gaji</th><th>Diperbarui</th><th>Aksi</th></tr></thead>
+        <tbody>${listRows || '<tr><td colspan="6">Belum ada data karyawan.</td></tr>'}</tbody>
+      </table>
+    </div>
+  </section>`
+}
+
 /* ---------- Penyambung navigasi & aksi ---------- */
-const TP_EXT_NOFILTER = ['pantau', 'dataklien', 'bayar', 'pph', 'surat']
-const TP_EXT_PANELS = { pantau: extPanelPantau, dataklien: extPanelData, bayar: extPanelBayar, pph: extPanelPph, surat: extPanelSurat }
-Object.assign(TP_TITLES, { pantau: 'Pemantauan Konten', dataklien: 'Data Klien', bayar: 'Pembayaran', pph: 'PPh 21 & Keuangan', surat: 'Surat & Excel' })
-Object.assign(TP_NAV_ICON, { pantau: 'Calendar', dataklien: 'FileUp', bayar: 'Send', pph: 'BarChart3', surat: 'FileText' })
+const TP_EXT_NOFILTER = ['pantau', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat']
+const TP_EXT_PANELS = { pantau: extPanelPantau, dataklien: extPanelData, karyawan: extPanelKaryawan, bayar: extPanelBayar, pph: extPanelPph, surat: extPanelSurat }
+Object.assign(TP_TITLES, { pantau: 'Pemantauan Konten', dataklien: 'Data Klien', karyawan: 'Data Karyawan', bayar: 'Pembayaran', pph: 'PPh 21 & Keuangan', surat: 'Surat & Spreadsheet' })
+Object.assign(TP_NAV_ICON, { pantau: 'Calendar', dataklien: 'FileUp', karyawan: 'Users', bayar: 'Send', pph: 'BarChart3', surat: 'FileText' })
 Object.assign(TP_NAV_BY_ROLE, {
-  direktur: [...TP_NAV_BY_ROLE.direktur, 'pantau', 'dataklien', 'pph', 'surat'],
-  manajer: [...TP_NAV_BY_ROLE.manajer, 'pantau', 'dataklien', 'bayar', 'pph', 'surat'],
+  direktur: [...TP_NAV_BY_ROLE.direktur, 'pantau', 'dataklien', 'karyawan', 'pph', 'surat'],
+  manajer: [...TP_NAV_BY_ROLE.manajer, 'pantau', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat'],
   pic_konten: [...TP_NAV_BY_ROLE.pic_konten, 'pantau', 'dataklien', 'bayar'],
   pic_live: [...TP_NAV_BY_ROLE.pic_live, 'bayar'],
   pic_kol: [...TP_NAV_BY_ROLE.pic_kol, 'bayar'],
 })
-TP_NAV_GROUPS.push(['Monitoring', ['pantau', 'dataklien']], ['Keuangan', ['bayar', 'pph']], ['Surat', ['surat']])
+TP_NAV_GROUPS.push(['Monitoring', ['pantau', 'dataklien']], ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']], ['Surat', ['surat']])
 
 Object.assign(TP_ACTS, {
   'x-ev': (el) => extOpenEv(el.dataset.id),
@@ -491,6 +1260,146 @@ Object.assign(TP_ACTS, {
   'x-keu-add': () => extKeuAdd(),
   'x-tpl': () => extTemplate(),
   'x-letter-export': () => extLetterExport(),
+  'x-letter-pdf': (el) => extLetterPdf(el),
+  'x-gs-import': (el) => extGsImport(el.dataset.id),
+  'x-gs-export': (el) => extGsExport(el.dataset.id),
+  'x-cli-select': (el) => { EXT_UI.selectedClient = el.dataset.id; tpRefresh() },
+  'x-cli-add': () => extOpenAddClientModal(),
+  'x-cli-pos-add': (el) => extOpenAddClientPosModal(el.dataset.id),
+  'x-cli-sal-save': (el) => extSaveClientSalaries(el.dataset.id),
+  'x-goto-gaji': () => { EXT_UI.empTab = 'gaji'; TP_UI.tab = 'karyawan'; tpRefresh(); tpScrollPanel() },
+  'x-goto-client': (el) => { EXT_UI.selectedClient = el.dataset.id; TP_UI.tab = 'dataklien'; tpRefresh(); tpScrollPanel() },
+  'x-emp-tab': (el) => { EXT_UI.empTab = el.dataset.id || 'daftar'; tpRefresh() },
+  'x-emp-save': (el) => extSaveEmpInline(el.dataset.id),
+  'x-emp-add': () => extOpenEmpModal(null),
+  'x-emp-edit': (el) => extOpenEmpModal(el.dataset.id),
+  'x-emp-del': (el) => extDeleteEmp(el.dataset.id),
+  'x-gaji-input': (el) => extOpenGajiInputModal(el.dataset.id || null),
+  'x-gaji-excel': () => extGajiExportExcel(),
+  'x-gaji-gs': () => extGajiExportGs(),
+  'x-gaji-pdf': (el) => extGajiExportPdf(el),
+})
+
+document.addEventListener('submit', (e) => {
+  const f = e.target
+  if (!(f instanceof HTMLFormElement) || !f.dataset.xForm) return
+  e.preventDefault()
+  const kind = f.dataset.xForm
+  if (kind === 'client-add') {
+    if (!extCan('gajiInput')) return
+    const name = String(f.elements.name.value || '').trim()
+    if (!name) return toast('Nama klien wajib diisi.')
+    if (!extAllClients().some((c) => c.toLowerCase() === name.toLowerCase())) {
+      EXT.customClients = EXT.customClients || []
+      EXT.customClients.push(name)
+    }
+    EXT_UI.selectedClient = name
+    extSave(); tpCloseOverlay(true); tpRefresh(); toast('Klien "' + name + '" ditambahkan.')
+  } else if (kind === 'client-pos-add') {
+    if (!extCan('gajiInput')) return
+    const clientName = f.dataset.client || EXT_UI.selectedClient
+    const position = String(f.elements.position.value || '').trim()
+    const employeeId = String(f.elements.employeeId.value || '')
+    const amount = Math.max(0, Number(f.elements.amount.value) || 0)
+    const note = String(f.elements.note.value || '').trim()
+    if (!position) return toast('Nama posisi wajib diisi.')
+    const emp = (EXT.employees || []).find((x) => x.id === employeeId)
+    EXT.clientSalaries.push({
+      id: 'cs-' + Date.now().toString(36),
+      clientName,
+      roleId: emp ? emp.roleId : 'lainnya',
+      position,
+      employeeId,
+      amount,
+      note,
+      updatedBy: extWho(),
+      updatedAt: tpNowStr(),
+    })
+    tpLog('PIC', 'GAJI KLIEN', `${extWho()} menambah posisi "${position}" pada klien ${clientName} (${rp(amount)}).`)
+    extSave(); tpSave(); tpCloseOverlay(true); tpRefresh(); toast('Posisi gaji ditambahkan.')
+  } else if (kind === 'emp-save') {
+    if (!extCan('empEdit')) return
+    const id = f.dataset.id || ''
+    const name = String(f.elements.name.value || '').trim()
+    const position = String(f.elements.position.value || '').trim()
+    const roleId = String(f.elements.roleId.value || 'lainnya')
+    const username = String(f.elements.username.value || '').trim()
+    const phone = String(f.elements.phone.value || '').trim()
+    const status = String(f.elements.status.value || 'Aktif')
+    const baseSalary = Math.max(0, Number(f.elements.baseSalary.value) || 0)
+    const note = String(f.elements.note.value || '').trim()
+    if (!name || !position) return toast('Nama karyawan dan posisi wajib diisi.')
+    if (id) {
+      const emp = (EXT.employees || []).find((x) => x.id === id)
+      if (emp) Object.assign(emp, { name, position, roleId, username, phone, status, baseSalary, note, updatedBy: extWho(), updatedAt: tpNowStr() })
+      tpLog('PIC', 'DATA KARYAWAN', `${extWho()} memperbarui karyawan ${name} (${position}).`)
+      toast('Data karyawan diperbarui.')
+    } else {
+      EXT.employees.push({
+        id: 'emp-custom-' + Date.now().toString(36),
+        roleId,
+        position,
+        name,
+        username,
+        phone,
+        status,
+        baseSalary,
+        note,
+        updatedBy: extWho(),
+        updatedAt: tpNowStr(),
+      })
+      tpLog('PIC', 'DATA KARYAWAN', `${extWho()} menambahkan karyawan ${name} (${position}).`)
+      toast('Karyawan baru ditambahkan.')
+    }
+    extSave(); tpSave(); tpCloseOverlay(true); tpRefresh()
+  } else if (kind === 'gaji-input') {
+    if (!extCan('gajiInput')) return
+    const employeeId = String(f.elements.employeeId.value || '')
+    const mode = String(f.elements.mode.value || 'client')
+    const clientName = String(f.elements.clientName.value || '')
+    const amount = Math.max(0, Number(f.elements.amount.value) || 0)
+    const note = String(f.elements.note.value || '').trim()
+    const emp = (EXT.employees || []).find((x) => x.id === employeeId)
+    if (!emp) return toast('Karyawan tidak ditemukan.')
+    if (mode === 'base') {
+      emp.baseSalary = amount
+      if (note) emp.note = note
+      emp.updatedBy = extWho()
+      emp.updatedAt = tpNowStr()
+      tpLog('PIC', 'INPUT GAJI', `${extWho()} mengatur gaji pokok/tambahan ${emp.name} menjadi ${rp(amount)}.`)
+      toast(`Gaji pokok/tambahan ${emp.name} diperbarui.`)
+    } else {
+      let rec = (EXT.clientSalaries || []).find((x) => x.clientName === clientName && (x.employeeId === emp.id || x.roleId === emp.roleId))
+      if (rec) {
+        Object.assign(rec, { employeeId: emp.id, amount, note: note || rec.note, updatedBy: extWho(), updatedAt: tpNowStr() })
+      } else {
+        EXT.clientSalaries.push({
+          id: 'cs-' + Date.now().toString(36),
+          clientName,
+          roleId: emp.roleId,
+          position: emp.position,
+          employeeId: emp.id,
+          amount,
+          note: note || ('Alokasi untuk ' + emp.name),
+          updatedBy: extWho(),
+          updatedAt: tpNowStr(),
+        })
+      }
+      tpLog('PIC', 'INPUT GAJI', `${extWho()} mengisi alokasi gaji ${emp.name} dari klien ${clientName} sebesar ${rp(amount)}.`)
+      toast(`Alokasi gaji ${emp.name} dari ${clientName} tersimpan ke rekap otomatis.`)
+    }
+    extSave(); tpSave(); tpCloseOverlay(true); tpRefresh()
+  }
+})
+
+document.addEventListener('input', (e) => {
+  const t = e.target
+  if (!t || !t.matches || !t.matches('[data-x-search]')) return
+  EXT_UI[t.dataset.xSearch] = t.value
+  const pos = t.selectionStart
+  tpRefresh()
+  const again = document.getElementById(t.id)
+  if (again) { again.focus(); try { again.setSelectionRange(pos, pos) } catch (err) { /* abaikan */ } }
 })
 
 /* Perubahan input: filter, status, konfigurasi, dan berkas impor. Listener ini terpisah dari tp.js. */
@@ -522,4 +1431,4 @@ document.addEventListener('change', (e) => {
 })()
 
 /* Ekspor fungsi murni untuk pengujian */
-if (typeof module !== 'undefined') module.exports = { extCheck, extValidate, extPphHitung, extPphReady }
+if (typeof module !== 'undefined') module.exports = { extCheck, extValidate, extPphHitung, extPphReady, extComputePayroll }

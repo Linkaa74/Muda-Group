@@ -67,8 +67,10 @@ function parseRoute() {
   if (h === '#/upsociety') return { kind: 'ups' }
   if (h === '#/kontak') return { kind: 'contact' }
   if (h === '#/peran' || h === '#/peran/upsociety') return { kind: 'role' }
+  const cpm = h.match(/^#\/planner-klien(?:\/([\w-]+))?$/)
+  if (cpm) return { kind: 'plannerklien', slug: cpm[1] || '' }
   const am = h.match(/^#\/(masuk|daftar)(\/pic)?(\/upsociety)?$/)
-  if (am) return { kind: am[1] === 'masuk' ? 'login' : 'register', slug: am[2] ? 'pic' : 'user' }
+  if (am) return { kind: am[1] === 'masuk' ? 'login' : 'register', slug: am[1] === 'masuk' && am[2] ? 'pic' : 'user' }
   if (h === '#/pic') return { kind: 'pic' }
   if (h === '#/klien') return { kind: 'klien' }
   const pm = h.match(/^#\/pic\/(performa|live|portofolio)$/)
@@ -92,7 +94,7 @@ function scrollToHash(behavior) {
 function guardRoute(r) {
   const pic = r.kind === 'pic' || r.kind === 'picsec'
   const klien = r.kind === 'klien'
-  if (r.kind === 'role') return null
+  if (r.kind === 'role' || r.kind === 'plannerklien') return null
   if ((r.kind === 'login' || r.kind === 'register') && account) return isPic() ? '#/pic' : '#/klien'
   if ((pic || klien) && !account) return '#/peran'
   if (pic && !isPic()) return '#/klien'
@@ -127,9 +129,10 @@ function render() {
     faq: faqPage,
     ups: upsocietyPage,
     contact: contactPage,
-    register: () => registerPage(r.slug === 'pic' ? 'pic' : 'user'),
+    register: () => registerPage(),
     login: () => loginPage(r.slug === 'pic' ? 'pic' : 'user'),
     role: tpRolePage,
+    plannerklien: () => tpClientPlannerPage(r.slug),
     pic: tpDashboard,
     klien: tpDashboard,
     picsec: () => tpAnalysisPage(r.slug),
@@ -137,11 +140,13 @@ function render() {
     portfolio: () => portfolioDetail(r.slug),
   }
   app.innerHTML = pages[r.kind]()
-  document.body.classList.toggle('tp-mode', !!document.querySelector('.tp-app'))
+  const hasClientPlanner = !!document.querySelector('.tp-client-planner')
+  document.body.classList.toggle('tp-mode', !!document.querySelector('.tp-app') || hasClientPlanner)
+  document.body.classList.toggle('tp-client-only', hasClientPlanner)
   applyLook()
   if (!document.body.classList.contains('tp-mode')) document.documentElement.style.fontSize = ''
   else if (typeof tpApplyPrefs === 'function') tpApplyPrefs()
-  document.title = r.kind === 'pic' || r.kind === 'picsec' ? 'Portal PIC - Muda Group' : r.kind === 'role' ? 'Pilih peran - Muda Group' : r.kind === 'klien' ? 'Dashboard Klien - Muda Group' : 'Muda Group - Agensi Pemasaran Digital'
+  document.title = r.kind === 'pic' || r.kind === 'picsec' ? 'Portal PIC - Muda Group' : r.kind === 'role' ? 'Pilih peran - Muda Group' : r.kind === 'klien' ? 'Dashboard Klien - Muda Group' : r.kind === 'plannerklien' ? 'Content Planner Klien - Muda Group' : 'Muda Group - Agensi Pemasaran Digital'
 
   if (r.kind === 'home') scrollToHash('instant')
   else window.scrollTo({ top: 0, behavior: 'instant' })
@@ -155,10 +160,15 @@ function render() {
 }
 
 let revealObserver = null
+let revealCleanup = null
 function initScrollReveal() {
   if (revealObserver) {
     revealObserver.disconnect()
     revealObserver = null
+  }
+  if (revealCleanup) {
+    revealCleanup()
+    revealCleanup = null
   }
   if (reduceMotion || !('IntersectionObserver' in window)) return
   if (document.body.classList.contains('tp-mode')) return
@@ -201,13 +211,33 @@ function initScrollReveal() {
   if (!targets.length) return
 
   const revealEl = (el, idxInParent) => {
-    if (idxInParent > 0) el.style.transitionDelay = `${Math.min(idxInParent, 5) * 60}ms`
+    if (el.classList.contains('is-in')) return
+    if (idxInParent > 0) el.style.transitionDelay = `${Math.min(idxInParent, 4) * 50}ms`
     requestAnimationFrame(() => el.classList.add('is-in'))
     const clearDelay = () => { el.style.transitionDelay = ''; el.removeEventListener('transitionend', clearDelay) }
     el.addEventListener('transitionend', clearDelay)
+    if (revealObserver) revealObserver.unobserve(el)
   }
 
   const parentCounts = new WeakMap()
+  const sweepVisible = () => {
+    const vh = window.innerHeight || 800
+    let pending = 0
+    targets.forEach((el) => {
+      if (el.classList.contains('is-in')) return
+      const rect = el.getBoundingClientRect()
+      if (rect.top < vh * 1.04) {
+        const p = el.parentElement
+        const n = p ? (parentCounts.get(p) || 0) : 0
+        if (p) parentCounts.set(p, n + 1)
+        revealEl(el, n)
+      } else {
+        pending++
+      }
+    })
+    if (!pending && revealCleanup) revealCleanup()
+  }
+
   revealObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return
@@ -216,15 +246,14 @@ function initScrollReveal() {
       const n = p ? (parentCounts.get(p) || 0) : 0
       if (p) parentCounts.set(p, n + 1)
       revealEl(el, n)
-      revealObserver.unobserve(el)
     })
-  }, { threshold: 0.06, rootMargin: '0px 0px -28px 0px' })
+  }, { threshold: 0.01, rootMargin: '0px 0px 40px 0px' })
 
   const vh = window.innerHeight || 800
   targets.forEach((el) => {
     el.classList.add('reveal')
     const rect = el.getBoundingClientRect()
-    if (rect.top < vh * 0.94 && rect.bottom > 0) {
+    if (rect.top < vh * 1.04) {
       const p = el.parentElement
       const n = p ? (parentCounts.get(p) || 0) : 0
       if (p) parentCounts.set(p, n + 1)
@@ -233,6 +262,20 @@ function initScrollReveal() {
       revealObserver.observe(el)
     }
   })
+
+  let scrollRaf = 0
+  const onScroll = () => {
+    if (scrollRaf) return
+    scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; sweepVisible() })
+  }
+  const timer = setTimeout(sweepVisible, 750)
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onScroll, { passive: true })
+  revealCleanup = () => {
+    clearTimeout(timer)
+    window.removeEventListener('scroll', onScroll)
+    window.removeEventListener('resize', onScroll)
+  }
 }
 
 /* ---------- Carousel postingan ---------- */
@@ -311,20 +354,14 @@ function showErrors(form, errs) {
 }
 
 async function submitRegister(form) {
-  const pic = form.dataset.role === 'pic'
   const v = (n) => (form.elements[n] ? form.elements[n].value : '')
-  const f = { name: v('name').trim(), email: v('email').trim().toLowerCase(), username: v('username').trim().toLowerCase(), phone: v('phone').trim(), pw: v('pw'), pw2: v('pw2'), agree: form.elements.agree.checked }
+  const f = { name: v('name').trim(), email: v('email').trim().toLowerCase(), phone: v('phone').trim(), pw: v('pw'), pw2: v('pw2'), agree: form.elements.agree.checked }
   const users = readUsers()
   const e = {}
   if (f.name.length < 3) e.name = 'Masukkan nama lengkap (min. 3 karakter).'
-  if (pic) {
-    if (!/^[a-z0-9._]{4,20}$/.test(f.username)) e.username = 'Username 4-20 karakter: huruf kecil, angka, titik, atau garis bawah.'
-    else if (users[f.username]) e.username = 'Username ini sudah terdaftar. Silakan masuk.'
-  } else {
-    if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Format email tidak valid.'
-    else if (users[f.email]) e.email = 'Email ini sudah terdaftar. Silakan masuk.'
-    if (!/^(\+62|62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, ''))) e.phone = 'Gunakan nomor HP Indonesia, mis. 0812xxxxxxxx.'
-  }
+  if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Format email tidak valid.'
+  else if (users[f.email]) e.email = 'Email ini sudah terdaftar. Silakan masuk.'
+  if (!/^(\+62|62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, ''))) e.phone = 'Gunakan nomor HP Indonesia, mis. 0812xxxxxxxx.'
   if (f.pw.length < 8) e.pw = 'Kata sandi minimal 8 karakter.'
   if (f.pw2 !== f.pw) e.pw2 = 'Konfirmasi kata sandi tidak sama.'
   if (!f.agree) e.agree = 'Anda perlu menyetujui syarat dan ketentuan.'
@@ -333,18 +370,10 @@ async function submitRegister(form) {
   const btn = $('#auth-btn')
   btn.disabled = true
   btn.textContent = 'Mendaftarkan...'
-  const key = pic ? f.username : f.email
-  const user = pic ? { name: f.name, username: f.username, role: 'pic' } : { name: f.name, email: f.email, phone: f.phone, role: 'user' }
-  users[key] = { user, hash: await sha(f.pw) }
+  const user = { name: f.name, email: f.email, phone: f.phone, role: 'user' }
+  users[f.email] = { user, hash: await sha(f.pw) }
   try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* abaikan */ }
-  // Data PIC bersifat internal: tidak dikirim ke Google Sheets
-  if (!pic) sendSheet({ tipe: 'daftar', waktu: wib(), nama: user.name, email: user.email, telepon: user.phone }).catch(() => {})
-  if (pic) {
-    // PIC belum punya jabatan. Direktur menetapkannya, lalu PIC masuk dengan username.
-    toast(PIC_ASSIGN[f.username] ? 'Akun dibuat. Silakan masuk.' : 'Akun dibuat. Jabatan akan ditetapkan Direktur sebelum Anda bisa masuk.')
-    location.hash = '#/masuk/pic'
-    return
-  }
+  sendSheet({ tipe: 'daftar', waktu: wib(), nama: user.name, email: user.email, telepon: user.phone }).catch(() => {})
   setAccount(user)
   location.hash = '#/klien'
 }
@@ -472,6 +501,12 @@ const actions = {
     $('#confirm-modal')?.remove()
     location.hash = '#beranda'
   },
+  'wa-qr': () => {
+    $('#wa-qr-modal')?.remove()
+    document.body.insertAdjacentHTML('beforeend', waQrModal())
+    $('#wa-qr-close-btn')?.focus()
+  },
+  'wa-qr-close': () => $('#wa-qr-modal')?.remove(),
 }
 
 Object.assign(actions, picActions)
@@ -485,8 +520,8 @@ document.addEventListener('click', (e) => {
 
   const act = t.closest('[data-act]')
   if (act && actions[act.dataset.act]) {
-    if (act.dataset.act !== 'confirm-no-bg') actions[act.dataset.act](act)
-  } else if (t.id === 'confirm-modal') {
+    if (act.dataset.act !== 'confirm-no-bg' && act.dataset.act !== 'wa-qr-bg') actions[act.dataset.act](act)
+  } else if (t.id === 'confirm-modal' || t.id === 'wa-qr-modal') {
     t.remove()
   }
 
@@ -526,7 +561,10 @@ document.addEventListener('input', (e) => {
 })
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') $('#confirm-modal')?.remove()
+  if (e.key === 'Escape') {
+    $('#confirm-modal')?.remove()
+    $('#wa-qr-modal')?.remove()
+  }
   if (parseRoute().kind === 'ups' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     if (e.key === 'ArrowLeft') upsGo(S.ups - 1)
     if (e.key === 'ArrowRight') upsGo(S.ups + 1)

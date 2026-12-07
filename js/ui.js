@@ -169,8 +169,8 @@ function drawAuth() {
       <span class="flex items-center gap-2 text-sm font-semibold text-[#0B1F3A]"><span class="grid size-8 place-items-center rounded-md bg-[#0F4C81] text-xs font-bold text-white">${esc(initials(account.name))}</span><span class="truncate">${esc(account.name.split(' ')[0])}</span></span>
       <button type="button" data-act="logout" class="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700">${ic('LogOut', 14)} Keluar</button>`
   } else {
-    d.innerHTML = `<a href="#/peran" class="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">Portal &amp; Masuk</a>`
-    m.innerHTML = `<a href="#/peran" data-act="menu-close" class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#0F4C81] px-4 py-2.5 text-sm font-semibold text-white">Portal &amp; Masuk</a>`
+    d.innerHTML = `<a href="#/daftar" class="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B3B66]">Daftar</a>`
+    m.innerHTML = `<a href="#/daftar" data-act="menu-close" class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#0F4C81] px-4 py-2.5 text-sm font-semibold text-white">Daftar</a>`
   }
 }
 
@@ -219,7 +219,7 @@ function drawFooter() {
     return
   }
   $('#footer').innerHTML = `
-    <div class="mx-auto grid max-w-[1200px] gap-10 px-6 py-16 md:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
+    <div class="mx-auto grid max-w-[1200px] gap-10 px-6 py-16 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
       <div>
         ${logo(true, '#beranda', 'Muda Group')}
         <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-300">Adidaya dan teknologi jasa. Agensi pemasaran digital, pengelolaan media sosial, dan produksi konten terukur.</p>
@@ -244,10 +244,10 @@ function drawFooter() {
     <div class="mx-auto max-w-[1200px] px-6 pb-10">
       <div class="flex flex-col gap-4 rounded-xl border border-white/15 bg-white/5 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p class="font-display text-base font-bold text-white">Portal Mitra &amp; Tim Internal</p>
-          <p class="mt-0.5 text-sm text-slate-300">Masuk atau daftar sesuai peran Anda untuk memantau laporan dan jadwal.</p>
+          <p class="font-display text-base font-bold text-white">Portal Transparansi &amp; Dashboard PIC</p>
+          <p class="mt-0.5 text-sm text-slate-300">Pilih peran untuk masuk ke dashboard klien atau beberapa PIC Muda Group.</p>
         </div>
-        <a href="#/peran" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Pilih Peran (Masuk / Daftar) ${ic('ArrowRight', 16)}</a>
+        <a href="#/peran" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Pilih Peran ${ic('ArrowRight', 16)}</a>
       </div>
     </div>
     <p class="border-t border-white/10 py-5 text-center text-xs text-slate-400">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`

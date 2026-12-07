@@ -322,6 +322,7 @@ function dataPanel(kind) {
       <div class="flex flex-wrap gap-3">
         <button type="button" data-act="pic-edit-toggle" aria-pressed="${st.edit}" class="${st.edit ? 'inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-ink' : BTN_OUT}">${ic(st.edit ? 'Eye' : 'Pencil', 16)} ${st.edit ? 'Selesai Edit' : 'Mode Edit'}</button>
         <button type="button" data-act="pic-export" class="${BTN_OUT}">${ic('Download', 16)} Unduh Excel</button>
+        <button type="button" data-act="pic-gs-export" class="${BTN_OUT}">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button>
       </div>
     </div>
     <div id="pic-prov" class="mt-6">${provHtml(kind)}</div>
@@ -348,7 +349,39 @@ function picConfirm(title, text, yes, cb) {
   $('#confirm-no').focus()
 }
 
-/* ---------- Ekspor Excel: data + perhitungan + riwayat + ringkasan ---------- */
+/* ---------- Ekspor Excel & Google Sheets: data + perhitungan + riwayat + ringkasan ---------- */
+function buildPicSheets(kind) {
+  const sc = PIC[kind]
+  const ds = picDataset(kind)
+  const st = S.pic[kind]
+  const spec = CALC[kind]
+  const A = picView.kind === kind && picView.A ? picView.A : ANALYZE[kind](ds.rows, st)
+  const d = diffSummary(kind)
+  const f = A.series[0]
+  const l = A.series[A.series.length - 1]
+  const calc = [['Perhitungan peningkatan', `${sc.title} - filter: ${st.who === 'all' ? sc.whoAll : st.who}`], [], ['Metrik', f ? `Awal (${f.label})` : 'Awal', l ? `Akhir (${l.label})` : 'Akhir', 'Peningkatan (%)', 'Rumus']]
+  if (f) {
+    spec.cols.forEach(([k, name]) => {
+      const p = A.two ? pPct(l[k], f[k]) : null
+      calc.push([name, f[k], l[k], p == null ? '' : Math.round(p * 100) / 100, '(akhir - awal) / awal x 100'])
+    })
+    calc.push([], ['Nilai per periode'], ['Periode', ...spec.cols.map((c) => c[1])], ...A.series.map((x) => [x.label, ...spec.cols.map(([k]) => x[k])]))
+  }
+  const names = { unggah: 'Unggah file', ubah: 'Ubah nilai', tambah: 'Tambah baris', hapus: 'Hapus baris', urungkan: 'Urungkan', pulihkan: 'Pulihkan ke sumber' }
+  const s = ds.source
+  return [
+    ['Data', [sc.cols.map((c) => c.label), ...ds.rows.map((r) => sc.cols.map((c) => r[c.k]))], sc.cols.map((c) => Math.max(14, c.label.length + 4))],
+    ['Perhitungan', calc, [26, 18, 18, 18, 30]],
+    ['Riwayat', [['Waktu (WIB)', 'Oleh', 'Aksi', 'Baris', 'Kolom', 'Sebelum', 'Sesudah'], ...ds.log.map((e) => [fmtDT(e.t), e.by, names[e.a] || e.a, e.label || '', e.k || '', e.from || '', e.to || ''])], [22, 20, 18, 30, 20, 24, 24]],
+    ['Ringkasan', [
+      ['Analisis', sc.title], ['Sumber data', s.type === 'sample' ? 'Data contoh (ilustrasi)' : s.name], ['Diunggah', s.type === 'sample' ? '-' : `${s.at} oleh ${s.by || '-'}`],
+      ['Baris saat ini', ds.rows.length], ['Baris dilewati saat membaca file', s.skipped || 0],
+      ['Perubahan dari sumber', `${d.total} (${d.cells} sel diubah, ${d.added} baris ditambah, ${d.deleted} baris dihapus)`],
+      ['Rumus peningkatan', sc.formula], ['Diekspor oleh', account ? (account.jabatan && account.jabatan !== account.name ? `${account.name} (${account.jabatan})` : account.name) : '-'], ['Diekspor pada', wib()],
+    ], [34, 90]],
+  ]
+}
+
 async function exportXlsx(kind, btn) {
   const label = btn.innerHTML
   btn.disabled = true
@@ -356,38 +389,12 @@ async function exportXlsx(kind, btn) {
   try {
     await loadScript('js/vendor/xlsx.full.min.js')
     const sc = PIC[kind]
-    const ds = picDataset(kind)
-    const st = S.pic[kind]
-    const spec = CALC[kind]
-    const A = picView.kind === kind && picView.A ? picView.A : ANALYZE[kind](ds.rows, st)
-    const d = diffSummary(kind)
     const wb = XLSX.utils.book_new()
-    const add = (name, aoa, widths) => {
+    buildPicSheets(kind).forEach(([name, aoa, widths]) => {
       const ws = XLSX.utils.aoa_to_sheet(aoa)
       if (widths) ws['!cols'] = widths.map((w) => ({ wch: w }))
       XLSX.utils.book_append_sheet(wb, ws, name)
-    }
-    add('Data', [sc.cols.map((c) => c.label), ...ds.rows.map((r) => sc.cols.map((c) => r[c.k]))], sc.cols.map((c) => Math.max(14, c.label.length + 4)))
-    const f = A.series[0]
-    const l = A.series[A.series.length - 1]
-    const calc = [['Perhitungan peningkatan', `${sc.title} - filter: ${st.who === 'all' ? sc.whoAll : st.who}`], [], ['Metrik', f ? `Awal (${f.label})` : 'Awal', l ? `Akhir (${l.label})` : 'Akhir', 'Peningkatan (%)', 'Rumus']]
-    if (f) {
-      spec.cols.forEach(([k, name]) => {
-        const p = A.two ? pPct(l[k], f[k]) : null
-        calc.push([name, f[k], l[k], p == null ? '' : Math.round(p * 100) / 100, '(akhir - awal) / awal x 100'])
-      })
-      calc.push([], ['Nilai per periode'], ['Periode', ...spec.cols.map((c) => c[1])], ...A.series.map((x) => [x.label, ...spec.cols.map(([k]) => x[k])]))
-    }
-    add('Perhitungan', calc, [26, 18, 18, 18, 30])
-    const names = { unggah: 'Unggah file', ubah: 'Ubah nilai', tambah: 'Tambah baris', hapus: 'Hapus baris', urungkan: 'Urungkan', pulihkan: 'Pulihkan ke sumber' }
-    add('Riwayat', [['Waktu (WIB)', 'Oleh', 'Aksi', 'Baris', 'Kolom', 'Sebelum', 'Sesudah'], ...ds.log.map((e) => [fmtDT(e.t), e.by, names[e.a] || e.a, e.label || '', e.k || '', e.from || '', e.to || ''])], [22, 20, 18, 30, 20, 24, 24])
-    const s = ds.source
-    add('Ringkasan', [
-      ['Analisis', sc.title], ['Sumber data', s.type === 'sample' ? 'Data contoh (ilustrasi)' : s.name], ['Diunggah', s.type === 'sample' ? '-' : `${s.at} oleh ${s.by || '-'}`],
-      ['Baris saat ini', ds.rows.length], ['Baris dilewati saat membaca file', s.skipped || 0],
-      ['Perubahan dari sumber', `${d.total} (${d.cells} sel diubah, ${d.added} baris ditambah, ${d.deleted} baris dihapus)`],
-      ['Rumus peningkatan', sc.formula], ['Diekspor oleh', account ? (account.jabatan && account.jabatan !== account.name ? `${account.name} (${account.jabatan})` : account.name) : '-'], ['Diekspor pada', wib()],
-    ], [34, 90])
+    })
     XLSX.writeFile(wb, `${sc.file}-${new Date().toISOString().slice(0, 10)}.xlsx`)
     toast('File Excel berhasil dibuat.')
   } catch (e) {
@@ -396,6 +403,34 @@ async function exportXlsx(kind, btn) {
     btn.disabled = false
     btn.innerHTML = label
   }
+}
+
+function exportPicGSheets(kind) {
+  if (typeof tpOpenGSheetsExport !== 'function') return toast('Fitur Google Sheets belum siap.')
+  const sc = PIC[kind]
+  const sheets = buildPicSheets(kind).map(([name, aoa]) => [name, aoa])
+  tpOpenGSheetsExport({
+    title: `Ekspor ${sc.title} ke Google Sheets`,
+    defaultSpreadsheetTitle: `${sc.title} - Muda Group (${new Date().toISOString().slice(0, 10)})`,
+    sheets,
+    onComplete: (res) => {
+      toast(`Berhasil diekspor ke Google Sheets (${res.title || res.spreadsheetId}).`)
+    },
+  })
+}
+
+function importPicGSheets(kind) {
+  if (typeof tpOpenGSheetsImport !== 'function') return toast('Fitur Google Sheets belum siap.')
+  const sc = PIC[kind]
+  const colsHint = sc.cols.map((c) => c.label).join(', ')
+  tpOpenGSheetsImport({
+    title: `Impor ${sc.title} dari Google Sheets`,
+    helpText: `Pastikan baris pertama memuat kolom: ${colsHint}.`,
+    onRows: ({ spreadsheetTitle, sheetTitle, values }) => {
+      if (typeof tpCloseOverlay === 'function') tpCloseOverlay(true)
+      importPicValues(kind, `Google Sheets: ${spreadsheetTitle} (${sheetTitle})`, values)
+    },
+  })
 }
 
 /* ---------- Aksi ---------- */
@@ -530,6 +565,14 @@ Object.assign(picActions, {
   'pic-export': (el) => {
     const kind = picKind()
     if (kind) exportXlsx(kind, el)
+  },
+  'pic-gs-export': () => {
+    const kind = picKind()
+    if (kind) exportPicGSheets(kind)
+  },
+  'pic-gs-import': () => {
+    const kind = picKind()
+    if (kind) importPicGSheets(kind)
   },
 })
 

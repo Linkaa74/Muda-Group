@@ -707,6 +707,7 @@ function uploadCard(kind) {
         <p class="text-sm font-bold text-ink">Belum punya format datanya?</p>
         <a href="templates/template-${sc.file}.xlsx" download class="inline-flex items-center justify-center gap-2 rounded-lg bg-navy px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-ink">${ic('FileSpreadsheet', 18)} Unduh Template Excel</a>
         <a href="templates/contoh-${sc.file}.pdf" download class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('FileText', 18)} Unduh Contoh PDF</a>
+        <button type="button" data-act="pic-gs-import" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('FileSpreadsheet', 18)} Impor dari Google Sheets</button>
       </div>
     </div>
     <div id="pic-status" role="status" aria-live="polite" class="mt-5 empty:hidden"></div>
@@ -719,7 +720,7 @@ function picSection(kind) {
   const sc = PIC[kind]
   Object.assign(S.pic[kind], { tab: 'data', edit: false, page: 0, q: '', undo: [] })
   return `
-  <section class="bg-gradient-to-b from-ink to-navy px-6 pb-14 pt-32 text-white">
+  <section class="bg-gradient-to-b from-ink to-navy px-6 pb-14 pt-14 text-white sm:pt-16">
     <div class="mx-auto max-w-[1300px]">
       ${backLinkDark('#/pic')}
       <p class="text-xs font-bold uppercase tracking-widest text-sky">Portal PIC</p>
@@ -843,6 +844,35 @@ async function handlePicFile(kind, file) {
     setStatus('error', esc(e && e.message ? e.message : 'File tidak dapat dibaca.'))
   } finally {
     picBusy = false
+  }
+}
+
+function importPicValues(kind, sourceName, values) {
+  if (picKind() !== kind) return
+  if (!Array.isArray(values) || !values.length) {
+    return setStatus('error', 'Tab Google Sheet yang dipilih kosong.')
+  }
+  try {
+    const res = matrixToRows(values, PIC[kind])
+    const rows = res.rows.map((r, i) => ({ id: i + 1, ...r }))
+    const by = account ? account.name : '-'
+    picStore[kind] = {
+      rows, orig: rows.map((r) => ({ ...r })), nextId: rows.length + 1,
+      source: { type: 'file', name: sourceName, at: wib(), by, count: rows.length, skipped: res.skipped, skips: res.skips },
+      log: [{ t: Date.now(), by, a: 'unggah', label: sourceName, to: `${rows.length} baris terbaca, ${res.skipped} dilewati` }],
+    }
+    S.pic[kind].undo = []
+    S.pic[kind].edit = false
+    savePicStore()
+    refreshPic(kind)
+    const periods = uniqSorted(res.rows.map((r) => r.period)).length
+    const entities = new Set(res.rows.map((r) => r[PIC[kind].whoKey])).size
+    let msg = `Berhasil membaca <b>${nf.format(res.rows.length)} baris</b> dari ${esc(sourceName)} (${entities} ${PIC[kind].whoLabel}, ${periods} periode). Analisis sudah diperbarui di bawah.`
+    if (periods < 2) msg += ' Catatan: baru ada 1 periode, peningkatan belum dapat dihitung.'
+    if (res.skipped) msg += `<br>${res.skipped} baris dilewati (${res.warns.map(esc).join('; ')}).`
+    setStatus(res.skipped || periods < 2 ? 'warn' : 'ok', msg)
+  } catch (e) {
+    setStatus('error', esc(e && e.message ? e.message : 'Data Google Sheet tidak valid atau kolom tidak cocok dengan template.'))
   }
 }
 

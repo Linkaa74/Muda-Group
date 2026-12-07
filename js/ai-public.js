@@ -10,7 +10,7 @@
     'Cara masuk dashboard PIC & Klien',
     'Cara konsultasi & booking jasa',
   ]
-  const ALLOWED_HASHES = ['#kontak', '#/peran', '#/upsociety', '#layanan', '#portofolio', '#/faq']
+  const ALLOWED_HASHES = ['#kontak', '#/daftar', '#/peran', '#/upsociety', '#layanan', '#portofolio', '#/faq']
   const state = { open: false, loading: false, msgs: [] }
 
   function fmtText(raw) {

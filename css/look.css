@@ -75,3 +75,48 @@ footer#footer {
     grid-column: 4 / span 2;
   }
 }
+
+/* ---------- Logo Beerdy (tanpa background kotak, tinta navy di atas kartu terang) ---------- */
+.beerdy-badge {
+  position: relative;
+  display: inline-block;
+  width: 7.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  background-color: transparent;
+  flex-shrink: 0;
+}
+
+.beerdy-badge--sm {
+  width: 6.25rem;
+  height: 2rem;
+}
+
+.beerdy-badge--co {
+  width: 5.5rem;
+  height: 2.5rem;
+}
+
+.beerdy-badge img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 152px;
+  height: 152px;
+  max-width: none;
+  object-fit: contain;
+  transform: translate(-51.5%, -51.6%);
+  filter: brightness(0) saturate(100%) invert(12%) sepia(38%) saturate(2200%) hue-rotate(192deg) brightness(92%) contrast(98%);
+  pointer-events: none;
+}
+
+.beerdy-badge--sm img {
+  width: 128px;
+  height: 128px;
+}
+
+.beerdy-badge--co img {
+  width: 108px;
+  height: 108px;
+}
+

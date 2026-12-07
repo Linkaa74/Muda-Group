@@ -7,7 +7,15 @@ const navItems = [
   { label: 'Kontak', href: '#/kontak' },
 ]
 
-const clients = ['91cbc.png', '6fb37.png', 'd1ce7.png', 'ea28f.png', '78201.png', 'a7301.png', 'ae888.png']
+const clients = [
+  { name: 'Neabeauty', src: 'clients/neabeauty.png', cls: 'h-9 sm:h-11' },
+  { name: 'Alto', src: 'clients/alto.png', cls: 'h-6 sm:h-8' },
+  { name: 'Kominfo', src: '/public/assets/aistudio/logo-kominfo_869d4e21.png', cls: 'h-10 sm:h-11' },
+  { name: 'Milkypedia', src: '/public/assets/aistudio/logo_milkypedia_077c5546.jpg', cls: 'h-16 sm:h-[72px] mix-blend-multiply' },
+  { name: 'Kabupaten Mojokerto', src: '/public/assets/aistudio/logo_mojokerto_45c6c49f.png', cls: 'h-10 sm:h-12' },
+  { name: 'Trily', src: 'clients/trily.png', cls: 'h-10 sm:h-11' },
+  { name: 'Intowncell', src: 'clients/intowncell.png', cls: 'h-9 sm:h-11' },
+]
 
 // Panel layanan memotong satu gambar ilustrasi (3 panel vertikal)
 
@@ -129,8 +137,8 @@ const compact = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} M` : n >= 1e6 ? `${(
 /* Anak perusahaan & entitas. Deskripsi mengikuti layanan yang terkonfirmasi dari materi PDF dan brief proyek. */
 const subsidiaries = [
   { name: 'Upsociety', logo: 'brand/logo-upsociety.png', logoH: 'h-6', desc: 'Social media specialist: pengelolaan media sosial brand, perusahaan, dan kreator.' },
-  { name: 'Beerdy', text: 'Beerdy', desc: 'Digital management tools and ecosystem.', href: 'https://beerdy.my.id/katalog/biz_219dfacd07af', linkLabel: 'Kunjungi situs', ext: true },
-  { name: 'Alto Indonesia', logo: 'logos/alto.png', logoH: 'h-7', desc: 'Distributor Alto Indonesia.' },
+  { name: 'Beerdy', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', linkLabel: 'Kunjungi situs', ext: true },
+  { name: 'Alto Indonesia', logo: 'logos/alto.png', logoH: 'h-7', desc: 'Distributor resmi produk Alto Indonesia.', href: 'https://shopee.co.id/altoofficialstore', linkLabel: 'Kunjungi Shopee Store', ext: true },
   { name: 'Econ', logo: 'logos/sub-econ-navy.png', logoH: 'h-7', href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true },
   { name: 'Mipo', logo: 'logos/sub-mipo-navy.png', logoH: 'h-7' },
 ]
@@ -201,8 +209,8 @@ const homeServices = [
   { title: 'Agency', icon: 'Briefcase', desc: 'Layanan pemasaran, branding, dan kampanye digital.', items: ['Social media specialist', 'Strategic and planning', 'Creative marketing management', 'Digital ads management', 'Brand activation & guidelines', 'Creative advertising', 'Live streaming', 'Business planning & consulting', 'Branding & logo kreatif', 'SEM, SEO, pembuatan & pemeliharaan website'] },
   { title: 'Platform', icon: 'LayoutDashboard', desc: 'Platform digital untuk bisnis dan komunitas.', items: ['Digital social platform', 'Crowdfunding platform', 'Live class / webinar', 'Instructional design', 'Gamification service'] },
   { title: 'Event', icon: 'Video', desc: 'Produksi media dan dokumentasi acara.', items: ['Creative media event', 'Visual media videotron', 'Live streaming event', 'Publish media broadcast', 'Video advertising', 'Video profile', 'Dokumentasi wisuda, pernikahan, ulang tahun, dan gathering'] },
-  { title: 'Beerdy', icon: 'Sparkles', desc: 'Digital management tools and ecosystem.', href: 'https://beerdy.my.id/katalog/biz_219dfacd07af', linkLabel: 'Kunjungi situs' },
-  { title: 'Distributor Alto Indonesia', icon: 'Award', desc: 'Distributor Alto Indonesia.' },
+  { title: 'Beerdy', icon: 'Sparkles', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', linkLabel: 'Kunjungi situs' },
+  { title: 'Distributor Alto Indonesia', icon: 'Award', desc: 'Distributor resmi produk Alto Indonesia di Shopee.', href: 'https://shopee.co.id/altoofficialstore', linkLabel: 'Kunjungi Shopee Store' },
   { title: 'Website & Game Development', icon: 'Play', desc: 'Pembuatan website dan pengembangan game.', items: ['Pembuatan website', 'Pengembangan game'] },
 ]
 
@@ -238,13 +246,14 @@ const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzvtqJdJTChdb-54c2GY
    Brand klien TIDAK dipilih saat mendaftar. Tim menetapkannya di CLIENT_BRANDS (email -> brand).
    Akun yang belum ditetapkan tidak mendapat akses dasbor. */
 const PIC_ASSIGN = {
-  'pic.direktur': 'direktur',
-  'pic.manajer': 'manajer',
+  'ariqoh@direktur': 'direktur',
+  'okta@manajemen': 'manajer',
   'pic.admin': 'admin_handling',
-  'pic.konten': 'pic_konten',
-  'pic.live': 'pic_live',
-  'pic.desain': 'pic_desain',
-  'pic.kol': 'pic_kol',
+  'samudra@konten': 'pic_konten',
+  'rizky@live': 'pic_live',
+  'dinda@talentvideo': 'talent_video',
+  'arofi@desain': 'pic_desain',
+  'faiza@kol': 'pic_kol',
   'pic.mc': 'pic_mc',
 }
 const CLIENT_BRANDS = {
@@ -253,13 +262,14 @@ const CLIENT_BRANDS = {
 }
 /* AKUN DEMO untuk uji coba login (kata sandi: Demo1234!). HAPUS sebelum dipakai untuk data nyata. */
 const DEMO_USERS = {
-  'pic.direktur': { user: { name: 'Demo Direktur', username: 'pic.direktur', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.manajer': { user: { name: 'Demo Manajer Operasional', username: 'pic.manajer', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'ariqoh@direktur': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.konten': { user: { name: 'Demo PIC Konten', username: 'pic.konten', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.live': { user: { name: 'Demo PIC Live', username: 'pic.live', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.desain': { user: { name: 'Demo PIC Desain', username: 'pic.desain', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.kol': { user: { name: 'Demo KOL', username: 'pic.kol', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'samudra@konten': { user: { name: 'Samudra', username: 'samudra@konten', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'rizky@live': { user: { name: 'Rizky', username: 'rizky@live', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'dinda@talentvideo': { user: { name: 'Dinda', username: 'dinda@talentvideo', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'arofi@desain': { user: { name: 'Arofi', username: 'arofi@desain', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'faiza@kol': { user: { name: 'Faiza', username: 'faiza@kol', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'pic.mc': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'klien.milkypedia@demo.test': { user: { name: 'Demo Klien Milkypedia', email: 'klien.milkypedia@demo.test', phone: '081200000000', role: 'user' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'klien.alto@demo.test': { user: { name: 'Demo Klien Alto', email: 'klien.alto@demo.test', phone: '081200000000', role: 'user' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
@@ -275,9 +285,10 @@ function sessionFor(user) {
 /* Jabatan, urut sesuai struktur tim */
 const PIC_JOBS = [
   { id: 'direktur', label: 'Direktur', desc: 'Memantau performa seluruh brand dan kesehatan akun. Melihat semua laporan.' },
-  { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, dan kalender posting.' },
+  { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, dan kalender.' },
   { id: 'pic_konten', label: 'PIC Konten', desc: 'Mengunggah video dan mencatat performanya.' },
   { id: 'pic_live', label: 'PIC Live', desc: 'Dashboard live: jadwal siaran, penonton, penjualan, dan insiden dari platform.' },
+  { id: 'talent_video', label: 'Talent Video', desc: 'Talent khusus produksi video brand, memantau jadwal syuting/tayang video di Kalender dan Analisis Video.' },
   { id: 'pic_desain', label: 'PIC Desain', desc: 'Mengunggah materi visual untuk setiap jadwal posting. Aset desain hanya dilihat.' },
   { id: 'pic_kol', label: 'KOL', desc: 'Mengisi data kampanye KOL per produk. Tanggal posting KOL tampil di kalender Manajer Operasional.' },
   { id: 'pic_mc', label: 'PIC Marketing Communication', desc: 'Memantau monitoring klien dan rekomendasi klien. Impor data klien dari spreadsheet.' },
