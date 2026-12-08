@@ -120,6 +120,10 @@ function tpRowActions(col, item) {
     }
     if (tpCan('approve') && item.status !== 'scheduled') out.push(tpBtn('approve', 'Setujui & kunci', 'Lock', at, 'ok'))
   }
+  if (typeof tpRenderMediaChip === 'function') {
+    const mc = tpRenderMediaChip(item)
+    if (mc) out.push(mc)
+  }
   out.push(tpBtn('discuss', `Diskusi (${n})${open ? ' •' : ''}`, 'MessageSquare', `data-mod="${mod}" data-id="${esc(item.id)}"`, 'ghost'))
   return `<div class="tp-row-actions">${out.join('')}</div>`
 }
@@ -142,7 +146,7 @@ function tpShell() {
     return items ? `<p class="tp-nav-h">${g}</p>${items}` : ''
   }).join('')
   const h = TP_HIST[TP_SESS.id] || { undo: [], redo: [] }
-  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), riwayat: tpPanelLog, pengaturan: tpPanelPengaturan }
+  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), riwayat: tpPanelLog, pengaturan: tpPanelPengaturan }
   return `
   <div class="tp-app">
     <aside class="tp-side" id="tp-side" aria-label="Menu utama">
@@ -227,7 +231,7 @@ function tpPlannerInfoBannerHtml(opts = {}) {
     : '<strong>Batas waktu pengisian:</strong> Belum diaktifkan (pengisian PIC terbuka).'
   const linksHtml = links.length
     ? `<ul class="tp-planner-links">${links.map((l) => {
-        const safeHref = typeof tpSafeUrl === 'function' ? tpSafeUrl(l.url) : ''
+        const safeHref = typeof tpSafeMediaHref === 'function' ? tpSafeMediaHref(l.url) : (typeof tpSafeUrl === 'function' ? tpSafeUrl(l.url) : '')
         const actBtns = isAdmin
           ? `<div class="tp-row-actions">
               <button type="button" class="tp-ib tp-ib--edit" data-tp-act="planner-link-edit" data-id="${esc(l.id)}">${ic('Pencil', 15)}<span>Ubah</span></button>
@@ -593,9 +597,10 @@ function tpPanelKalender() {
     const canManageSched = !subLocked && isSched && tpCan('kalender') && (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || s.owner === TP_SESS.id)
     const canManageReport = !subLocked && (isLive || isKonten) && !s.isLocked && tpCan(TP_EDIT_CAP[s._col])
     const canDrag = canManageSched || canManageReport
+    const matUrl = (s.material && s.material.url) || s.mediaUrl || ''
     const matChip = isSched
-      ? (s.material ? tpChip('ok', 'Check', 'Materi Desain: ' + esc(s.material.name)) : tpChip('warn', 'AlertTriangle', 'Materi Desain belum diunggah'))
-      : ''
+      ? (s.material ? tpChip('ok', 'Check', 'Materi Desain: ' + esc(s.material.name)) : (s.mediaUrl ? tpChip('ok', 'Check', 'Lampiran: ' + esc(s.mediaName || 'Media')) : tpChip('warn', 'AlertTriangle', 'Materi Desain belum diunggah')))
+      : (matUrl ? tpChip('info', 'FileUp', 'Ada lampiran media') : '')
     const extraChips = [
       s.isLocked ? tpChip('ok', 'Lock', 'Terkunci') : '',
       subLocked && (isSched || isLive || isKonten) ? tpChip('warn', 'Lock', 'Terkunci batas waktu') : '',
@@ -685,6 +690,7 @@ function tpPanelKalender() {
       ${s.note ? `<div class="tp-cal-note"><strong>${isGcal ? 'Deskripsi Google Calendar:' : `Catatan (${esc(s._picLabel)}):`}</strong> ${esc(s.note)}</div>` : ''}
       ${clientMsg ? `<div class="tp-cal-note"><strong>${isLive ? 'Target & promo klien' : 'Arahan klien'}:</strong> ${esc(clientMsg)}</div>` : ''}
       ${matChip ? `<div style="margin:.3rem 0">${matChip}</div>` : ''}
+      ${typeof tpRenderMediaChip === 'function' && matUrl ? `<div style="margin:.3rem 0">${tpRenderMediaChip(s)}</div>` : ''}
       ${actList.length ? `<div class="tp-row-actions">${actList.join('')}</div>` : ''}
       ${isSched ? tpAccBlock(s) : ''}
     </li>`
@@ -821,6 +827,26 @@ function tpPanelPengaturan() {
         <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="pref-reset">${ic('RotateCcw', 18)} Kembalikan ke pengaturan awal</button>
       </div>
     </section>
+    <section class="tp-card tp-set-card" aria-labelledby="s-cloud">
+      <h2 id="s-cloud" class="tp-section-t">Sinkronisasi Database Cloud</h2>
+      ${(() => {
+        const fb = window.FBDB && typeof window.FBDB.getState === 'function' ? window.FBDB.getState() : null
+        if (!fb || !fb.initialized) {
+          return '<p class="tp-hint">Menyiapkan koneksi database cloud...</p>'
+        }
+        if (fb.email && fb.emailVerified) {
+          return `<p class="tp-hint">Terhubung dengan akun <strong>${esc(fb.email)}</strong>${fb.lastSyncAt ? ` &middot; Sinkron terakhir: ${esc(fb.lastSyncAt)}` : ''}.</p>
+            <div class="tp-form-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:.6rem;margin-top:.75rem">
+              <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="fb-pull" ${fb.syncing ? 'disabled' : ''}>${ic('RefreshCw', 18)} Tarik Data dari Cloud</button>
+              <button type="button" class="tp-btn tp-btn--primary" data-tp-act="fb-push" ${fb.syncing ? 'disabled' : ''}>${ic('Upload', 18)} Simpan Data Portal ke Cloud</button>
+            </div>`
+        }
+        return `<p class="tp-hint">Masuk dengan akun Google terverifikasi untuk menyimpan dan memuat data portal (laporan, planner, karyawan, dan gaji) ke database cloud.</p>
+          <div class="tp-form-actions" style="justify-content:flex-start;margin-top:.75rem">
+            <button type="button" class="tp-btn tp-btn--primary" data-tp-act="gws-signin">${ic('ShieldCheck', 18)} Masuk dengan Google</button>
+          </div>`
+      })()}
+    </section>
   </div>`
 }
 
@@ -859,6 +885,7 @@ function tpPanelKol() {
         ${k.isPriorityProduct ? tpChip('warn', 'Star', 'Prioritas') : ''}${k.isLocked ? tpChip('ok', 'Lock', 'Terkunci') : tpChip('warn', 'Clock', 'Proses rekap')}</header>
       <dl class="tp-stats"><div><dt>Reach</dt><dd>${tpNum(k.views)}</dd></div><div><dt>Klik tautan</dt><dd>${tpNum(k.productLinkClicks)}</dd></div><div><dt>Skor awareness</dt><dd>${k.awarenessScore} / 10</dd></div><div><dt>Prioritas</dt><dd style="font-size:1rem">${k.isPriorityProduct ? 'Ya' : 'Tidak'}</dd></div></dl>
       <div class="tp-note"><p><strong>Catatan PIC:</strong> ${esc(k.picNote || 'Belum ada catatan.')}</p><p><strong>Penilaian klien:</strong> ${esc(k.clientFeedback || 'Belum ada penilaian.')}</p></div>
+      ${typeof tpRenderMediaChip === 'function' && k.mediaUrl ? `<div style="margin:.45rem 0">${tpRenderMediaChip(k)}</div>` : ''}
       ${tpActions('kolCampaigns', k)}
     </article>` : tpEmpty('Tidak ada kampanye yang cocok dengan filter ini.')
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
@@ -909,14 +936,18 @@ Object.assign(TP_ACTS, {
 /* ---------- Detail laporan (hanya baca) ---------- */
 function tpViewItem(col, id) {
   const it = tpFind(col, id); if (!it) return
-  const skip = ['id', 'isLocked', 'isDeleted', 'status', 'hasIncident', 'isPriorityProduct', 'owner']
+  const skip = ['id', 'isLocked', 'isDeleted', 'status', 'hasIncident', 'isPriorityProduct', 'owner', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'mediaDurationSec', 'material', 'file']
   const label = (k) => (TP_FIELDS[col] || []).find((f) => f.k === k)?.l || k
   const rows = Object.entries(it).filter(([k, v]) => !skip.includes(k) && v !== '' && v != null)
+  const mediaHtml = typeof tpMediaCardThumbHtml === 'function' && (it.mediaUrl || (it.material && it.material.url))
+    ? `<div style="margin-bottom:.9rem;border-radius:12px;overflow:hidden;border:1px solid var(--line);max-height:320px">${tpMediaCardThumbHtml({ ...it, mediaUrl: it.mediaUrl || it.material.url, mediaType: it.mediaType || (it.material && it.material.type) })}</div>`
+    : ''
   tpOpen(`<p class="tp-kicker" style="color:var(--ocean)">Detail ${TP_LABEL[col]}</p>
     <h2 id="tp-ov-title">${esc(it.title || it.productName || it.kolName || it.platform)}</h2>
     <p class="tp-hint" style="margin:.2rem 0 .8rem">${it.isLocked ? 'Sudah disetujui dan dikunci.' : 'Belum dikunci. Angka masih bisa diubah.'}</p>
+    ${mediaHtml}
     <dl class="tp-dl">${rows.map(([k, v]) => `<div><dt>${esc(label(k))}</dt><dd>${typeof v === 'number' ? tpNum(v) : esc(String(v))}</dd></div>`).join('')}</dl>
-    <div class="tp-form-actions"><button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Tutup</button>
+    <div class="tp-form-actions">${typeof tpRenderMediaChip === 'function' ? tpRenderMediaChip(it) : ''}<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Tutup</button>
     <button type="button" class="tp-btn tp-btn--primary" data-tp-act="discuss" data-mod="${TP_MOD[col]}" data-id="${esc(id)}">${ic('MessageSquare', 18)} Buka diskusi</button></div>`)
 }
 
@@ -1298,25 +1329,71 @@ const tpThumb = (id, title) => `<img class="tp-thumb-img" src="https://picsum.ph
 /* ---------- Aset desain (PIC Desain) ---------- */
 function tpDesignGrid(list) {
   if (!list.length) return tpEmpty('Belum ada aset untuk filter ini.')
-  return `<div class="tp-grid">${list.map((d) => `
+  const canEdit = TP_SESS && ['pic_desain', 'manajer', 'direktur'].includes(TP_SESS.id)
+  const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
+  return `<div class="tp-grid">${list.map((d) => {
+    const customThumb = d.mediaUrl && typeof tpMediaCardThumbHtml === 'function' ? tpMediaCardThumbHtml(d) : ''
+    const mediaHtml = customThumb || tpThumb(d.id, d.title)
+    const chipHtml = typeof tpRenderMediaChip === 'function' ? tpRenderMediaChip(d) : ''
+    const delBtn = canEdit && !d.isLocked && !subLocked && d.mediaUrl
+      ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="design-del" data-id="${esc(d.id)}">${ic('Trash2', 15)}<span>Hapus</span></button>`
+      : ''
+    return `
     <article class="tp-card tp-media-card">
-      <div class="tp-media">${tpThumb(d.id, d.title)}<span class="tp-badge">${esc(d.type)}</span></div>
+      <div class="tp-media">${mediaHtml}<span class="tp-badge">${esc(d.type)}</span></div>
       <div class="tp-media-b">
         <p class="tp-media-t">${esc(d.title)}</p>
         <p class="tp-plat">${esc(d.brand)} · ${tpDayLong(d.date)}</p>
+        ${d.picNote ? `<p class="tp-hint" style="margin:0">${esc(d.picNote)}</p>` : ''}
         <div class="tp-metrics">${tpMetricRow(d)}</div>
         <p class="tp-er">Engagement ${tpEngagement(d).toFixed(1).replace('.', ',')}%</p>
+        ${(chipHtml || delBtn) ? `<div class="tp-row-actions" style="margin-top:.35rem">${chipHtml}${delBtn}</div>` : ''}
       </div>
-    </article>`).join('')}</div>`
+    </article>`
+  }).join('')}</div>`
 }
 function tpPanelAset() {
   const scope = TP.designAssets.filter((d) => !d.isDeleted && tpMayView(d) && tpBrandOk(d) && tpInPeriod(d.date))
   TP_UI.dType = TP_UI.dType || 'ALL'
   const list = scope.filter((d) => TP_UI.dType === 'ALL' || d.type === TP_UI.dType).sort((a, b) => b.date.localeCompare(a.date))
   const tot = list.reduce((s, d) => ({ v: s.v + d.views, l: s.l + d.likes, c: s.c + d.comments, s: s.s + d.shares }), { v: 0, l: 0, c: 0, s: 0 })
-  const types = ['Reels', 'Post Feed', 'Story', 'Carousel']
+  const types = ['Poster', 'Post Feed', 'Story', 'Carousel', 'Reels']
+  const canUp = TP_SESS && ['pic_desain', 'manajer', 'direktur'].includes(TP_SESS.id)
+  const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
+  const defBrand = tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0]
+  const uploadFormHtml = canUp && !subLocked
+    ? `<section class="tp-card" aria-labelledby="up-ds-h" style="margin-bottom:1.1rem">
+        <h3 id="up-ds-h" class="tp-h2" style="font-size:1.02rem">Unggah Poster / Foto / Desain Baru</h3>
+        <p class="tp-hint">Unggah poster, feed, story, carousel, atau video reels (JPG, PNG, WEBP, MP4 · maks 25 MB).</p>
+        <form data-tp-form="design-asset" style="display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:.75rem">
+          <label style="grid-column:1/-1">Judul aset / poster <span class="tp-req">(wajib)</span>
+            <input name="title" class="tp-input" required maxlength="160" placeholder="Contoh: Poster Promo Payday Desember">
+          </label>
+          <label>Jenis desain
+            <select name="type" class="tp-input">${types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
+          </label>
+          <label>Brand
+            <select name="brand" class="tp-input">${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${b === defBrand ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+          </label>
+          <label>Tanggal
+            <input type="date" name="date" class="tp-input" required value="${tpIso(new Date())}">
+          </label>
+          <label style="grid-column:1/-1">Berkas gambar / poster / video <span class="tp-req">(wajib)</span>
+            <input type="file" name="file" class="tp-input" required accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf">
+          </label>
+          <label style="grid-column:1/-1">Catatan desain (opsional)
+            <input name="notes" class="tp-input" maxlength="400" placeholder="Keterangan ukuran, revisi, atau arahan warna">
+          </label>
+          <div style="grid-column:1/-1">
+            <button type="submit" class="tp-btn tp-btn--primary" data-tp-ds-btn>${ic('FileUp', 18)} Unggah Aset Desain</button>
+          </div>
+        </form>
+      </section>`
+    : ''
   return `
-  <div class="tp-head"><div><h2 class="tp-h2">Aset desain</h2><p class="tp-sub">Visual yang dibuat tim desain beserta performanya.</p></div></div>
+  ${tpDeadlineNoticeHtml()}
+  <div class="tp-head"><div><h2 class="tp-h2">Aset desain</h2><p class="tp-sub">Visual, poster, dan foto yang dibuat tim desain beserta performanya.</p></div></div>
+  ${uploadFormHtml}
   <div class="tp-stats-row tp-stats-row--3">
     <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Jumlah aset</span><span class="tp-stat-v">${tpNum(list.length)}</span><span class="tp-stat-s">sesuai filter</span></div>
     <div class="tp-stat tp-stat--blue2"><span class="tp-stat-l">Total views</span><span class="tp-stat-v">${tpCompact(tot.v)}</span><span class="tp-stat-s">${tpCompact(tot.l)} suka · ${tpCompact(tot.c)} komentar</span></div>
@@ -1330,7 +1407,7 @@ function tpPanelAset() {
   ${tpDesignGrid(list)}`
 }
 
-/* ---------- Analisis video (PIC Konten) ---------- */
+/* ---------- Analisis video (PIC Konten & Talent Video) ---------- */
 function tpPanelVideo() {
   const scope = TP.postMetrics.filter((p) => !p.isDeleted && p.format === 'Video' && tpMayView(p) && tpBrandOk(p) && tpInPeriod(p.date))
   const list = scope.slice().sort((a, b) => b.date.localeCompare(a.date))
@@ -1348,13 +1425,17 @@ function tpPanelVideo() {
     const vidDate = tpNavVisible('kalender')
       ? `<button type="button" class="tp-link-date" data-tp-act="cal-jump" data-day="${esc(p.date)}" data-cal-type="postMetrics" title="Buka tanggal ini di Kalender">${tpDayLong(p.date)}</button>`
       : tpDayLong(p.date)
+    const vidMedia = p.mediaUrl && typeof tpMediaCardThumbHtml === 'function'
+      ? tpMediaCardThumbHtml(p)
+      : tpThumb(p.id, p.title)
     return `<article class="tp-card tp-media-card">
-      <div class="tp-media">${tpThumb(p.id, p.title)}<span class="tp-badge">${esc(p.contentPillar)}</span></div>
+      <div class="tp-media">${vidMedia}<span class="tp-badge">${esc(p.contentPillar)}</span></div>
       <div class="tp-media-b">
         <p class="tp-media-t">${esc(p.title)}</p>
         <p class="tp-plat">${esc(p.brand)} · ${esc(p.platform)} · ${vidDate}</p>
         <div class="tp-metrics">${tpMetricRow(p)}<span class="tp-m" title="Subscribe">${ic('UserPlus', 16)} ${tpCompact(p.subscribes)}</span></div>
         <p class="tp-er">Engagement ${e.toFixed(1).replace('.', ',')}% · ${esc(note)}</p>
+        ${typeof tpRenderMediaChip === 'function' && (p.mediaUrl || (p.file && p.file.name)) ? `<div class="tp-row-actions" style="margin-top:.35rem">${tpRenderMediaChip(p)}</div>` : ''}
       </div></article>`
   }
   const latestVidDay = list[0]?.date || tpIso(new Date())

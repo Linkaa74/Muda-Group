@@ -1,0 +1,1082 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Hardened Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'narukiazaruka8b@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasUserDoc() {
+      return isVerified() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isStaff() {
+      return hasUserDoc() &&
+        userDoc().status == 'Aktif' &&
+        userDoc().roleId in ['direktur', 'manajer', 'pic_konten', 'pic_live', 'talent_video', 'pic_desain', 'pic_kol', 'pic_mc', 'admin_handling'];
+    }
+
+    function isManagement() {
+      return isAdmin() || (hasUserDoc() && userDoc().status == 'Aktif' && userDoc().roleId in ['direktur', 'manajer']);
+    }
+
+    function isClientOfBrand(brand) {
+      return hasUserDoc() &&
+        userDoc().status == 'Aktif' &&
+        userDoc().roleId == 'klien' &&
+        userDoc().brand is string &&
+        userDoc().brand != '' &&
+        userDoc().brand == brand;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isYearMonth(val) {
+      return val is string && val.size() == 7 && val.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function isSafeUrl(val) {
+      return val is string && val.size() >= 1 && val.size() <= 500 && val.matches('^https?://[^\\s]+$');
+    }
+
+    function isSafeUploadUrl(val) {
+      return val is string && val.size() >= 1 && val.size() <= 500 && (val.matches('^https?://[^\\s]+$') || val.matches('^/uploads/[a-zA-Z0-9._\\-]+$'));
+    }
+
+    function isOptUploadUrl(data, key) {
+      return !(key in data) || isSafeUploadUrl(data[key]);
+    }
+
+    function isEmailStr(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || isNum(data[key], minVal, maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // ---------- Validation Blueprints ----------
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isEmailStr(data.email) &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'roleId', 'brand', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'roleId', 'brand', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isStr(data.displayName, 1, 120) &&
+        data.roleId in ['direktur', 'manajer', 'pic_konten', 'pic_live', 'talent_video', 'pic_desain', 'pic_kol', 'pic_mc', 'admin_handling', 'klien'] &&
+        isStr(data.brand, 0, 80) &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isEmailStr(data.email) &&
+        isOptStr(data, 'phone', 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLiveSession(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'platform', 'durationMinutes', 'views', 'peakViewers', 'productClicks', 'addToCart', 'orders', 'status', 'isLocked', 'isDeleted', 'hasIncident', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'platform', 'durationMinutes', 'views', 'peakViewers', 'productClicks', 'addToCart', 'orders', 'status', 'isLocked', 'isDeleted', 'hasIncident', 'picNote', 'clientTargetPromo', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'gcalEventId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isIsoDate(data.date) &&
+        isStr(data.brand, 1, 80) &&
+        data.platform in ['TikTok Live', 'Shopee Live'] &&
+        isNum(data.durationMinutes, 0, 1440) &&
+        isNum(data.views, 0, 1000000000) &&
+        isNum(data.peakViewers, 0, 1000000000) &&
+        isNum(data.productClicks, 0, 1000000000) &&
+        isNum(data.addToCart, 0, 1000000000) &&
+        isNum(data.orders, 0, 1000000000) &&
+        data.status in ['scheduled', 'recap', 'verified'] &&
+        data.isLocked is bool &&
+        data.isDeleted is bool &&
+        data.hasIncident is bool &&
+        isOptStr(data, 'picNote', 2000) &&
+        isOptStr(data, 'clientTargetPromo', 1000) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        isOptStr(data, 'mediaName', 200) &&
+        isOptStr(data, 'mediaType', 80) &&
+        isOptNum(data, 'mediaSize', 0, 2000000000) &&
+        isOptStr(data, 'gcalEventId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPostMetric(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'platform', 'format', 'contentPillar', 'title', 'views', 'likes', 'comments', 'shares', 'subscribes', 'status', 'isLocked', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'platform', 'format', 'contentPillar', 'title', 'views', 'likes', 'comments', 'shares', 'subscribes', 'status', 'isLocked', 'isDeleted', 'picNote', 'clientFeedback', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'mediaDurationSec', 'gcalEventId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isIsoDate(data.date) &&
+        isStr(data.brand, 1, 80) &&
+        data.platform in ['Instagram', 'TikTok', 'YouTube'] &&
+        data.format in ['Video', 'Foto/Feed Instagram', 'Story'] &&
+        isStr(data.contentPillar, 1, 80) &&
+        isStr(data.title, 1, 200) &&
+        isNum(data.views, 0, 1000000000) &&
+        isNum(data.likes, 0, 1000000000) &&
+        isNum(data.comments, 0, 1000000000) &&
+        isNum(data.shares, 0, 1000000000) &&
+        isNum(data.subscribes, 0, 1000000000) &&
+        data.status in ['recap', 'verified'] &&
+        data.isLocked is bool &&
+        data.isDeleted is bool &&
+        isOptStr(data, 'picNote', 2000) &&
+        isOptStr(data, 'clientFeedback', 1000) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        isOptStr(data, 'mediaName', 200) &&
+        isOptStr(data, 'mediaType', 80) &&
+        isOptNum(data, 'mediaSize', 0, 2000000000) &&
+        isOptNum(data, 'mediaDurationSec', 0, 86400) &&
+        isOptStr(data, 'gcalEventId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKolCampaign(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'brand', 'productName', 'kolName', 'postDate', 'views', 'productLinkClicks', 'awarenessScore', 'status', 'isLocked', 'isDeleted', 'isPriorityProduct', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'brand', 'productName', 'kreator', 'kolName', 'postDate', 'views', 'productLinkClicks', 'awarenessScore', 'status', 'isLocked', 'isDeleted', 'isPriorityProduct', 'picNote', 'clientFeedback', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isStr(data.brand, 1, 80) &&
+        isStr(data.productName, 1, 160) &&
+        isOptStr(data, 'kreator', 120) &&
+        isStr(data.kolName, 1, 120) &&
+        isIsoDate(data.postDate) &&
+        isNum(data.views, 0, 1000000000) &&
+        isNum(data.productLinkClicks, 0, 1000000000) &&
+        isNum(data.awarenessScore, 0, 10) &&
+        data.status in ['recap', 'verified'] &&
+        data.isLocked is bool &&
+        data.isDeleted is bool &&
+        data.isPriorityProduct is bool &&
+        isOptStr(data, 'picNote', 2000) &&
+        isOptStr(data, 'clientFeedback', 1000) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        isOptStr(data, 'mediaName', 200) &&
+        isOptStr(data, 'mediaType', 80) &&
+        isOptNum(data, 'mediaSize', 0, 2000000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScheduledPost(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'brand', 'date', 'format', 'status', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'brand', 'date', 'time', 'format', 'platform', 'title', 'note', 'status', 'isDeleted', 'materialName', 'materialType', 'materialSize', 'mediaUrl', 'accStatus', 'accNote', 'gcalEventId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isIsoDate(data.date) &&
+        isOptStr(data, 'time', 5) &&
+        isStr(data.brand, 1, 80) &&
+        data.format in ['Video', 'Foto/Feed Instagram', 'Story'] &&
+        isOptStr(data, 'platform', 40) &&
+        isOptStr(data, 'title', 200) &&
+        isOptStr(data, 'note', 2000) &&
+        data.status in ['draft', 'terjadwal', 'tayang'] &&
+        data.isDeleted is bool &&
+        isOptStr(data, 'materialName', 200) &&
+        isOptStr(data, 'materialType', 80) &&
+        isOptNum(data, 'materialSize', 0, 2000000000) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        (!( 'accStatus' in data ) || data.accStatus in ['', 'acc', 'revisi']) &&
+        isOptStr(data, 'accNote', 1000) &&
+        isOptStr(data, 'gcalEventId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrandFollower(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'brand', 'month', 'followers', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'brand', 'month', 'followers', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isStr(data.brand, 1, 80) &&
+        isYearMonth(data.month) &&
+        isNum(data.followers, 0, 1000000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDesignAsset(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'type', 'title', 'views', 'likes', 'comments', 'shares', 'status', 'isLocked', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'date', 'brand', 'type', 'title', 'views', 'likes', 'comments', 'shares', 'status', 'isLocked', 'isDeleted', 'picNote', 'clientFeedback', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isIsoDate(data.date) &&
+        isStr(data.brand, 1, 80) &&
+        isStr(data.type, 1, 40) &&
+        isStr(data.title, 1, 200) &&
+        isNum(data.views, 0, 1000000000) &&
+        isNum(data.likes, 0, 1000000000) &&
+        isNum(data.comments, 0, 1000000000) &&
+        isNum(data.shares, 0, 1000000000) &&
+        data.status in ['recap', 'verified'] &&
+        data.isLocked is bool &&
+        data.isDeleted is bool &&
+        isOptStr(data, 'picNote', 2000) &&
+        isOptStr(data, 'clientFeedback', 1000) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        isOptStr(data, 'mediaName', 200) &&
+        isOptStr(data, 'mediaType', 80) &&
+        isOptNum(data, 'mediaSize', 0, 2000000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIncidentTicket(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'sessionId', 'brand', 'platform', 'category', 'sessionDate', 'picAnalysis', 'handoverRequested', 'handoverApprovedByClient', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'sessionId', 'brand', 'platform', 'category', 'sessionDate', 'picAnalysis', 'handoverRequested', 'handoverApprovedByClient', 'clientHandoverFeedback', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isValidId(data.sessionId) &&
+        isStr(data.brand, 1, 80) &&
+        isStr(data.platform, 1, 40) &&
+        data.category in ['ai_sensitivity', 'claim_boundary', 'human_error'] &&
+        isIsoDate(data.sessionDate) &&
+        isStr(data.picAnalysis, 1, 2000) &&
+        data.handoverRequested is bool &&
+        data.handoverApprovedByClient is bool &&
+        isOptStr(data, 'clientHandoverFeedback', 1000) &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClaimRule(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'brand', 'text', 'approvedByClient', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'brand', 'text', 'approvedByClient', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.brand, 0, 80) &&
+        isStr(data.text, 1, 500) &&
+        data.approvedByClient is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommentThread(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'targetModule', 'targetId', 'brand', 'senderRole', 'message', 'isResolved', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'targetModule', 'targetId', 'brand', 'senderRole', 'message', 'isResolved', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.targetModule in ['live', 'posts', 'kol'] &&
+        isValidId(data.targetId) &&
+        isStr(data.brand, 1, 80) &&
+        data.senderRole in ['PIC', 'CLIENT'] &&
+        isStr(data.message, 1, 2000) &&
+        data.isResolved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'actorRole', 'actionType', 'targetSummary', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'actorRole', 'actionType', 'targetSummary', 'job', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.actorRole in ['PIC', 'CLIENT', 'SISTEM'] &&
+        isStr(data.actionType, 1, 64) &&
+        isStr(data.targetSummary, 1, 500) &&
+        isOptStr(data, 'job', 32) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortalConfig(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'kind', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'kind', 'enabled', 'startDate', 'maxDate', 'autoLock', 'note', 'updatedBy', 'level', 'score', 'platform', 'reason', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.kind in ['planner', 'account_risk'] &&
+        isOptBool(data, 'enabled') &&
+        isOptStr(data, 'startDate', 10) &&
+        isOptStr(data, 'maxDate', 10) &&
+        isOptBool(data, 'autoLock') &&
+        isOptStr(data, 'note', 1000) &&
+        isOptStr(data, 'updatedBy', 120) &&
+        (!( 'level' in data ) || data.level in ['green', 'yellow', 'red', '']) &&
+        isOptNum(data, 'score', 0, 100) &&
+        isOptStr(data, 'platform', 40) &&
+        isOptStr(data, 'reason', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlannerLink(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'kind', 'brand', 'url', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'title', 'kind', 'brand', 'url', 'note', 'addedBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.title, 1, 200) &&
+        isStr(data.kind, 1, 40) &&
+        isStr(data.brand, 1, 80) &&
+        isSafeUploadUrl(data.url) &&
+        isOptStr(data, 'note', 1000) &&
+        isOptStr(data, 'addedBy', 120) &&
+        isOptStr(data, 'updatedBy', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'roleId', 'position', 'name', 'status', 'baseSalary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'roleId', 'position', 'name', 'username', 'status', 'baseSalary', 'note', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.roleId, 1, 40) &&
+        isStr(data.position, 1, 120) &&
+        isStr(data.name, 1, 120) &&
+        isOptStr(data, 'username', 80) &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        isNum(data.baseSalary, 0, 1000000000) &&
+        isOptStr(data, 'note', 1000) &&
+        isOptStr(data, 'updatedBy', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeePrivateInfo(data) {
+      return data.keys().hasAll(['ownerId', 'phone', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'phone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStr(data.phone, 0, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientSalary(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'clientName', 'roleId', 'position', 'employeeId', 'amount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'clientName', 'roleId', 'position', 'employeeId', 'amount', 'note', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.clientName, 1, 120) &&
+        isStr(data.roleId, 1, 40) &&
+        isStr(data.position, 1, 120) &&
+        isStr(data.employeeId, 0, 128) &&
+        isNum(data.amount, 0, 1000000000) &&
+        isOptStr(data, 'note', 500) &&
+        isOptStr(data, 'updatedBy', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientDirectory(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'category', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.name, 1, 120) &&
+        isOptStr(data, 'category', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'pengaju', 'tanggal', 'penerima', 'deskripsi', 'nominal', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'pengaju', 'pengajuLabel', 'tanggal', 'penerima', 'deskripsi', 'nominal', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.pengaju, 1, 40) &&
+        isOptStr(data, 'pengajuLabel', 120) &&
+        isIsoDate(data.tanggal) &&
+        isStr(data.penerima, 1, 160) &&
+        isStr(data.deskripsi, 1, 500) &&
+        isNum(data.nominal, 1, 10000000000) &&
+        data.status in ['diajukan', 'disetujui', 'ditolak', 'dibayar'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceEntry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'tanggal', 'jenis', 'kategori', 'nominal', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'tanggal', 'jenis', 'kategori', 'nominal', 'ket', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isIsoDate(data.tanggal) &&
+        data.jenis in ['masuk', 'keluar'] &&
+        isStr(data.kategori, 1, 120) &&
+        isNum(data.nominal, 1, 100000000000) &&
+        isOptStr(data, 'ket', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPphConfig(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'versi', 'verifStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'versi', 'pengurang', 'dasar', 'berlaku', 'verifStatus', 'verifOleh', 'verifKapan', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isNum(data.versi, 1, 1000000) &&
+        isOptStr(data, 'pengurang', 40) &&
+        isOptStr(data, 'dasar', 200) &&
+        isOptStr(data, 'berlaku', 40) &&
+        data.verifStatus in ['belum', 'terverifikasi'] &&
+        isOptStr(data, 'verifOleh', 120) &&
+        isOptStr(data, 'verifKapan', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLetterRecord(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'jenis', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'jenis', 'nomor', 'tanggal', 'klien', 'perihal', 'nama', 'tujuan', 'jumlah', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.jenis in ['penawaran', 'perjalanan', 'invoice', 'klien'] &&
+        isOptStr(data, 'nomor', 80) &&
+        isOptStr(data, 'tanggal', 10) &&
+        isOptStr(data, 'klien', 120) &&
+        isOptStr(data, 'perihal', 300) &&
+        isOptStr(data, 'nama', 120) &&
+        isOptStr(data, 'tujuan', 200) &&
+        isOptNum(data, 'jumlah', 0, 100000000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientInsight(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'jenis', 'klien', 'tanggal', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'jenis', 'klien', 'rekomendasi', 'metrik', 'nilai', 'tanggal', 'sourceFile', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.jenis in ['rekomendasi', 'monitoring'] &&
+        isStr(data.klien, 1, 120) &&
+        isOptStr(data, 'rekomendasi', 1000) &&
+        isOptStr(data, 'metrik', 160) &&
+        isOptNum(data, 'nilai', 0, 100000000000) &&
+        isIsoDate(data.tanggal) &&
+        isOptStr(data, 'sourceFile', 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactInquiry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'nama', 'pesan', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'nama', 'bidang', 'pesan', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.nama, 1, 120) &&
+        isOptStr(data, 'bidang', 80) &&
+        isStr(data.pesan, 1, 2000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortalUpload(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerRole', 'brand', 'category', 'title', 'fileName', 'mimeType', 'fileSize', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'ownerRole', 'uploaderName', 'brand', 'category', 'title', 'fileName', 'mimeType', 'fileSize', 'durationSec', 'mediaUrl', 'externalUrl', 'notes', 'targetModule', 'targetId', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isStr(data.ownerRole, 1, 32) &&
+        isOptStr(data, 'uploaderName', 120) &&
+        isStr(data.brand, 1, 80) &&
+        data.category in ['video', 'poster', 'desain', 'dokumen', 'bukti_live', 'bukti_kol', 'lainnya'] &&
+        isStr(data.title, 1, 200) &&
+        isStr(data.fileName, 1, 200) &&
+        isStr(data.mimeType, 1, 80) &&
+        isNum(data.fileSize, 0, 2000000000) &&
+        isOptNum(data, 'durationSec', 0, 86400) &&
+        isOptUploadUrl(data, 'mediaUrl') &&
+        (!( 'externalUrl' in data ) || isSafeUrl(data.externalUrl)) &&
+        isOptStr(data, 'notes', 1000) &&
+        isOptStr(data, 'targetModule', 40) &&
+        isOptStr(data, 'targetId', 128) &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(userId) && incoming().roleId == 'klien' && incoming().brand == '' && incoming().status == 'Aktif')
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleId', 'brand', 'status', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().roleId == existing().roleId && incoming().brand == existing().brand && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().ownerId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /portal_live_sessions/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidLiveSession(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidLiveSession(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (!existing().isLocked && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'brand', 'platform', 'durationMinutes', 'views', 'peakViewers', 'productClicks', 'addToCart', 'orders', 'status', 'hasIncident', 'picNote', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'gcalEventId', 'isDeleted', 'updatedAt'])) ||
+          (!existing().isLocked && isClientOfBrand(existing().brand) && incoming().diff(existing()).affectedKeys().hasOnly(['clientTargetPromo', 'isLocked', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_post_metrics/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidPostMetric(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidPostMetric(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (!existing().isLocked && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'brand', 'platform', 'format', 'contentPillar', 'title', 'views', 'likes', 'comments', 'shares', 'subscribes', 'picNote', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'mediaDurationSec', 'gcalEventId', 'isDeleted', 'updatedAt'])) ||
+          (!existing().isLocked && isClientOfBrand(existing().brand) && incoming().diff(existing()).affectedKeys().hasOnly(['clientFeedback', 'isLocked', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_kol_campaigns/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidKolCampaign(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidKolCampaign(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (!existing().isLocked && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['brand', 'productName', 'kreator', 'kolName', 'postDate', 'views', 'productLinkClicks', 'awarenessScore', 'picNote', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'isDeleted', 'updatedAt'])) ||
+          (!existing().isLocked && isClientOfBrand(existing().brand) && incoming().diff(existing()).affectedKeys().hasOnly(['clientFeedback', 'isPriorityProduct', 'isLocked', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_scheduled_posts/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidScheduledPost(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidScheduledPost(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((existing().ownerId == request.auth.uid || isManagement()) && incoming().diff(existing()).affectedKeys().hasOnly(['brand', 'date', 'time', 'format', 'platform', 'title', 'note', 'status', 'isDeleted', 'materialName', 'materialType', 'materialSize', 'mediaUrl', 'accStatus', 'accNote', 'gcalEventId', 'updatedAt'])) ||
+          (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['materialName', 'materialType', 'materialSize', 'mediaUrl', 'accStatus', 'accNote', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_brand_followers/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidBrandFollower(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidBrandFollower(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['followers', 'updatedAt'])));
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_design_assets/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(recordId) && isVerified() && isValidDesignAsset(incoming()) &&
+        incoming().id == recordId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(recordId) && isVerified() && isValidDesignAsset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (!existing().isLocked && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'brand', 'type', 'title', 'views', 'likes', 'comments', 'shares', 'picNote', 'mediaUrl', 'mediaName', 'mediaType', 'mediaSize', 'isDeleted', 'updatedAt'])) ||
+          (!existing().isLocked && isClientOfBrand(existing().brand) && incoming().diff(existing()).affectedKeys().hasOnly(['clientFeedback', 'isLocked', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /portal_incident_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(ticketId) && isVerified() && isValidIncidentTicket(incoming()) &&
+        incoming().id == ticketId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/portal_live_sessions/$(incoming().sessionId)) &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(ticketId) && isVerified() && isValidIncidentTicket(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isClientOfBrand(existing().brand) && !existing().handoverApprovedByClient && incoming().diff(existing()).affectedKeys().hasOnly(['handoverApprovedByClient', 'clientHandoverFeedback', 'updatedAt']))
+        );
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    match /portal_claim_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(ruleId) && isVerified() && isValidClaimRule(incoming()) &&
+        incoming().id == ruleId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isManagement());
+      allow update: if isValidId(ruleId) && isVerified() && isValidClaimRule(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isClientOfBrand(existing().brand) && incoming().diff(existing()).affectedKeys().hasOnly(['approvedByClient', 'updatedAt']))
+        );
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    match /portal_comments/{commentId} {
+      allow get: if isValidId(commentId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(commentId) && isVerified() && isValidCommentThread(incoming()) &&
+        incoming().id == commentId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff() || isClientOfBrand(incoming().brand));
+      allow update: if isValidId(commentId) && isVerified() && isValidCommentThread(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          ((existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)) && incoming().diff(existing()).affectedKeys().hasOnly(['isResolved', 'updatedAt']))
+        );
+      allow delete: if isValidId(commentId) && isAdmin();
+    }
+
+    match /portal_activity_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff()));
+      allow create: if isValidId(logId) && isVerified() && isValidActivityLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update, delete: if false;
+    }
+
+    match /portal_config/{configId} {
+      allow get: if isValidId(configId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff()));
+      allow create: if isValidId(configId) && isVerified() && isValidPortalConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(configId) && isVerified() && isValidPortalConfig(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().kind == existing().kind &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'startDate', 'maxDate', 'autoLock', 'note', 'updatedBy', 'level', 'score', 'platform', 'reason', 'updatedAt']))
+        );
+      allow delete: if isValidId(configId) && isAdmin();
+
+      match /links/{linkId} {
+        allow get: if isValidId(configId) && isValidId(linkId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+        allow list: if isValidId(configId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+        allow create: if isValidId(configId) && isValidId(linkId) && isVerified() && isValidPlannerLink(incoming()) &&
+          incoming().id == linkId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/portal_config/$(configId)) &&
+          isManagement();
+        allow update: if isValidId(configId) && isValidId(linkId) && isVerified() && isValidPlannerLink(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/portal_config/$(configId)) &&
+          (
+            isAdmin() ||
+            (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'brand', 'url', 'note', 'updatedBy', 'updatedAt']))
+          );
+        allow delete: if isValidId(configId) && isValidId(linkId) && isManagement();
+      }
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff()));
+      allow create: if isValidId(employeeId) && isVerified() && isValidEmployee(incoming()) &&
+        incoming().id == employeeId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(employeeId) && isVerified() && isValidEmployee(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['roleId', 'position', 'name', 'username', 'status', 'baseSalary', 'note', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(employeeId) && isManagement();
+
+      match /private/{docId} {
+        allow get: if isValidId(employeeId) && isValidId(docId) && isManagement();
+        allow list: if isValidId(employeeId) && isManagement();
+        allow create: if isValidId(employeeId) && isValidId(docId) && isManagement() &&
+          isValidEmployeePrivateInfo(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/employees/$(employeeId));
+        allow update: if isValidId(employeeId) && isValidId(docId) && isManagement() &&
+          isValidEmployeePrivateInfo(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'updatedAt']);
+        allow delete: if isValidId(employeeId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /client_salaries/{salaryId} {
+      allow get: if isValidId(salaryId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement()));
+      allow create: if isValidId(salaryId) && isVerified() && isValidClientSalary(incoming()) &&
+        incoming().id == salaryId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(salaryId) && isVerified() && isValidClientSalary(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'roleId', 'position', 'employeeId', 'amount', 'note', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(salaryId) && isAdmin();
+    }
+
+    match /clients_directory/{clientId} {
+      allow get: if isValidId(clientId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff()));
+      allow create: if isValidId(clientId) && isVerified() && isValidClientDirectory(incoming()) &&
+        incoming().id == clientId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(clientId) && isVerified() && isValidClientDirectory(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'updatedAt']))
+        );
+      allow delete: if isValidId(clientId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement()));
+      allow create: if isValidId(paymentId) && isVerified() && isValidPaymentRequest(incoming()) &&
+        incoming().id == paymentId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'diajukan' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(paymentId) && isVerified() && isValidPaymentRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && !(existing().status in ['ditolak', 'dibayar']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /finance_entries/{entryId} {
+      allow get: if isValidId(entryId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement()));
+      allow create: if isValidId(entryId) && isVerified() && isValidFinanceEntry(incoming()) &&
+        incoming().id == entryId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(entryId) && isVerified() && isValidFinanceEntry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    match /pph_configs/{configId} {
+      allow get: if isValidId(configId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement()));
+      allow create: if isValidId(configId) && isVerified() && isValidPphConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(configId) && isVerified() && isValidPphConfig(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['versi', 'pengurang', 'dasar', 'berlaku', 'verifStatus', 'verifOleh', 'verifKapan', 'updatedAt']))
+        );
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /letters/{letterId} {
+      allow get: if isValidId(letterId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isManagement()));
+      allow create: if isValidId(letterId) && isVerified() && isValidLetterRecord(incoming()) &&
+        incoming().id == letterId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isManagement();
+      allow update: if isValidId(letterId) && isVerified() && isValidLetterRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isManagement() && incoming().diff(existing()).affectedKeys().hasOnly(['nomor', 'tanggal', 'klien', 'perihal', 'nama', 'tujuan', 'jumlah', 'updatedAt']))
+        );
+      allow delete: if isValidId(letterId) && isAdmin();
+    }
+
+    match /client_insights/{insightId} {
+      allow get: if isValidId(insightId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff())));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff()));
+      allow create: if isValidId(insightId) && isVerified() && isValidClientInsight(incoming()) &&
+        incoming().id == insightId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(insightId) && isVerified() && isValidClientInsight(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(insightId) && isAdmin();
+    }
+
+    match /contact_inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(inquiryId) && isVerified() && isValidContactInquiry(incoming()) &&
+        incoming().id == inquiryId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /portal_uploads/{uploadId} {
+      allow get: if isValidId(uploadId) && (isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand))));
+      allow list: if isAdmin() || (isVerified() && (existing().ownerId == request.auth.uid || isStaff() || isClientOfBrand(existing().brand)));
+      allow create: if isValidId(uploadId) && isVerified() && isValidPortalUpload(incoming()) &&
+        incoming().id == uploadId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isStaff());
+      allow update: if isValidId(uploadId) && isVerified() && isValidPortalUpload(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaff() && (existing().ownerId == request.auth.uid || isManagement()) && incoming().diff(existing()).affectedKeys().hasOnly(['brand', 'category', 'title', 'fileName', 'mimeType', 'fileSize', 'durationSec', 'mediaUrl', 'externalUrl', 'notes', 'targetModule', 'targetId', 'isDeleted', 'updatedAt']))
+        );
+      allow delete: if isValidId(uploadId) && (isAdmin() || isManagement());
+    }
+  }
+}

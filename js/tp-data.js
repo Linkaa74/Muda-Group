@@ -26,7 +26,8 @@ const TP_KLIEN_DESC = 'Memantau brand sendiri, menulis target dan arahan, lalu m
 const TP_CAPS = {
   konten: ['pic_konten'],
   followers: ['pic_konten'],
-  uploadVideo: ['pic_konten'],
+  uploadVideo: ['pic_konten', 'talent_video'],
+  uploads: ['direktur', 'manajer', 'pic_konten', 'pic_desain', 'talent_video', 'pic_live', 'pic_kol', 'pic_mc', 'admin_handling'],
   materi: ['pic_desain'],
   live: ['pic_live'],
   kol: ['pic_kol'],
@@ -264,6 +265,7 @@ function tpSeed() {
   d.scheduledPosts = own(d.scheduledPosts, 'manajer')
   d.incidentTickets = own(d.incidentTickets, 'pic_live')
   d.designAssets = tpDesignSeed()
+  d.uploads = []
   const jobOf = { INSIDEN: 'pic_live', 'JEDA DISETUJUI': 'klien', 'SETUJUI & KUNCI': 'klien', 'UBAH DATA': 'manajer' }
   d.activityLogs = d.activityLogs.map((l) => ({ ...l, job: jobOf[l.actionType] || (l.actorRole === 'CLIENT' ? 'klien' : 'manajer') }))
   return d
@@ -290,6 +292,7 @@ function tpLoad() {
       if (d && d.v === 5) {
         if (!d.plannerConfig || typeof d.plannerConfig !== 'object') d.plannerConfig = tpDefaultPlannerConfig()
         if (!Array.isArray(d.plannerConfig.links)) d.plannerConfig.links = []
+        if (!Array.isArray(d.uploads)) d.uploads = []
         return d
       }
     }
@@ -299,6 +302,9 @@ function tpLoad() {
 function tpSave() {
   try {
     localStorage.setItem(TP_KEY, JSON.stringify(TP))
+    if (typeof window !== 'undefined' && window.FBDB && typeof window.FBDB.queueSync === 'function') {
+      window.FBDB.queueSync('tp')
+    }
   } catch (e) {
     toast('Penyimpanan browser penuh. Data hanya berlaku sampai halaman ditutup.')
   }

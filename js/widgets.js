@@ -323,14 +323,23 @@ async function submitContact(form) {
   btn.disabled = true
   btn.textContent = 'Mengirim...'
   try {
-    await sendSheet({
-      tipe: 'kontak',
-      waktu: wib(),
-      nama: `${d.get('first')} ${d.get('last')}`.trim(),
-      email: d.get('email'),
-      bidang: d.get('industry'),
-      pesan: d.get('message'),
-    })
+    const nama = `${d.get('first')} ${d.get('last')}`.trim()
+    const bidang = String(d.get('industry') || '')
+    const pesan = String(d.get('message') || '')
+    const tasks = [
+      sendSheet({
+        tipe: 'kontak',
+        waktu: wib(),
+        nama,
+        email: d.get('email'),
+        bidang,
+        pesan,
+      }),
+    ]
+    if (window.FBDB && typeof window.FBDB.saveContactInquiry === 'function') {
+      tasks.push(window.FBDB.saveContactInquiry({ nama, bidang, pesan }).catch(() => false))
+    }
+    await Promise.all(tasks)
     form.reset()
     st.innerHTML = '<p class="mt-4 rounded-xl bg-mist px-4 py-3 text-center text-sm font-bold text-ocean">Terima kasih! Pesan Anda sudah terkirim. Tim kami akan menghubungi dalam 1x24 jam.</p>'
   } catch {

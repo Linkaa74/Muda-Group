@@ -34,7 +34,7 @@ Object.assign(ICONS, {
 })
 
 /* ---------- Status awal ---------- */
-let TP = tpLoad()
+var TP = tpLoad()
 const TP_SESSION_KEY = 'muda_session'
 const TP_EDIT_CAP = { liveSessions: 'live', postMetrics: 'konten', kolCampaigns: 'kol', scheduledPosts: 'kalender', brandFollowers: 'followers' }
 const TP_CLIENT_COLS = ['liveSessions', 'postMetrics', 'kolCampaigns']
@@ -58,6 +58,7 @@ const TP_UI = {
   size: localStorage.getItem('tp_size') === 'lg' ? 'lg' : 'md',
   attach: null, evidence: null, incStep: 1, confirm: null, lastFocus: null, imp: null,
   calMonth: new Date().toISOString().slice(0, 7), calPic: 'ALL', calType: 'ALL',
+  upCat: 'ALL', upQ: '',
 }
 const TP_HIST = {}
 let TP_SESS = (() => { try { const s = JSON.parse(localStorage.getItem(TP_SESSION_KEY) || 'null'); return s && s.id ? s : null } catch (e) { return null } })()
@@ -263,7 +264,7 @@ function tpRedo() {
 }
 
 /* ---------- Tindakan data ---------- */
-function tpSaveForm(form) {
+async function tpSaveForm(form) {
   const col = form.dataset.col, id = form.dataset.id || null, mode = form.dataset.mode
   if (mode === 'PIC' && !tpCan(TP_EDIT_CAP[col])) return toast('Jabatan Anda tidak punya akses untuk mengubah data ini.')
   if (mode === 'PIC' && tpIsPicSubmissionLocked()) return toast(tpPlannerWindowState().reason || 'Pengisian sedang dikunci oleh batas waktu.')
@@ -275,6 +276,36 @@ function tpSaveForm(form) {
     if (!el) continue
     v[f.k] = f.t === 'num' ? Math.max(0, Number(el.value) || 0) : String(el.value || '').trim()
   }
+
+  let uploadedRes = null
+  const mediaInput = mode === 'PIC' ? form.elements.mediaFile : null
+  const mediaFile = mediaInput && mediaInput.files && mediaInput.files[0]
+  if (mediaFile && typeof tpUploadFileToServer === 'function') {
+    const submitBtn = form.querySelector('button[type="submit"]')
+    const prevHtml = submitBtn ? submitBtn.innerHTML : ''
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Mengunggah...' }
+    uploadedRes = await tpUploadFileToServer(mediaFile)
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = prevHtml }
+    if (!uploadedRes.ok) return toast(uploadedRes.error || 'Gagal mengunggah berkas media.')
+    v.mediaUrl = uploadedRes.url
+    v.mediaName = uploadedRes.fileName
+    v.mediaType = uploadedRes.mimeType
+    v.mediaSize = uploadedRes.size
+    if (col === 'postMetrics' && uploadedRes.durationSec > 0) v.mediaDurationSec = uploadedRes.durationSec
+    if (col === 'scheduledPosts') {
+      v.material = {
+        name: uploadedRes.fileName,
+        type: uploadedRes.mimeType,
+        size: uploadedRes.size,
+        url: uploadedRes.url,
+        thumb: uploadedRes.thumb || undefined,
+      }
+    }
+  }
+
+  let savedId = id
+  let savedBrand = v.brand || (tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0])
+  let savedTitle = v.title || v.productName || v.platform || TP_LABEL[col] || 'Media'
   if (col === 'brandFollowers') {
     const ex = TP.brandFollowers.find((x) => x.brand === v.brand && x.month === v.month)
     if (ex) ex.followers = v.followers
@@ -285,16 +316,44 @@ function tpSaveForm(form) {
     if (!item || item.isLocked) return toast('Laporan ini sudah dikunci dan tidak bisa diubah.')
     const before = tpClone(item)
     Object.assign(item, v)
+    savedId = item.id
+    savedBrand = item.brand || savedBrand
+    savedTitle = item.title || item.productName || item.platform || savedTitle
     tpRecord(col, before, item, 'Ubah ' + TP_LABEL[col])
     tpLog(tpActorTag(), 'UBAH DATA', (mode === 'PIC' ? 'Memperbarui ' : 'Mengisi arahan untuk ') + TP_LABEL[col] + ' (' + tpJobTag() + ').')
   } else {
-    const item = { id: TP_PREFIX[col] + Date.now().toString(36), owner: TP_SESS ? TP_SESS.id : 'manajer', ...TP_DEFAULT[col], ...v, isLocked: false, isDeleted: false }
+    const newId = TP_PREFIX[col] + Date.now().toString(36)
+    const item = { id: newId, owner: TP_SESS ? TP_SESS.id : 'manajer', ...TP_DEFAULT[col], ...v, isLocked: false, isDeleted: false }
     if (col === 'postMetrics') item.platform = item.platform || 'Instagram'
     if (col === 'scheduledPosts' && !item.brand && tpScope() !== 'ALL') item.brand = tpScope()
     TP[col].push(item)
+    savedId = item.id
+    savedBrand = item.brand || savedBrand
+    savedTitle = item.title || item.productName || item.platform || savedTitle
     tpRecord(col, null, item, 'Tambah ' + TP_LABEL[col])
     tpLog('PIC', 'TAMBAH DATA', 'Menambahkan ' + TP_LABEL[col] + ' (' + tpJobTag() + ').')
   }
+
+  if (uploadedRes && uploadedRes.ok && typeof tpRegisterUploadedRecord === 'function') {
+    const upCat = String(uploadedRes.mimeType || '').startsWith('video/')
+      ? 'video'
+      : String(uploadedRes.mimeType || '') === 'application/pdf'
+        ? 'dokumen'
+        : col === 'liveSessions'
+          ? 'bukti_live'
+          : col === 'kolCampaigns'
+            ? 'bukti_kol'
+            : 'poster'
+    tpRegisterUploadedRecord({
+      title: savedTitle,
+      category: upCat,
+      brand: savedBrand,
+      uploadRes: uploadedRes,
+      targetModule: col,
+      targetId: savedId || '',
+    })
+  }
+
   tpSave(); tpCloseOverlay(true); tpRefresh(); toast('Perubahan tersimpan.')
 }
 function tpAskDelete(col, id) {
@@ -628,9 +687,18 @@ function tpOpenForm(col, id, defaults) {
     : col === 'scheduledPosts'
       ? 'Isi tanggal, jam, jenis unggahan, status, dan catatan agar Direktur serta Manajer Operasional dapat membaca alasan atau rincian jadwal Anda.'
       : 'Isi dengan lengkap. Setelah klien menyetujui, laporan dikunci dan tidak bisa diubah.'
+  const showMediaInput = mode === 'PIC' && ['postMetrics', 'liveSessions', 'kolCampaigns', 'scheduledPosts'].includes(col)
+  const existingChip = showMediaInput && item && typeof tpRenderMediaChip === 'function' ? tpRenderMediaChip(item) : ''
+  const mediaHtml = showMediaInput
+    ? `<div class="tp-field"><label for="f-media-file">Lampiran Media (Video / Poster / Foto / PDF · maks 25 MB)</label>
+        ${existingChip ? `<div style="margin-bottom:.4rem">${existingChip}</div>` : ''}
+        <input id="f-media-file" name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf" class="tp-input">
+        <p class="tp-hint">Opsional. Berkas akan diunggah ke server portal &amp; terhubung ke entri ini.</p></div>`
+    : ''
   tpOpen(`${tpWho(mode === 'CLIENT' ? 'CLIENT' : 'PIC')}<h2 id="tp-ov-title">${title}</h2><p class="tp-hint" style="margin-bottom:1rem">${sub}</p>
     <form class="tp-form" data-tp-form="crud" data-col="${col}" data-id="${id || ''}" data-mode="${mode}">
       ${spec.map((f) => tpFieldHtml(f, item, defaults)).join('')}
+      ${mediaHtml}
       <div class="tp-form-actions">
         <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
         <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan</button>
@@ -1454,6 +1522,9 @@ function tpGsheetsImportPortal(kind) {
 window.addEventListener('gws-change', () => {
   if (TP_SESS && TP_UI.tab === 'kalender') tpRefresh()
 })
+window.addEventListener('fbdb-change', () => {
+  if (TP_SESS && TP_UI.tab === 'pengaturan') tpRefresh()
+})
 
 /* ---------- Pengaturan Batas Waktu, Link Doc/PDF Planner & Bagikan ke Klien ---------- */
 function tpOpenPlannerCfgModal() {
@@ -1533,9 +1604,12 @@ function tpOpenPlannerLinkModal(linkId) {
         <div class="tp-field"><label for="pl-brand">Untuk brand</label>
           <select id="pl-brand" name="brand"><option value="ALL" ${brandCur === 'ALL' ? 'selected' : ''}>Semua brand</option>${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${brandCur === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
       </div>
+      <div class="tp-field"><label for="pl-file">Unggah File PDF / Poster Langsung (opsional · maks 25 MB)</label>
+        <input id="pl-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" data-tp-plfile class="tp-input">
+        <p id="pl-file-status" class="tp-hint">Pilih berkas PDF atau poster untuk mengunggah ke server &amp; mengisi tautan di bawah secara otomatis.</p></div>
       <div class="tp-field"><label for="pl-url">Tautan (URL Doc / PDF) <span class="tp-req">(wajib)</span></label>
-        <input id="pl-url" name="url" type="text" required value="${esc(item ? item.url : '')}" placeholder="https://drive.google.com/... atau https://docs.google.com/...">
-        <p class="tp-hint">Gunakan alamat tautan lengkap dengan http:// atau https://.</p></div>
+        <input id="pl-url" name="url" type="text" required value="${esc(item ? item.url : '')}" placeholder="https://drive.google.com/... atau /uploads/...">
+        <p class="tp-hint">Gunakan alamat http://, https://, atau hasil unggahan berkas langsung.</p></div>
       <div class="tp-field"><label for="pl-note">Catatan singkat (opsional)</label>
         <textarea id="pl-note" name="note" rows="2" placeholder="Contoh: Panduan konten &amp; jadwal revisi terbaru dari manajemen.">${esc(item ? item.note : '')}</textarea></div>
       <div class="tp-form-actions">
@@ -1551,10 +1625,11 @@ function tpSavePlannerLink(form) {
   const title = String(form.elements.title.value || '').trim()
   const kind = String(form.elements.kind.value || 'PDF').trim()
   const brand = String(form.elements.brand.value || 'ALL').trim()
-  const url = tpSafeUrl(form.elements.url.value)
+  const rawUrl = String(form.elements.url.value || '').trim()
+  const url = /^\/uploads\/[a-zA-Z0-9._\-]+$/.test(rawUrl) ? rawUrl : tpSafeUrl(rawUrl)
   const note = String(form.elements.note.value || '').trim()
   if (!title) return toast('Judul dokumen wajib diisi.')
-  if (!url) return toast('Tautan tidak valid. Pastikan alamat URL menggunakan http:// atau https://.')
+  if (!url) return toast('Tautan tidak valid. Gunakan URL http://, https://, atau unggah berkas PDF/gambar.')
   const cfg = tpPlannerCfg()
   if (id) {
     const it = cfg.links.find((x) => x.id === id)
@@ -2193,6 +2268,26 @@ const TP_ACTS = {
   'gws-signin': () => tpGwsHandleSignIn(),
   'gws-signin-modal': () => tpGwsHandleSignIn(),
   'gws-signout': () => tpGwsHandleSignOut(),
+  'fb-pull': async () => {
+    if (!window.FBDB) return toast('Layanan database cloud belum siap.')
+    try {
+      await window.FBDB.syncFromCloud()
+      toast('Data portal berhasil dimuat dari database cloud.')
+      tpRefresh()
+    } catch (e) {
+      toast((e && e.message) || 'Gagal memuat data dari database cloud.')
+    }
+  },
+  'fb-push': async () => {
+    if (!window.FBDB) return toast('Layanan database cloud belum siap.')
+    try {
+      const n = await window.FBDB.pushWorkspaceToCloud('all')
+      toast(n > 0 ? `Berhasil menyinkronkan ${n} dokumen ke database cloud.` : 'Semua data portal sudah mutakhir di database cloud.')
+      tpRefresh()
+    } catch (e) {
+      toast((e && e.message) || 'Gagal menyimpan data ke database cloud.')
+    }
+  },
   'gcal-sync': () => { tpGcalEnsureMonth(TP_UI.calMonth, true).then(() => toast('Google Calendar diperbarui.')).catch((e) => toast((e && e.message) || 'Gagal memuat Google Calendar.')) },
   'gcal-new': (el) => tpOpenGcalForm({ date: el.dataset.day || TP_UI.calDay || tpIso(new Date()) }),
   'gcal-edit': (el) => { const ev = window.GWS && GWS.calCache.items.find((x) => x.id === el.dataset.id); tpOpenGcalForm(ev || { id: el.dataset.id }) },
@@ -2246,6 +2341,7 @@ document.addEventListener('change', (e) => {
     if (k === 'platform') TP_UI.platform = t.value
     if (k === 'product') { TP_UI.product = t.value; TP_UI.kolSlide = 0 }
     if (k === 'dType') TP_UI.dType = t.value
+    if (k === 'upCat') TP_UI.upCat = t.value
     if (k === 'kolStatus' || k === 'kolPrio' || k === 'kolKreator') { TP_UI[k] = t.value; TP_UI.kolSlide = 0 }
     if (k === 'log') TP_UI.logRole = t.value
     tpRefresh()
@@ -2253,6 +2349,37 @@ document.addEventListener('change', (e) => {
     tpImportFile(t)
   } else if (t.matches('[data-tp-file]')) {
     tpReadFile(t)
+  } else if (t.matches('[data-tp-plfile]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file || typeof tpUploadFileToServer !== 'function') return
+    const st = document.getElementById('pl-file-status')
+    if (st) st.textContent = `Mengunggah "${file.name}"...`
+    tpUploadFileToServer(file).then((up) => {
+      if (!up.ok) {
+        if (st) st.textContent = up.error || 'Gagal mengunggah berkas.'
+        return toast(up.error || 'Gagal mengunggah berkas.')
+      }
+      const uEl = document.getElementById('pl-url')
+      const tEl = document.getElementById('pl-title')
+      const kEl = document.getElementById('pl-kind')
+      const bEl = document.getElementById('pl-brand')
+      if (uEl) uEl.value = up.url
+      if (tEl && !tEl.value.trim()) tEl.value = file.name.replace(/\.[^.]+$/, '')
+      if (kEl && up.mimeType === 'application/pdf') kEl.value = 'PDF'
+      if (st) st.textContent = `Berkas terunggah (${up.fileName}). Klik simpan untuk menambahkan ke planner.`
+      if (typeof tpRegisterUploadedRecord === 'function') {
+        tpRegisterUploadedRecord({
+          title: (tEl && tEl.value.trim()) || file.name,
+          category: 'dokumen',
+          brand: (bEl && bEl.value) || 'ALL',
+          uploadRes: up,
+          targetModule: 'planner',
+        })
+        tpSave()
+      }
+      toast(`Berkas "${up.fileName}" siap ditambahkan.`)
+    })
   } else if (t.matches('[data-gs-bind]')) {
     const b = t.dataset.gsBind
     if (b === 'exp-mode' && TP_UI.gsExp) { TP_UI.gsExp.mode = t.value; tpRenderGSheetsExport() }

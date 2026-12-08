@@ -158,8 +158,17 @@ function extLoad() {
   try { const d = JSON.parse(localStorage.getItem(EXT_KEY) || 'null'); if (d && d.v === 1) return extEnsureStore(d) } catch (e) { /* data rusak: mulai baru */ }
   return extDefault()
 }
-let EXT = extLoad()
-function extSave() { try { localStorage.setItem(EXT_KEY, JSON.stringify(EXT)) } catch (e) { toast('Penyimpanan browser penuh.') } }
+var EXT = extLoad()
+function extSave() {
+  try {
+    localStorage.setItem(EXT_KEY, JSON.stringify(EXT))
+    if (typeof window !== 'undefined' && window.FBDB && typeof window.FBDB.queueSync === 'function') {
+      window.FBDB.queueSync('ext')
+    }
+  } catch (e) {
+    toast('Penyimpanan browser penuh.')
+  }
+}
 const EXT_UI = { from: '', to: '', fst: 'ALL', pay: 'daftar', letter: 'penawaran', dupMode: 'lewati', dupOk: false, imp: null, periode: '', calc: null, open: null, dsJenis: 'rekomendasi', selectedClient: 'Alto', empTab: 'daftar', empSearch: '' }
 
 /* ---------- Peran ---------- */

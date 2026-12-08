@@ -1,4 +1,6 @@
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
@@ -7,6 +9,101 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const MODEL_ID = 'gemini-4-hydrogen';
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const ALLOWED_UPLOAD_MIMES = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'application/pdf': '.pdf',
+};
+const EXT_TO_ALLOWED_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.pdf': 'application/pdf',
+};
+
+app.use('/uploads', express.static(UPLOADS_DIR, {
+  dotfiles: 'ignore',
+  setHeaders: (res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+  },
+}));
+
+app.post(
+  '/api/uploads',
+  express.raw({
+    type: ['image/*', 'video/*', 'application/pdf', 'application/octet-stream'],
+    limit: '25mb',
+  }),
+  (req, res) => {
+    try {
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) {
+        return res.status(400).json({ error: 'Berkas kosong atau tidak terbaca.' });
+      }
+      if (buf.length > 25 * 1024 * 1024) {
+        return res.status(413).json({ error: 'Ukuran berkas melebihi batas maksimal 25 MB.' });
+      }
+      const rawNameHeader = String(req.headers['x-file-name'] || 'upload').trim();
+      let decodedName = rawNameHeader;
+      try { decodedName = decodeURIComponent(rawNameHeader); } catch { /* keep raw */ }
+      const safeName = decodedName.replace(/[^A-Za-z0-9._\- ()]+/g, '_').slice(0, 180) || 'upload';
+      const origExt = path.extname(safeName).toLowerCase();
+
+      const hdrType = String(req.headers['x-file-type'] || req.headers['content-type'] || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+
+      let mimeType = ALLOWED_UPLOAD_MIMES[hdrType] ? hdrType : '';
+      if (!mimeType && hdrType === 'application/octet-stream' && EXT_TO_ALLOWED_MIME[origExt]) {
+        mimeType = EXT_TO_ALLOWED_MIME[origExt];
+      }
+      if (!mimeType) {
+        return res.status(415).json({
+          error: 'Format berkas tidak didukung. Gunakan JPG, PNG, WEBP, GIF, MP4, WEBM, MOV, atau PDF.',
+        });
+      }
+
+      const ext = ALLOWED_UPLOAD_MIMES[mimeType];
+      const storedName = `up-${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+      const targetPath = path.join(UPLOADS_DIR, storedName);
+      fs.writeFileSync(targetPath, buf);
+
+      return res.status(201).json({
+        ok: true,
+        id: storedName,
+        url: `/uploads/${storedName}`,
+        fileName: safeName,
+        mimeType,
+        size: buf.length,
+      });
+    } catch (err) {
+      console.warn('[Upload]', err && err.message);
+      return res.status(500).json({ error: 'Gagal menyimpan berkas yang diunggah.' });
+    }
+  }
+);
+
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Ukuran berkas melebihi batas 25 MB.' });
+  }
+  return next(err);
+});
 
 app.use(express.json({ limit: '1mb' }));
 
