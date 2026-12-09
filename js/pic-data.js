@@ -12,11 +12,11 @@ const fmtDT = (t) => new Date(t).toLocaleString('id-ID', { timeZone: 'Asia/Jakar
 const FMT = { int: (v) => nf.format(Math.round(v)), rate: (v) => `${pDec(v)}%`, rp: (v) => rpFull(v), d1: (v) => pDec(v, 1) }
 const CALC = {
   portofolio: {
-    agg: 'Nilai tiap periode adalah jumlah seluruh baris pada periode itu (untuk brand terpilih, atau semua brand).',
+    agg: 'Nilai tiap periode adalah jumlah seluruh baris pada periode itu (untuk klien terpilih, atau semua klien).',
     cols: [['views', 'Views', 'int'], ['reach', 'Jangkauan', 'int'], ['visits', 'Kunjungan Profil', 'int'], ['followers', 'Follower Baru', 'int']],
   },
   performa: {
-    agg: 'Follower dijumlahkan antar brand. Engagement Rate dan Konversi memakai rata-rata sederhana antar brand pada periode itu.',
+    agg: 'Follower dijumlahkan antar klien. Engagement Rate dan Konversi memakai rata-rata sederhana antar klien pada periode itu.',
     cols: [['followers', 'Follower', 'int'], ['er', 'Engagement Rate', 'rate'], ['conv', 'Konversi', 'rate']],
   },
   live: {
@@ -29,19 +29,18 @@ const CALC = {
 const showVal = (c, v) => (c.type === 'int' ? nf.format(v) : c.type === 'dec' ? pDec(v) : esc(v))
 const plainVal = (c, v) => (c.type === 'int' ? nf.format(v) : c.type === 'dec' ? pDec(v) : String(v))
 const inputVal = (c, v) => (c.type === 'dec' ? pDec(v) : String(v))
-const rowLabel = (kind, r) => `${r[PIC[kind].whoKey]} - ${kind === 'live' ? r.date : r.period}`
+const rowLabel = (kind, r) => `${r[PIC[kind].whoKey]} · ${kind === 'live' ? r.date : r.period}`
 const snapshot = (kind, r) => PIC[kind].cols.map((c) => `${c.label}: ${plainVal(c, r[c.k])}`).join(', ')
 
 function writable(kind) {
   if (!picStore[kind]) {
-    const rows = sampleRows(kind).map((r) => ({ ...r }))
-    picStore[kind] = { rows, nextId: rows.length + 1, source: { type: 'sample' }, log: [] }
+    picStore[kind] = { rows: [], orig: [], nextId: 1, source: { type: 'empty' }, log: [] }
   }
   return picStore[kind]
 }
 
 function logAdd(w, e) {
-  w.log.push({ t: Date.now(), by: account ? account.name : '-', ...e })
+  w.log.push({ t: Date.now(), by: account ? account.name : 'Tim Portal', ...e })
   if (w.log.length > LOG_MAX) {
     w.trimmed = (w.trimmed || 0) + w.log.length - LOG_MAX
     w.log.splice(0, w.log.length - LOG_MAX)
@@ -104,12 +103,12 @@ function provHtml(kind) {
   const s = ds.source
   const sc = PIC[kind]
   const d = diffSummary(kind)
-  const sample = s.type === 'sample'
+  const isEmptySrc = s.type === 'empty' || s.type === 'sample'
   const tile = (label, val, sub = '') => `<div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"><p class="text-xs font-bold text-slate-500">${label}</p><p class="mt-0.5 break-words font-bold text-ink">${val}</p>${sub ? `<p class="text-xs text-slate-500">${sub}</p>` : ''}</div>`
   const periods = uniqSorted(ds.rows.map((r) => r.period)).length
   const ents = new Set(ds.rows.map((r) => r[sc.whoKey])).size
   const skips = s.skips || []
-  const skipHtml = !sample && s.skipped
+  const skipHtml = !isEmptySrc && s.skipped
     ? `<details class="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
         <summary class="cursor-pointer font-bold">${nf.format(s.skipped)} baris dilewati saat membaca file (klik untuk melihat alasannya)</summary>
         <ul class="mt-2 list-disc space-y-1 pl-5">${skips.map((x) => `<li>Baris ${x.row}: ${esc(x.why)}</li>`).join('')}${s.skipped > skips.length ? `<li>...dan ${s.skipped - skips.length} baris lainnya</li>` : ''}</ul>
@@ -118,8 +117,8 @@ function provHtml(kind) {
     : ''
   return `
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      ${tile('Sumber data', sample ? 'Data contoh (ilustrasi)' : esc(s.name), sample ? 'Dibuat otomatis oleh sistem' : `Diunggah ${esc(s.at)} oleh ${esc(s.by || '-')}`)}
-      ${tile('Baris data', `${nf.format(ds.rows.length)} baris`, sample ? '' : `${nf.format(s.count)} terbaca dari file, ${nf.format(s.skipped || 0)} dilewati`)}
+      ${tile('Sumber data', isEmptySrc ? 'Belum ada file diunggah' : esc(s.name || 'Input manual'), isEmptySrc ? 'Tambahkan manual atau impor file' : `Diunggah ${esc(s.at || 'dari portal')} oleh ${esc(s.by || 'Tim Portal')}`)}
+      ${tile('Baris data', `${nf.format(ds.rows.length)} baris`, isEmptySrc ? '' : `${nf.format(s.count || ds.rows.length)} terbaca dari file, ${nf.format(s.skipped || 0)} dilewati`)}
       ${tile('Cakupan', `${ents} ${sc.whoLabel}, ${periods} periode`)}
       ${tile('Perubahan dari sumber', d.total ? `${d.total} perubahan` : 'Tidak ada', d.total ? `${d.cells} sel diubah, ${d.added} baris ditambah, ${d.deleted} baris dihapus` : 'Data sama dengan sumber')}
     </div>${skipHtml}`
@@ -167,7 +166,7 @@ function rowsHtml(kind) {
     </table>
   </div>
   <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
-    <span>Menampilkan ${nf.format(from + 1)}-${nf.format(from + slice.length)} dari ${nf.format(all.length)} baris. <span class="inline-block size-3 rounded bg-amber-50 align-middle ring-1 ring-amber-200"></span> nilai diubah, <span class="inline-block size-3 rounded bg-mist align-middle ring-1 ring-blue-200"></span> baris baru.</span>
+    <span>Menampilkan ${nf.format(from + 1)} s.d. ${nf.format(from + slice.length)} dari ${nf.format(all.length)} baris. <span class="inline-block size-3 rounded bg-amber-50 align-middle ring-1 ring-amber-200"></span> nilai diubah, <span class="inline-block size-3 rounded bg-mist align-middle ring-1 ring-blue-200"></span> baris baru.</span>
     <span class="flex items-center gap-2">
       <button type="button" data-act="pic-page" data-d="-1" ${st.page === 0 ? 'disabled' : ''} aria-label="Halaman sebelumnya" class="grid size-9 place-items-center rounded-lg border border-slate-300 text-ink transition hover:bg-slate-100 disabled:opacity-40">${ic('ChevronLeft', 16)}</button>
       <span class="font-bold tabular-nums text-ink">${st.page + 1} / ${pages}</span>
@@ -179,9 +178,8 @@ function rowsHtml(kind) {
 function dataTabHtml(kind) {
   const st = S.pic[kind]
   const sc = PIC[kind]
-  const sample = picDataset(kind).source.type === 'sample'
   const note = st.edit
-    ? `<p class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600"><span class="mt-0.5 shrink-0 text-navy">${ic('Info', 18)}</span><span><b class="text-ink">Mode Edit aktif.</b> Ubah nilai langsung di tabel (tekan Enter atau pindah kolom untuk menyimpan). Setiap perubahan langsung menghitung ulang analisis dan dicatat di Riwayat.${sample ? ' Anda sedang mengedit <b>data contoh</b>.' : ''}</span></p>`
+    ? `<p class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600"><span class="mt-0.5 shrink-0 text-navy">${ic('Info', 18)}</span><span><b class="text-ink">Mode Edit aktif.</b> Ubah nilai langsung di tabel (tekan Enter atau pindah kolom untuk menyimpan). Setiap perubahan langsung menghitung ulang analisis dan dicatat di Riwayat.</span></p>`
     : `<p class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600"><span class="mt-0.5 shrink-0 text-navy">${ic('Info', 18)}</span><span>Tabel ini adalah data persis yang dipakai untuk semua angka dan grafik di atas. Aktifkan <b class="text-ink">Mode Edit</b> untuk mengoreksi.</span></p>`
   return `
   ${note}
@@ -221,22 +219,22 @@ function entityHtml(kind, A) {
   let head
   let body
   if (kind === 'performa') {
-    head = ['Brand', 'Follower', 'Engagement Rate', 'Konversi', 'Skor Peningkatan (rata-rata ketiganya)']
+    head = ['Klien', 'Follower', 'Engagement Rate', 'Konversi', 'Skor Peningkatan (rata-rata ketiganya)']
     body = rows.map((r) => {
       const g = [r.gr.followers, r.gr.er, r.gr.conv]
       const v = g.filter((x) => x != null)
-      return [esc(r.name), ...g.map((x) => fmtPct(x, 1)), v.length ? `<code>(${v.map((x) => pDec(x, 1)).join(' + ')}) / ${v.length} = ${fmtPct(r.score, 2)}</code>` : '-']
+      return [esc(r.name), ...g.map((x) => fmtPct(x, 1)), v.length ? `<code>(${v.map((x) => pDec(x, 1)).join(' + ')}) / ${v.length} = ${fmtPct(r.score, 2)}</code>` : 'Belum tersedia']
     })
     return plainTable(head, body, -1)
   }
   const live = kind === 'live'
   const fm = live ? FMT.d1 : FMT.int
-  head = [sc.whoLabel === 'talent' ? 'Talent' : 'Brand', 'Periode awal - akhir', live ? 'Pesanan/sesi awal' : 'Views awal', live ? 'Pesanan/sesi akhir' : 'Views akhir', 'Perhitungan']
+  head = [sc.whoLabel === 'talent' ? 'Talent' : 'Klien', 'Periode awal hingga akhir', live ? 'Pesanan/sesi awal' : 'Views awal', live ? 'Pesanan/sesi akhir' : 'Views akhir', 'Perhitungan']
   body = rows.map((r) => [
     esc(r.name),
-    r.growth == null ? 'hanya 1 periode' : `${monthLabel(r.pa)} - ${monthLabel(r.pb)}`,
+    r.growth == null ? 'hanya 1 periode' : `${monthLabel(r.pa)} hingga ${monthLabel(r.pb)}`,
     fm(r.a), fm(r.b),
-    r.growth == null ? '-' : `<code>(${fm(r.b)} - ${fm(r.a)}) / ${fm(r.a)} x 100 = ${fmtPct(r.growth, 2)}</code>`,
+    r.growth == null ? 'Belum tersedia' : `<code>(${fm(r.b)} - ${fm(r.a)}) / ${fm(r.a)} x 100 = ${fmtPct(r.growth, 2)}</code>`,
   ])
   return plainTable(head, body, 2)
 }
@@ -254,7 +252,7 @@ function calcTabHtml(kind) {
   const f = A.series[0]
   const l = A.series[A.series.length - 1]
   const two = A.series.length > 1
-  const chips = [['Filter', st.who === 'all' ? sc.whoAll : esc(st.who)], ['Periode', `${f.label} - ${l.label} (${A.series.length} periode)`], ['Baris dipakai', `${nf.format(scopeCount(kind, ds.rows, st))} dari ${nf.format(ds.rows.length)} baris`]]
+  const chips = [['Filter', st.who === 'all' ? sc.whoAll : esc(st.who)], ['Periode', `${f.label} hingga ${l.label} (${A.series.length} periode)`], ['Baris dipakai', `${nf.format(scopeCount(kind, ds.rows, st))} dari ${nf.format(ds.rows.length)} baris`]]
   const metric = spec.cols.map(([k, label, fk]) => {
     const fm = FMT[fk]
     const a = f[k]
@@ -263,7 +261,7 @@ function calcTabHtml(kind) {
     const o = o0 ? pPct(o0.series[o0.series.length - 1][k], o0.series[0][k]) : null
     const formula = p == null ? (two ? 'Nilai awal 0, peningkatan tidak dapat dihitung' : 'Perlu minimal 2 periode') : `<code>(${fm(b)} - ${fm(a)}) / ${fm(a)} x 100 = ${fmtPct(p, 2)}</code>${fk === 'rate' ? `<div class="text-xs text-deep/60">Selisih: ${b - a >= 0 ? '+' : '-'}${pDec(Math.abs(b - a))} poin persentase</div>` : ''}`
     const row = [label, fm(a), fm(b), formula, gCell(p)]
-    if (changed) row.push(o0 ? gCell(o, p == null || o == null ? '' : `beda ${p - o >= 0 ? '+' : '-'}${pDec(Math.abs(p - o))} poin`) : '-')
+    if (changed) row.push(o0 ? gCell(o, p == null || o == null ? '' : `beda ${p - o >= 0 ? '+' : '-'}${pDec(Math.abs(p - o))} poin`) : 'Belum tersedia')
     return row
   })
   const mHead = ['Metrik', `Awal (${f.label})`, `Akhir (${l.label})`, 'Perhitungan', 'Peningkatan', ...(changed ? ['Dengan data asli'] : [])]
@@ -359,7 +357,7 @@ function buildPicSheets(kind) {
   const d = diffSummary(kind)
   const f = A.series[0]
   const l = A.series[A.series.length - 1]
-  const calc = [['Perhitungan peningkatan', `${sc.title} - filter: ${st.who === 'all' ? sc.whoAll : st.who}`], [], ['Metrik', f ? `Awal (${f.label})` : 'Awal', l ? `Akhir (${l.label})` : 'Akhir', 'Peningkatan (%)', 'Rumus']]
+  const calc = [['Perhitungan peningkatan', `${sc.title} · filter: ${st.who === 'all' ? sc.whoAll : st.who}`], [], ['Metrik', f ? `Awal (${f.label})` : 'Awal', l ? `Akhir (${l.label})` : 'Akhir', 'Peningkatan (%)', 'Rumus']]
   if (f) {
     spec.cols.forEach(([k, name]) => {
       const p = A.two ? pPct(l[k], f[k]) : null
@@ -374,10 +372,10 @@ function buildPicSheets(kind) {
     ['Perhitungan', calc, [26, 18, 18, 18, 30]],
     ['Riwayat', [['Waktu (WIB)', 'Oleh', 'Aksi', 'Baris', 'Kolom', 'Sebelum', 'Sesudah'], ...ds.log.map((e) => [fmtDT(e.t), e.by, names[e.a] || e.a, e.label || '', e.k || '', e.from || '', e.to || ''])], [22, 20, 18, 30, 20, 24, 24]],
     ['Ringkasan', [
-      ['Analisis', sc.title], ['Sumber data', s.type === 'sample' ? 'Data contoh (ilustrasi)' : s.name], ['Diunggah', s.type === 'sample' ? '-' : `${s.at} oleh ${s.by || '-'}`],
+      ['Analisis', sc.title], ['Sumber data', (s.type === 'empty' || s.type === 'sample') ? 'Belum ada file diunggah' : s.name], ['Diunggah', (s.type === 'empty' || s.type === 'sample') ? 'Belum diunggah' : `${s.at || 'Portal'} oleh ${s.by || 'Tim Portal'}`],
       ['Baris saat ini', ds.rows.length], ['Baris dilewati saat membaca file', s.skipped || 0],
       ['Perubahan dari sumber', `${d.total} (${d.cells} sel diubah, ${d.added} baris ditambah, ${d.deleted} baris dihapus)`],
-      ['Rumus peningkatan', sc.formula], ['Diekspor oleh', account ? (account.jabatan && account.jabatan !== account.name ? `${account.name} (${account.jabatan})` : account.name) : '-'], ['Diekspor pada', wib()],
+      ['Rumus peningkatan', sc.formula], ['Diekspor oleh', account ? (account.jabatan && account.jabatan !== account.name ? `${account.name} (${account.jabatan})` : account.name) : 'Tim Portal'], ['Diekspor pada', wib()],
     ], [34, 90]],
   ]
 }
@@ -449,7 +447,6 @@ Object.assign(picActions, {
     const kind = picKind()
     if (!kind) return
     gotoTab(kind, el.dataset.id)
-    $('#pic-data').scrollIntoView({ behavior: smooth, block: 'start' })
   },
   'pic-edit-toggle': () => {
     const kind = picKind()
@@ -547,12 +544,12 @@ Object.assign(picActions, {
   'pic-reset': () => {
     const kind = picKind()
     if (!kind) return
-    picConfirm('Hapus data ini?', 'Data yang diunggah beserta riwayat perubahannya akan dihapus dan tampilan kembali ke data contoh. Unduh Excel dulu bila perlu.', 'Hapus', () => {
+    picConfirm('Hapus data ini?', 'Data yang diunggah beserta riwayat perubahannya akan dihapus hingga daftar kosong kembali. Unduh Excel dulu bila perlu.', 'Hapus', () => {
       delete picStore[kind]
       savePicStore()
       Object.assign(S.pic[kind], { edit: false, undo: [], q: '', page: 0, tab: 'data' })
       refreshPic(kind)
-      setStatus('ok', 'Data dihapus. Menampilkan data contoh.')
+      setStatus('ok', 'Data dihapus.')
     })
   },
   'pic-confirm-yes': () => {

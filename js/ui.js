@@ -241,14 +241,5 @@ function drawFooter() {
         <p class="flex items-center gap-2.5">${ic('MapPin', 15, 'shrink-0 text-[#38BDF8]')} <span>Mojokerto · Surabaya · Malang</span></p>
       </div>
     </div>
-    <div class="mx-auto max-w-[1200px] px-6 pb-10">
-      <div class="flex flex-col gap-4 rounded-xl border border-white/15 bg-white/5 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p class="font-display text-base font-bold text-white">Portal Transparansi &amp; Dashboard PIC</p>
-          <p class="mt-0.5 text-sm text-slate-300">Pilih peran untuk masuk ke dashboard klien atau beberapa PIC Muda Group.</p>
-        </div>
-        <a href="#/peran" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Pilih Peran ${ic('ArrowRight', 16)}</a>
-      </div>
-    </div>
     <p class="border-t border-white/10 py-5 text-center text-xs text-slate-400">&copy; 2026 Muda Group. Hak cipta dilindungi.</p>`
 }

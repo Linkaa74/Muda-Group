@@ -6,7 +6,7 @@ const pSum = (xs, k) => xs.reduce((a, c) => a + (c[k] || 0), 0)
 const pMean = (xs, k) => (xs.length ? pSum(xs, k) / xs.length : 0)
 const pPct = (b, a) => (a > 0 && isFinite(a) && isFinite(b) ? ((b - a) / a) * 100 : null)
 const pDec = (n, d = 2) => Number(n).toFixed(d).replace('.', ',')
-const fmtPct = (p, d = 1) => (p == null ? '-' : `${p >= 0 ? '+' : '-'}${pDec(Math.abs(p), d)}%`)
+const fmtPct = (p, d = 1) => (p == null ? 'Belum ada' : `${p >= 0 ? '+' : '-'}${pDec(Math.abs(p), d)}%`)
 const rpFull = (n) => `Rp ${nf.format(Math.round(n))}`
 const rpShort = (n) => `Rp ${compact(Math.round(n))}`
 const uniqSorted = (xs) => [...new Set(xs)].sort()
@@ -87,63 +87,33 @@ const DEC = 'Desimal (2 angka di belakang koma)'
 
 const PIC = {
   portofolio: {
-    slug: 'portofolio', icon: 'BarChart3', file: 'cakupan-portofolio', whoKey: 'brand', whoLabel: 'brand', whoAll: 'Semua brand',
+    slug: 'portofolio', icon: 'BarChart3', file: 'cakupan-portofolio', whoKey: 'brand', whoLabel: 'klien', whoAll: 'Semua klien',
     title: 'Cakupan Data Portofolio',
-    desc: 'Ringkasan views, jangkauan, kunjungan profil, dan follower baru seluruh brand dalam portofolio, lengkap dengan kontribusi tiap brand.',
+    desc: 'Ringkasan views, jangkauan, kunjungan profil, dan follower baru seluruh klien dalam portofolio, lengkap dengan kontribusi tiap klien.',
     resultTitle: 'Cakupan & Peningkatan Portofolio',
-    formula: 'Peningkatan (%) = (nilai periode terakhir - nilai periode pertama) / nilai periode pertama x 100. Jika satu brand punya beberapa baris pada periode yang sama, angkanya dijumlahkan.',
+    formula: 'Peningkatan (%) = (nilai periode terakhir - nilai periode pertama) / nilai periode pertama x 100. Jika satu klien punya beberapa baris pada periode yang sama, angkanya dijumlahkan.',
     cols: [
-      { k: 'brand', label: 'Brand', type: 'text', req: true, alias: ['klien', 'client', 'namabrand'], typeLabel: TXT, rule: 'Nama brand, tulis konsisten', ex: 'Milkypedia' },
+      { k: 'brand', label: 'Klien', type: 'text', req: true, alias: ['brand', 'namabrand', 'klien', 'client'], typeLabel: TXT, rule: 'Nama klien, tulis konsisten', ex: 'Milkypedia' },
       { k: 'period', label: 'Periode', type: 'period', req: true, alias: ['bulan', 'period', 'month'], typeLabel: 'Teks YYYY-MM', rule: 'Tahun-bulan. Format sel Excel: Text', ex: '2026-01' },
       { k: 'views', label: 'Views', type: 'int', req: true, alias: ['totalviews', 'tayangan', 'impressions'], typeLabel: INT, rule: 'Tanpa desimal dan simbol, mis. 52000 atau 52.000', ex: 52000 },
       { k: 'reach', label: 'Jangkauan', type: 'int', req: true, alias: ['reach', 'awareness'], typeLabel: INT, rule: 'Akun unik yang terjangkau', ex: 34500 },
       { k: 'visits', label: 'Kunjungan Profil', type: 'int', req: true, alias: ['kunjungan', 'profilevisits', 'visits'], typeLabel: INT, rule: 'Jumlah kunjungan ke profil', ex: 4600 },
       { k: 'followers', label: 'Follower Baru', type: 'int', req: true, alias: ['followersbaru', 'newfollowers', 'pertambahanfollower'], typeLabel: INT, rule: 'Tambahan follower pada periode itu', ex: 650 },
     ],
-    sample() {
-      const out = []
-      brands.forEach((b) => {
-        const r = seeded(b.seed * 31)
-        SAMPLE_PERIODS.forEach((p, i) => {
-          const t = i / (SAMPLE_PERIODS.length - 1)
-          const views = Math.round(b.base * 30 * (1 + b.growth * 0.3 * t * (1 + (r() - 0.5) * 0.18)))
-          const visits = Math.round(views * (0.085 + t * 0.012))
-          out.push({ brand: b.name, period: p, views, reach: Math.round(views * (0.62 + t * 0.06)), visits, followers: Math.round(visits * 0.14) })
-        })
-      })
-      return out
-    },
   },
   performa: {
-    slug: 'performa', icon: 'TrendingUp', file: 'performa-brand', whoKey: 'brand', whoLabel: 'brand', whoAll: 'Semua brand',
-    title: 'Peningkatan Performa Brand',
-    desc: 'Pantau seberapa besar follower, engagement rate, dan konversi tiap brand meningkat setelah bekerja sama dengan Muda Group.',
-    resultTitle: 'Peningkatan Performa Brand',
+    slug: 'performa', icon: 'TrendingUp', file: 'performa-brand', whoKey: 'brand', whoLabel: 'klien', whoAll: 'Semua klien',
+    title: 'Peningkatan Performa Klien',
+    desc: 'Pantau seberapa besar follower, engagement rate, dan konversi tiap klien meningkat setelah bekerja sama dengan Muda Group.',
+    resultTitle: 'Peningkatan Performa Klien',
     formula: 'Peningkatan (%) = (nilai periode terakhir - nilai periode pertama) / nilai periode pertama x 100. Untuk Engagement Rate dan Konversi ditampilkan juga selisih dalam poin persentase. Skor Peningkatan = rata-rata peningkatan keempat metrik.',
     cols: [
-      { k: 'brand', label: 'Brand', type: 'text', req: true, alias: ['klien', 'client', 'namabrand'], typeLabel: TXT, rule: 'Nama brand, tulis konsisten', ex: 'Neabeauty' },
+      { k: 'brand', label: 'Klien', type: 'text', req: true, alias: ['brand', 'namabrand', 'klien', 'client'], typeLabel: TXT, rule: 'Nama klien, tulis konsisten', ex: 'Nea Beauty' },
       { k: 'period', label: 'Periode', type: 'period', req: true, alias: ['bulan', 'period', 'month'], typeLabel: 'Teks YYYY-MM', rule: 'Tahun-bulan. Format sel Excel: Text', ex: '2026-01' },
       { k: 'followers', label: 'Follower', type: 'int', req: true, alias: ['followers', 'totalfollower', 'jumlahfollower'], typeLabel: INT, rule: 'Total follower di akhir periode', ex: 12900 },
       { k: 'er', label: 'Engagement Rate (%)', type: 'dec', max: 100, req: true, alias: ['er', 'tingkatengagement'], typeLabel: DEC, rule: 'Persen 0-100 tanpa tanda %, mis. 4,35', ex: 2.4 },
       { k: 'conv', label: 'Konversi (%)', type: 'dec', max: 100, req: true, alias: ['conversionrate', 'konversirate', 'cr'], typeLabel: DEC, rule: 'Persen 0-100 tanpa tanda %, mis. 1,80', ex: 1.1 },
     ],
-    sample() {
-      const out = []
-      brands.forEach((b) => {
-        const r = seeded(b.seed * 17 + 3)
-        SAMPLE_PERIODS.forEach((p, i) => {
-          const t = i / (SAMPLE_PERIODS.length - 1)
-          const n = () => 1 + (r() - 0.5) * 0.06
-          out.push({
-            brand: b.name, period: p,
-            followers: Math.round(b.base * 3 * (1 + b.growth * 0.12 * t) * n()),
-            er: +((2.2 + b.growth * 0.85 * t) * n()).toFixed(2),
-            conv: +((1 + b.growth * 0.32 * t) * n()).toFixed(2),
-          })
-        })
-      })
-      return out
-    },
   },
   live: {
     slug: 'live', icon: 'Video', file: 'live-talent', whoKey: 'talent', whoLabel: 'talent', whoAll: 'Semua talent',
@@ -153,37 +123,16 @@ const PIC = {
     formula: 'Peningkatan (%) = (rata-rata per sesi di bulan terakhir - bulan pertama) / bulan pertama x 100. Konversi (%) = total pesanan / total rata-rata penonton x 100. Jam Live = total durasi / 60.',
     cols: [
       { k: 'talent', label: 'Talent', type: 'text', req: true, alias: ['talenta', 'namatalent', 'host'], typeLabel: TXT, rule: 'Nama talent, tulis konsisten', ex: 'Raka Pratama' },
-      { k: 'brand', label: 'Brand', type: 'text', req: false, alias: ['klien', 'client', 'namabrand'], typeLabel: 'Teks (opsional)', rule: 'Brand yang dipromosikan', ex: 'Milkypedia' },
+      { k: 'brand', label: 'Klien', type: 'text', req: false, alias: ['brand', 'namabrand', 'klien', 'client'], typeLabel: 'Teks (opsional)', rule: 'Klien yang dipromosikan', ex: 'Milkypedia' },
       { k: 'date', label: 'Tanggal', type: 'date', req: true, alias: ['date', 'tanggallive', 'tanggalsesi'], typeLabel: 'Teks YYYY-MM-DD', rule: 'Tanggal sesi. Tanggal asli Excel juga bisa', ex: '2026-01-05' },
       { k: 'duration', label: 'Durasi (menit)', type: 'int', req: true, alias: ['duration', 'lamalive'], typeLabel: INT, rule: 'Lama siaran dalam menit', ex: 120 },
       { k: 'peak', label: 'Penonton Puncak', type: 'int', req: true, alias: ['peakviewers', 'puncak', 'peak'], typeLabel: INT, rule: 'Penonton bersamaan tertinggi', ex: 640 },
       { k: 'avg', label: 'Rata-rata Penonton', type: 'int', req: true, alias: ['ratapenonton', 'avgviewers', 'averageviewers'], typeLabel: INT, rule: 'Rata-rata penonton selama sesi', ex: 380 },
       { k: 'comments', label: 'Komentar', type: 'int', req: false, alias: ['comments'], typeLabel: 'Bilangan bulat (opsional)', rule: 'Jumlah komentar', ex: 910 },
-    { k: 'orders', label: 'Pesanan', type: 'int', req: true, alias: ['order', 'orders', 'jumlahpesanan'], typeLabel: INT, rule: 'Jumlah pesanan dari sesi', ex: 24 },
+      { k: 'orders', label: 'Pesanan', type: 'int', req: true, alias: ['order', 'orders', 'jumlahpesanan'], typeLabel: INT, rule: 'Jumlah pesanan dari sesi', ex: 24 },
     ],
-    sample() {
-      const talents = [['Raka Pratama', 'Milkypedia'], ['Dinda Safira', 'Neabeauty'], ['Bima Aditya', 'Intowncell'], ['Salsa Maharani', 'Alto'], ['Tania Putri', 'Trily']]
-      const out = []
-      talents.forEach(([talent, brand], ti) => {
-        const r = seeded(ti * 97 + 11)
-        const base = 170 + ti * 55
-        const rate = 0.035 + ti * 0.004
-        const price = 60000 + ti * 22000
-        SAMPLE_PERIODS.forEach((p, i) => {
-          const t = i / (SAMPLE_PERIODS.length - 1)
-          ;[4, 13, 22].forEach((day) => {
-            const avg = Math.round(base * (1 + (0.5 + ti * 0.12) * t) * (1 + (r() - 0.5) * 0.14))
-            const duration = 90 + Math.round(r() * 90)
-            const orders = Math.round(avg * rate * (1 + 0.5 * t) * (1 + (r() - 0.5) * 0.2))
-            out.push({ talent, brand, date: `${p}-${pad2(day)}`, period: p, duration, peak: Math.round(avg * (1.5 + r() * 0.4)), avg, comments: Math.round(avg * (0.9 + r() * 0.5) * (duration / 60)), orders })
-          })
-        })
-      })
-      return out
-    },
   },
 }
-const SAMPLE_PERIODS = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09']
 Object.values(PIC).forEach((sc) => sc.cols.forEach((c) => { c._al = new Set([hnorm(c.label), ...c.alias]) }))
 
 /* ---------- Validasi satu nilai sel (dipakai saat baca file dan saat edit manual) ---------- */
@@ -316,21 +265,26 @@ async function readPdf(file, sc) {
 const PIC_KEY = 'muda_pic_data'
 let picStore = {}
 try { picStore = JSON.parse(localStorage.getItem(PIC_KEY) || '{}') } catch { picStore = {} }
-const sampleCache = {}
-const sampleRows = (kind) => (sampleCache[kind] ||= PIC[kind].sample().map((r, i) => ({ id: i + 1, ...r })))
 function savePicStore() {
   try { localStorage.setItem(PIC_KEY, JSON.stringify(picStore)) } catch { toast('Data terlalu besar untuk disimpan; hanya berlaku sampai halaman ditutup.') }
 }
-// Migrasi data dari versi sebelumnya (belum punya id, data asli, dan riwayat)
-Object.values(picStore).forEach((d) => {
+// Migrasi data dari versi sebelumnya
+Object.entries(picStore).forEach(([k, d]) => {
   if (!d || !d.rows) return
+  if (d.source && d.source.type === 'sample') {
+    delete picStore[k]
+    return
+  }
   if (d.rows[0] && d.rows[0].id == null) d.rows.forEach((r, i) => { r.id = i + 1 })
+  d.rows.forEach((r) => {
+    if (r && r.brand && typeof PortalSchema !== 'undefined') r.brand = PortalSchema.normalizeClientName(r.brand)
+  })
   if (!d.orig && d.source && d.source.type === 'file') d.orig = d.rows.map((r) => ({ ...r }))
   d.log ||= []
   d.nextId ||= d.rows.reduce((m, r) => Math.max(m, r.id), 0) + 1
 })
-const picDataset = (kind) => picStore[kind] || { rows: sampleRows(kind), source: { type: 'sample' }, log: [] }
-const origRows = (kind) => (picStore[kind] && picStore[kind].orig) || sampleRows(kind)
+const picDataset = (kind) => picStore[kind] || { rows: [], orig: [], source: { type: 'empty' }, log: [] }
+const origRows = (kind) => (picStore[kind] && picStore[kind].orig) || []
 
 S.pic = {
   portofolio: { who: 'all', win: 'all', sort: { k: 'views', dir: -1 }, tab: 'data', edit: false, page: 0, q: '', undo: [] },
@@ -475,7 +429,7 @@ function sortRows(rows, { k, dir }) {
 
 const TCOLS = {
   portofolio: [
-    { k: 'name', label: 'Brand', cell: (r) => esc(r.name) },
+    { k: 'name', label: 'Klien', cell: (r) => esc(r.name) },
     { k: 'views', label: 'Views', num: 1, cell: (r) => nf.format(r.views) },
     { k: 'reach', label: 'Jangkauan', num: 1, cell: (r) => nf.format(r.reach) },
     { k: 'visits', label: 'Kunjungan Profil', num: 1, cell: (r) => nf.format(r.visits) },
@@ -484,7 +438,7 @@ const TCOLS = {
     { k: 'growth', label: 'Peningkatan Views', num: 1, cell: (r) => gCell(r.growth) },
   ],
   performa: [
-    { k: 'name', label: 'Brand', cell: (r) => esc(r.name) },
+    { k: 'name', label: 'Klien', cell: (r) => esc(r.name) },
     { k: 'gFollowers', label: 'Follower', num: 1, cell: (r) => gCell(r.gr.followers, `${compact(r.a.followers)} → ${compact(r.b.followers)}`) },
     { k: 'gEr', label: 'Engagement Rate', num: 1, cell: (r) => gCell(r.gr.er, `${pDec(r.a.er)}% → ${pDec(r.b.er)}%`) },
     { k: 'gConv', label: 'Konversi', num: 1, cell: (r) => gCell(r.gr.conv, `${pDec(r.a.conv)}% → ${pDec(r.b.conv)}%`) },
@@ -497,7 +451,6 @@ const TCOLS = {
     { k: 'avg', label: 'Rata-rata Penonton', num: 1, cell: (r) => `<div class="font-bold text-navy">${nf.format(Math.round(r.avg))}</div><div class="text-xs font-normal ${r.gViewers == null ? 'text-deep/50' : r.gViewers >= 0 ? 'text-ocean' : 'text-red-600'}">${fmtPct(r.gViewers)}</div>` },
     { k: 'orders', label: 'Pesanan', num: 1, cell: (r) => nf.format(r.orders) },
     { k: 'conv', label: 'Konversi', num: 1, cell: (r) => `${pDec(r.conv)}%` },
-    { k: 'orders', label: 'Pesanan', num: 1, cell: (r) => nf.format(r.orders) },
     { k: 'growth', label: 'Peningkatan Pesanan / Sesi', num: 1, cell: (r) => gCell(r.growth) },
   ],
 }
@@ -541,12 +494,16 @@ function picBody(kind) {
   const st = S.pic[kind]
   const A = { portofolio: analyzePortofolio, performa: analyzePerforma, live: analyzeLive }[kind](ds.rows, st)
   picView = { kind, A }
-  const src = ds.source.type === 'sample' ? 'Data contoh (ilustrasi). Unggah file untuk menggantinya dengan data nyata.' : `Sumber: ${esc(ds.source.name)}`
-  const range = A.series.length ? `${monthLabel(A.series[0].p)} - ${monthLabel(A.series[A.series.length - 1].p)} (${A.series.length} periode)` : '-'
+  const src = ds.source.type === 'empty'
+    ? 'Belum ada data diunggah.'
+    : ds.source.type === 'manual'
+      ? 'Input manual dari portal.'
+      : `Sumber: ${esc(ds.source.name)}`
+  const range = A.series.length ? `${monthLabel(A.series[0].p)} · ${monthLabel(A.series[A.series.length - 1].p)} (${A.series.length} periode)` : 'Belum ada periode'
   const dif = diffSummary(kind)
   const edited = dif.total ? ` <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">${ic('AlertTriangle', 12)} Data diedit: ${dif.total} perubahan dari sumber</span>` : ''
   const head = `<p class="text-slate-600">Periode ${range}. ${src}${edited} <button type="button" data-act="pic-open-tab" data-id="hitung" class="font-bold text-navy underline underline-offset-4 hover:text-ink">Lihat cara perhitungannya</button></p>`
-  if (!A.series.length) return `${head}<p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center font-bold text-navy">Tidak ada data untuk pilihan ini.</p>`
+  if (!A.series.length) return `${head}<p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center font-bold text-navy">Belum ada data untuk pilihan ini. Unggah file atau tambahkan baris di Mode Edit.</p>`
   const warn = A.two ? '' : `<p class="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">Hanya ada 1 periode pada pilihan ini, jadi peningkatan belum dapat dihitung.</p>`
   const NOTE = 'periode terakhir vs pertama'
   const dash = (a, b, fmt) => `Awal ${fmt(a)} → Akhir ${fmt(b)}`
@@ -567,10 +524,10 @@ function picBody(kind) {
     charts = `
       <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         ${chartCard('pc-1', 'Views &amp; Jangkauan per bulan', 'h-72', legendOf([['#0284C7', 'Views'], ['#0F4C81', 'Jangkauan']]))}
-        ${barList('Kontribusi Views per Brand', 'Porsi tiap brand dari total views', sortRows(A.table, { k: 'share', dir: -1 }).map((r) => ({ label: r.name, v: r.share, text: `${pDec(r.share, 1)}%` })))}
+        ${barList('Kontribusi Views per Klien', 'Porsi tiap klien dari total views', sortRows(A.table, { k: 'share', dir: -1 }).map((r) => ({ label: r.name, v: r.share, text: `${pDec(r.share, 1)}%` })))}
       </div>
       <div class="mt-6">${chartCard('pc-2', 'Kunjungan Profil per bulan', 'h-56')}</div>
-      ${tableCard(kind, 'Rincian per Brand', 'Klik judul kolom untuk mengurutkan.')}`
+      ${tableCard(kind, 'Rincian per Klien', 'Klik judul kolom untuk mengurutkan.')}`
   } else if (kind === 'performa') {
     const f = A.first
     const l = A.last
@@ -588,15 +545,15 @@ function picBody(kind) {
     charts = `
       <div class="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         ${chartCard('pc-1', 'Engagement Rate &amp; Konversi per bulan (%)', 'h-72', legendOf([['#0284C7', 'Engagement Rate'], ['#0F4C81', 'Konversi']]))}
-        ${ranked.length ? barList('Peringkat Peningkatan Brand', 'Skor = rata-rata peningkatan metrik utama', ranked.map((r) => ({ label: r.name, v: r.score, text: fmtPct(r.score) }))) : ''}
+        ${ranked.length ? barList('Peringkat Peningkatan Klien', 'Skor = rata-rata peningkatan metrik utama', ranked.map((r) => ({ label: r.name, v: r.score, text: fmtPct(r.score) }))) : ''}
       </div>
-      ${tableCard(kind, 'Peningkatan per Brand', 'Awal → akhir tiap brand pada periode terpilih. Klik judul kolom untuk mengurutkan.')}`
+      ${tableCard(kind, 'Peningkatan per Klien', 'Awal → akhir tiap klien pada periode terpilih. Klik judul kolom untuk mengurutkan.')}`
   } else {
     const t = A.totals
     const f = A.first
     const l = A.last
     kpis = [
-      { label: 'Total Sesi Live', icon: 'Video', value: nf.format(t.sessions), pct: A.two ? pPct(l.sessions, f.sessions) : null, note: 'sesi bulan terakhir vs pertama', sub: `${t.talents} talent - ${pDec(t.hours, 1)} jam siaran` },
+      { label: 'Total Sesi Live', icon: 'Video', value: nf.format(t.sessions), pct: A.two ? pPct(l.sessions, f.sessions) : null, note: 'sesi bulan terakhir vs pertama', sub: `${t.talents} talent · ${pDec(t.hours, 1)} jam siaran` },
       { label: 'Rata-rata Penonton / Sesi', icon: 'Eye', value: nf.format(Math.round(t.avg)), pct: A.two ? pPct(l.avg, f.avg) : null, note: NOTE, sub: dash(Math.round(f.avg), Math.round(l.avg), (n) => nf.format(n)) },
       { label: 'Total Pesanan', icon: 'UserPlus', value: nf.format(t.orders), pct: A.two ? pPct(l.ordersPS, f.ordersPS) : null, note: 'pesanan/sesi, terakhir vs pertama', sub: dash(pDec(f.ordersPS, 1), pDec(l.ordersPS, 1), (n) => n) },
       { label: 'Pesanan / Sesi', icon: 'TrendingUp', value: pDec(t.orders / Math.max(1, t.sessions), 1), pct: A.two ? pPct(l.ordersPS, f.ordersPS) : null, note: 'rata-rata pesanan per sesi', sub: dash(f.ordersPS, l.ordersPS, (v) => pDec(v, 1)) },
@@ -649,17 +606,18 @@ const statusBox = (type, html) => {
 }
 
 function sourceBadge(kind) {
-  const s = picDataset(kind).source
-  if (s.type === 'sample' && picStore[kind]) return `
+  const ds = picDataset(kind)
+  const s = ds.source
+  if (s.type === 'empty') return `<span class="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-bold text-slate-700">${ic('Info', 16)} Belum ada file diunggah</span>`
+  if (s.type === 'manual') return `
     <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3.5 py-2 text-sm font-bold text-amber-800">${ic('Pencil', 16)} Data contoh (sudah diedit)</span>
-      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('RotateCcw', 14)} Kembalikan ke data contoh</button>
+      <span class="inline-flex items-center gap-2 rounded-lg bg-mist px-3.5 py-2 text-sm font-bold text-navy">${ic('Pencil', 16)} Input manual · ${nf.format(ds.rows.length)} baris</span>
+      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('Trash2', 14)} Kosongkan data</button>
     </div>`
-  if (s.type === 'sample') return `<span class="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3.5 py-2 text-sm font-bold text-slate-700">${ic('Info', 16)} Menampilkan data contoh</span>`
   return `
     <div class="flex flex-wrap items-center gap-3">
-      <span class="inline-flex max-w-full items-center gap-2 rounded-lg bg-mist px-3.5 py-2 text-sm font-bold text-navy">${ic(/pdf$/i.test(s.name) ? 'FileText' : 'FileSpreadsheet', 16)} <span class="truncate">${esc(s.name)}</span> - ${nf.format(s.count)} baris</span>
-      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('Trash2', 14)} Hapus &amp; pakai data contoh</button>
+      <span class="inline-flex max-w-full items-center gap-2 rounded-lg bg-mist px-3.5 py-2 text-sm font-bold text-navy">${ic(/pdf$/i.test(s.name) ? 'FileText' : 'FileSpreadsheet', 16)} <span class="truncate">${esc(s.name)}</span> · ${nf.format(s.count)} baris</span>
+      <button type="button" data-act="pic-reset" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-navy hover:bg-mist">${ic('Trash2', 14)} Hapus data</button>
     </div>`
 }
 
@@ -677,7 +635,7 @@ function formatGuide(kind) {
       </table>
     </div>
     <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
-      <li>Baris pertama berisi judul kolom persis seperti di atas (urutan kolom bebas). Satu baris = satu ${kind === 'live' ? 'sesi live' : 'brand pada satu periode'}.</li>
+      <li>Baris pertama berisi judul kolom persis seperti di atas (urutan kolom bebas). Satu baris = satu ${kind === 'live' ? 'sesi live' : 'klien pada satu periode'}.</li>
       <li>Angka tanpa simbol. Titik ribuan (52.000) dan koma desimal (4,35) maupun titik desimal (4.35) sama-sama dikenali. Tanda "Rp" dan "%" otomatis diabaikan.</li>
       <li>Butuh minimal 2 periode berbeda agar peningkatan dapat dihitung.</li>
       <li>File PDF harus berisi teks yang dapat dipilih (bukan hasil scan), dengan tabel yang judul kolomnya satu baris. Gunakan contoh PDF sebagai acuan.</li>
@@ -747,16 +705,16 @@ function picHome() {
   const scores = f.table.map((r) => r.score).filter((x) => x != null)
   const cards = [
     { kind: 'portofolio', stat: `${compact(p.kpi.views.total)} views`, pct: p.kpi.views.pct, label: 'peningkatan views' },
-    { kind: 'performa', stat: scores.length ? fmtPct(scores.reduce((a, c) => a + c, 0) / scores.length) : '-', pct: null, label: 'rata-rata skor peningkatan brand' },
+    { kind: 'performa', stat: scores.length ? fmtPct(scores.reduce((a, c) => a + c, 0) / scores.length) : 'Belum ada', pct: null, label: 'rata-rata skor peningkatan klien' },
     { kind: 'live', stat: nf.format(l.totals.orders), pct: l.two ? pPct(l.last.ordersPS, l.first.ordersPS) : null, label: 'peningkatan pesanan per sesi' },
   ]
   const steps = [['Unduh template', 'Isi data sesuai kolom pada template Excel.'], ['Unggah PDF atau Excel', 'Tarik file ke area unggah pada menu analisis.'], ['Lihat peningkatannya', 'Sistem menghitung dan menampilkan grafik otomatis.']]
   return `
   <section class="bg-gradient-to-b from-ink to-navy px-6 pb-24 pt-32 text-white">
     <div class="mx-auto max-w-[1300px]">
-      <p class="text-xs font-bold uppercase tracking-widest text-sky">Portal PIC${account && account.jabatan ? ' - ' + esc(account.jabatan) : ''}</p>
+      <p class="text-xs font-bold uppercase tracking-widest text-sky">Portal PIC${account && account.jabatan ? ' · ' + esc(account.jabatan) : ''}</p>
       <h1 class="mt-2 font-display text-4xl font-extrabold sm:text-5xl lg:text-6xl">Hallo, ${esc(account ? account.name.split(' ')[0] : 'PIC')}</h1>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300">Pantau cakupan portofolio, peningkatan performa brand, dan analisis live talent dalam satu tempat.</p>
+      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-slate-300">Pantau cakupan portofolio, peningkatan performa klien, dan analisis live talent dalam satu tempat.</p>
     </div>
   </section>
   <section class="mx-auto -mt-12 max-w-[1300px] px-6 pb-16">
@@ -781,7 +739,7 @@ function picHome() {
       <ol class="mt-5 grid gap-5 sm:grid-cols-3">
         ${steps.map(([t, d], i) => `<li class="flex gap-4"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-ink text-sm font-extrabold text-white">${i + 1}</span><div><p class="font-bold text-ink">${t}</p><p class="text-sm text-slate-600">${d}</p></div></li>`).join('')}
       </ol>
-      <p class="mt-5 text-xs text-slate-500">Data yang ditampilkan saat ini berupa contoh sampai Anda mengunggah file. File diproses di browser Anda dan tidak dikirim ke server.</p>
+      <p class="mt-5 text-xs text-slate-500">Unggah file Excel atau PDF pada salah satu menu analisis di atas untuk mulai menampilkan rekap data aktual.</p>
     </div>
   </section>`
 }
@@ -824,7 +782,7 @@ async function handlePicFile(kind, file) {
     const res = await (ext === 'pdf' ? readPdf : readExcel)(file, PIC[kind])
     if (picKind() !== kind) return
     const rows = res.rows.map((r, i) => ({ id: i + 1, ...r }))
-    const by = account ? account.name : '-'
+    const by = account ? account.name : 'Tim Portal'
     picStore[kind] = {
       rows, orig: rows.map((r) => ({ ...r })), nextId: rows.length + 1,
       source: { type: 'file', name: file.name, at: wib(), by, count: rows.length, skipped: res.skipped, skips: res.skips },
@@ -855,7 +813,7 @@ function importPicValues(kind, sourceName, values) {
   try {
     const res = matrixToRows(values, PIC[kind])
     const rows = res.rows.map((r, i) => ({ id: i + 1, ...r }))
-    const by = account ? account.name : '-'
+    const by = account ? account.name : 'Tim Portal'
     picStore[kind] = {
       rows, orig: rows.map((r) => ({ ...r })), nextId: rows.length + 1,
       source: { type: 'file', name: sourceName, at: wib(), by, count: rows.length, skipped: res.skipped, skips: res.skips },

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "inq-mxfxu9g8",
+    "name": "Budi Santoso",
+    "email": "budi@example.com",
+    "service": "",
+    "message": "Konsultasi kampanye brand Q2.",
+    "created_at": "2026-12-09T09:40:59.096Z"
+  },
+  {
+    "id": "inq-mxfxsln1",
+    "name": "Tester",
+    "email": "tester@example.com",
+    "service": "Digital Platform",
+    "message": "Uji coba endpoint kontak.",
+    "created_at": "2026-12-09T09:39:41.581Z"
+  }
+]

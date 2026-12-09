@@ -1,12 +1,11 @@
 /* =========================================================
    PORTAL TRANSPARANSI v13 — penyesuaian per jabatan
-   File ini dimuat paling akhir (setelah tp-ext.js) dan menimpa navigasi lama.
-   - PIC Konten       : hanya unggah video (dan dashboard ringkas).
-   - PIC Desain       : unggah materi ke jadwal posting (terhubung ke kalender Manajer).
+   File ini dimuat paling akhir (setelah tp-ext.js) dan menyelaraskan navigasi.
+   - PIC Konten       : unggah video, galeri media & kalender universal.
+   - PIC Desain       : unggah materi ke jadwal posting + Download HD.
    - PIC Live         : dashboard live sebagai halaman utama.
    - PIC Marketing Comm.: dashboard monitoring & rekomendasi klien (mengikuti Direktur).
-   - KOL              : tanggal posting tampil di Kalender Posting (lihat tpCalItems di tp.js).
-   Data tetap di localStorage browser (prototipe). Berkas video/gambar asli belum dikirim ke server.
+   - KOL              : tanggal posting tampil di Kalender Posting.
    ========================================================= */
 
 /* ---------- Label jabatan & judul menu ---------- */
@@ -18,7 +17,7 @@ Object.assign(TP_NAV_ICON, { materi: 'FileUp', uploads: 'FileUp' })
 Object.assign(TP_TIPS, {
   pic_konten: ['Unggah video yang baru tayang lewat form di Analisis video atau Unggah Media.', 'Tambahkan jadwal minggu ini, Laporan Konten, dan Catatan alasan di Kalender.', 'Periksa engagement video dibanding rata-rata periode ini.'],
   pic_live: ['Lihat siaran terdekat serta jadwal & Laporan Live terintegrasi di Kalender.', 'Unggah bukti sesi live & tangkapan layar di Unggah Media atau Risiko & Insiden.', 'Pantau penjualan siaran di grafik dashboard.'],
-  pic_desain: ['Buka Unggah Materi, Aset Desain, atau Unggah Media untuk mengirim poster, foto, dan video.', 'Tambahkan jadwal minggu ini & Catatan kendala desain di Kalender.', 'Bandingkan performa visual lewat Performa Brand.'],
+  pic_desain: ['Buka Unggah Materi, Aset Desain, atau Unggah Media untuk mengirim poster, foto, dan video.', 'Tambahkan jadwal minggu ini & Catatan kendala desain di Kalender.', 'Bandingkan performa visual lewat Performa Klien.'],
   pic_mc: ['Impor rekomendasi dan monitoring klien terbaru di Data Klien.', 'Isi jadwal minggu ini & Catatan untuk Direktur/Manajer di Kalender.', 'Unggah brief atau dokumen pendukung di Unggah Media.'],
   talent_video: ['Lihat jadwal syuting dan posting video di Kalender.', 'Unggah video konten terbaru di Analisis Video atau Unggah Media.', 'Periksa catatan arahan dari Manajer Operasional atau PIC Konten di Kalender.'],
 })
@@ -41,7 +40,8 @@ TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Pengawasan', ['risiko', 'riwayat']],
   ['Monitoring', ['pantau', 'dataklien']],
   ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']],
-  ['Surat', ['surat']])
+  ['Surat', ['surat']],
+  ['Sistem', ['admin']])
 
 /* ---------- Utilitas kecil ---------- */
 const tpBytes = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB')
@@ -63,7 +63,7 @@ function tpPanelDashLive() {
         <p class="tp-cal-item-t">${esc(s.brand)} · ${esc(s.platform)}</p>
         <p class="tp-hint">${tpNum(s.durationMinutes)} menit · target: ${esc(s.clientTargetPromo || 'belum diisi')}</p>
       </li>`).join('')}</ul>`
-    : tpEmpty('Belum ada siaran terjadwal untuk brand ini.')
+    : tpEmpty('Belum ada siaran terjadwal untuk klien ini.')
   return `
   <div class="tp-stats-row">
     ${tpStatCard('blue1', 'Siaran periode ini', tpNum(tpLive('cur').length), 'siaran yang sudah tayang', 'Radio', 'live')}
@@ -81,7 +81,7 @@ function tpPanelDashLive() {
     <section class="tp-card tp-charts" style="margin-top:0"><div>${tpLineChart()}</div><div>${tpFunnelHtml()}</div></section>
   </details>
   ${tpRoleExtra()}
-  ${tpHelp([['Dashboard Live', 'Ringkasan siaran periode ini. Angka penonton, klik, dan pesanan mengikuti filter periode dan brand.'], ['Insiden', 'Insiden dicatat di menu Risiko & Insiden.']])}`
+  ${tpHelp([['Dashboard Live', 'Ringkasan siaran periode ini. Angka penonton, klik, dan pesanan mengikuti filter periode dan klien.'], ['Insiden', 'Insiden dicatat di menu Risiko & Insiden.']])}`
 }
 
 /* Dashboard PIC Marketing Communication: monitoring dan rekomendasi klien (seperti Direktur) */
@@ -146,6 +146,7 @@ function tpPanelMateri() {
           <label class="tp-btn tp-btn--ghost tp-file">${ic('FileUp', 18)} ${m ? 'Ganti materi' : 'Unggah materi'}
             <input type="file" class="tp-sr" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf" data-tp-materi="${esc(s.id)}" aria-label="Unggah materi untuk ${esc(schedLbl)}"></label>
           ${m && mUrl ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="media-preview" data-url="${esc(mUrl)}" data-mime="${esc(m.type || '')}" data-title="${esc(m.name || schedLbl)}">${ic('Eye', 18)} Pratinjau</button>` : ''}
+          ${m && mUrl ? `<a class="tp-btn tp-btn--ghost" href="${esc(s.hd_file_url || mUrl)}" download="${esc(m.name || schedLbl)}" target="_blank" rel="noopener noreferrer">${ic('Download', 18)} Download HD</a>` : ''}
           ${m ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="materi-clear" data-id="${esc(s.id)}">${ic('Trash2', 18)} Hapus materi</button>` : ''}
         </div>`
     return `<li class="tp-card tp-mat">
@@ -215,7 +216,7 @@ async function tpMateriSet(id, file) {
     if (up.thumb) thumb = up.thumb
     if (typeof tpRegisterUploadedRecord === 'function') {
       tpRegisterUploadedRecord({
-        title: (item.title || item.format || 'Materi Jadwal') + ' — ' + item.brand,
+        title: (item.title || item.format || 'Materi Jadwal') + ' · ' + item.brand,
         category: mime.startsWith('video/') ? 'video' : mime === 'application/pdf' ? 'dokumen' : 'desain',
         brand: item.brand,
         uploadRes: up,
@@ -229,6 +230,8 @@ async function tpMateriSet(id, file) {
   item.material = { name: fileName, type: mime, size, url, uploadedAt: tpNowStr(), by: 'PIC Desain', thumb }
   if (url) {
     item.mediaUrl = url
+    item.thumbnail_url = thumb || url
+    item.hd_file_url = url
     item.mediaName = fileName
     item.mediaType = mime
     item.mediaSize = size
@@ -273,7 +276,7 @@ function tpVideoUploadHtml() {
     <form data-tp-form="upvid" style="display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:.8rem">
       <label style="grid-column:1/-1">Judul video<input name="title" class="tp-input" required maxlength="140"></label>
       <label>Tanggal posting<input type="date" name="date" class="tp-input" required value="${tpIso(new Date())}"></label>
-      <label>Brand<select name="brand" class="tp-input">${TP_BRANDS.map((b) => `<option ${b === brandDefault ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+      <label>Klien<select name="brand" class="tp-input">${TP_BRANDS.map((b) => `<option ${b === brandDefault ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
       <label>Platform${sel('platform', TP_POST_PLAT, 'TikTok')}</label>
       <label>Pilar konten${sel('contentPillar', TP_PILLARS, TP_PILLARS[0])}</label>
       <label style="grid-column:1/-1">Berkas video (MP4 / WEBM / MOV)<input type="file" name="berkas" accept="video/mp4,video/webm,video/quicktime" class="tp-input" required data-tp-vidfile></label>
@@ -304,12 +307,12 @@ async function tpVideoSubmit(f) {
     const dur = up.durationSec || Number(f.dataset.durasi) || 0
     const roleOwner = TP_SESS ? TP_SESS.id : 'pic_konten'
     const item = {
-      id: 'post-' + Date.now().toString(36), owner: roleOwner, format: 'Video',
+      id: 'post-' + Date.now().toString(36), owner: roleOwner, pic_email: typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : '', created_at: up.createdAt || new Date().toISOString(), format: 'Video',
       date: f.elements.date.value, brand: f.elements.brand.value, platform: f.elements.platform.value,
       contentPillar: f.elements.contentPillar.value, title,
       views: n('views'), likes: n('likes'), comments: n('comments'), shares: n('shares'), subscribes: n('subscribes'),
       status: 'recap', clientFeedback: '', picNote: '', isLocked: false, isDeleted: false,
-      mediaUrl: up.url, mediaName: up.fileName, mediaType: up.mimeType, mediaSize: up.size, mediaDurationSec: dur,
+      mediaUrl: up.url, thumbnail_url: up.thumbnailUrl || up.url, hd_file_url: up.hdFileUrl || up.url, mediaName: up.fileName, mediaType: up.mimeType, mediaSize: up.size, mediaDurationSec: dur,
       file: { name: up.fileName, size: up.size, type: up.mimeType, durationSec: dur, uploadedAt: tpNowStr() },
     }
     TP.postMetrics.push(item)
@@ -372,11 +375,11 @@ document.addEventListener('submit', (e) => {
 Object.assign(TP_TITLES, { portofolio: 'Cakupan Portofolio' })
 Object.assign(TP_NAV_ICON, { portofolio: 'BarChart3' })
 {
-  const baseDir = TP_NAV_BY_ROLE.direktur.filter((x) => x !== 'portofolio' && x !== 'kalender' && x !== 'uploads')
+  const baseDir = TP_NAV_BY_ROLE.direktur.filter((x) => x !== 'portofolio' && x !== 'kalender' && x !== 'uploads' && x !== 'admin')
   const kolIdx = baseDir.indexOf('kol')
   if (kolIdx >= 0) baseDir.splice(kolIdx + 1, 0, 'kalender', 'uploads')
   else baseDir.push('kalender', 'uploads')
-  TP_NAV_BY_ROLE.direktur = [...baseDir, 'portofolio']
+  TP_NAV_BY_ROLE.direktur = [...baseDir, 'portofolio', 'admin']
 }
 
 /* ---------- Admin Handling: jadwal posting dan catatan ACC ---------- */

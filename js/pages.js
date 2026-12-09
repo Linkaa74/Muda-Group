@@ -34,7 +34,7 @@ function heroSection() {
       <div class="hero-in flex flex-col justify-center pb-2 lg:col-span-6 lg:self-center lg:pb-16">
         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">Agensi Pemasaran Digital &amp; Teknologi</p>
         <h1 class="mt-4 font-display text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
-          Brand yang Kuat Dibangun dengan Strategi Terukur
+          Klien yang Kuat Dibangun dengan Strategi Terukur
         </h1>
         <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
           Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.
@@ -46,14 +46,14 @@ function heroSection() {
       </div>
       <div class="hero-in-delay relative flex items-end justify-center lg:col-span-6">
         <div aria-hidden="true" class="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(circle_at_50%_55%,rgba(56,189,248,0.22),transparent_68%)]"></div>
-        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye brand" class="relative z-10 mx-auto max-h-[340px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[430px] lg:max-h-[490px]" />
+        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye klien" class="relative z-10 mx-auto max-h-[340px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[430px] lg:max-h-[490px]" />
       </div>
     </div>
     <div class="border-y border-slate-200 bg-white py-8 text-[#0F172A]">
       <div class="mx-auto max-w-[1200px] px-6">
-        <p class="mb-5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Dipercaya oleh brand dan mitra kami</p>
+        <p class="mb-5 text-center text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Dipercaya oleh klien dan mitra kami</p>
       </div>
-      <div class="logo-marquee mx-auto max-w-[1440px]" role="region" aria-label="Brand dan mitra Muda Group">
+      <div class="logo-marquee mx-auto max-w-[1440px]" role="region" aria-label="Klien dan mitra Muda Group">
         <div class="logo-marquee-track">
           <ul class="logo-marquee-group">${groupHtml}</ul>
           <ul class="logo-marquee-group logo-marquee-group--dup" aria-hidden="true">${groupHtml}</ul>
@@ -122,7 +122,7 @@ function aboutSection() {
       <div class="grid items-start gap-12 lg:grid-cols-12">
         <div class="lg:col-span-5">
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${EDITORIAL_IMAGES.about}" alt="Tim Muda Group meninjau panduan brand dan materi produksi" class="aspect-[4/3] w-full object-cover" />
+            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${EDITORIAL_IMAGES.about}" alt="Tim Muda Group meninjau panduan klien dan materi produksi" class="aspect-[4/3] w-full object-cover" />
           </div>
           <div class="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-6">
             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#0284C7]">Visi Perusahaan</p>
@@ -166,7 +166,7 @@ function servicesSection() {
   return `
   <section id="layanan" class="border-y border-slate-200 bg-[#F8FAFC] py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
-      ${sectionTitle('Layanan Kami', 'Pilih solusi pemasaran digital, platform, atau produksi media sesuai tahap pertumbuhan brand Anda.', 'Kapabilitas')}
+      ${sectionTitle('Layanan Kami', 'Pilih solusi pemasaran digital, platform, atau produksi media sesuai tahap pertumbuhan klien Anda.', 'Kapabilitas')}
       <div class="grid gap-6 lg:grid-cols-3">
         ${primary.map((s, idx) => {
           const slug = slugMap[s.title]
@@ -219,8 +219,8 @@ function portfolioSection() {
     {
       img: EDITORIAL_IMAGES.beauty,
       title: 'Identitas Visual & Tutorial Produk',
-      tag: 'Neabeauty · Branding & Kecantikan',
-      desc: 'Menawarkan perancangan identitas visual brand, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
+      tag: 'Nea Beauty · Branding & Kecantikan',
+      desc: 'Menawarkan perancangan identitas visual klien, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
       cta: 'Lihat portofolio',
       href: '#/portofolio/neabeauty',
     },
@@ -236,7 +236,7 @@ function portfolioSection() {
   return `
   <section id="portofolio" class="bg-white py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
-      ${sectionTitle('Portofolio', 'Eksplorasi produksi kreatif, pengelolaan media sosial, dan capaian brand yang bekerja sama dengan kami.', 'Karya Pilihan')}
+      ${sectionTitle('Portofolio', 'Eksplorasi produksi kreatif, pengelolaan media sosial, dan capaian klien yang bekerja sama dengan kami.', 'Karya Pilihan')}
       <div class="grid gap-6 md:grid-cols-3">
         ${showcases.map((s) => `
           <a href="${s.href}" class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-[#0F4C81] hover:shadow-md">
@@ -266,8 +266,8 @@ function portfolioSection() {
 
       <div class="mt-12">
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Portofolio Brand</h3>
-          <span class="text-xs text-slate-500">Pilih brand untuk melihat metrik &amp; grafik awareness</span>
+          <h3 class="font-display text-lg font-bold text-[#0B1F3A]">Portofolio Klien</h3>
+          <span class="text-xs text-slate-500">Pilih klien untuk melihat metrik &amp; grafik awareness</span>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           ${brands.map((b) => `
@@ -298,7 +298,7 @@ function clientFormSection() {
       <div class="flex flex-col justify-between lg:col-span-5">
         <div>
           <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Hubungi Kami</p>
-          <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-[#0B1F3A] sm:text-4xl">Diskusikan Kebutuhan Brand Anda</h2>
+          <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-[#0B1F3A] sm:text-4xl">Diskusikan Kebutuhan Klien Anda</h2>
           <p class="mt-4 text-base leading-relaxed text-slate-600">Ceritakan target kampanye atau kebutuhan pengelolaan media sosial bisnis Anda. Tim kami merespons dalam 1x24 jam kerja.</p>
           <dl class="mt-8 space-y-4 border-t border-slate-200 pt-6 text-sm">
             <div>
@@ -525,7 +525,7 @@ function portfolioBody(b) {
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
       <h2 class="font-display text-2xl font-bold text-[#0B1F3A]">Perkembangan Awareness</h2>
-      <p class="mt-1 text-sm text-slate-600">Data ilustrasi Instagram ${cfg.long}.</p>
+      <p class="mt-1 text-sm text-slate-600">Ringkasan performa Instagram ${cfg.long}.</p>
     </div>
     <div role="tablist" class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
       ${ranges.map((r) => `<button type="button" role="tab" aria-selected="${S.range === r.id}" data-act="range" data-id="${r.id}" class="min-h-[38px] whitespace-nowrap rounded-lg px-4 py-1.5 text-xs font-semibold transition ${S.range === r.id ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-[#0B1F3A]'}">${r.label}</button>`).join('')}
@@ -565,7 +565,7 @@ function portfolioBody(b) {
 
 function portfolioDetail(slug) {
   const b = brands.find((x) => x.slug === slug)
-  if (!b) return notFound('Brand tidak ditemukan', 'Halaman yang Anda cari tidak tersedia. Silakan pilih brand dari portofolio.', '#portofolio')
+  if (!b) return notFound('Klien tidak ditemukan', 'Halaman yang Anda cari tidak tersedia. Silakan pilih klien dari portofolio.', '#portofolio')
   return `
   <section class="hero-surface px-6 pb-16 pt-14 text-white">
     <div class="mx-auto max-w-[1200px]">
@@ -587,7 +587,7 @@ function portfolioDetail(slug) {
     <div id="pd-body" data-slug="${b.slug}">${portfolioBody(b)}</div>
     <div class="mt-12">${postCarousel()}</div>
     <div class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-7">
-      <p class="font-display text-lg font-bold text-[#0B1F3A]">Ingin hasil terukur serupa untuk brand Anda?</p>
+      <p class="font-display text-lg font-bold text-[#0B1F3A]">Ingin hasil terukur serupa untuk bisnis Anda?</p>
       <div class="flex flex-wrap gap-3">
         ${gradBtn('#kontak', 'Hubungi Kami')}
         <a href="#portofolio" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
@@ -646,7 +646,6 @@ function upsocietyPage() {
           <p class="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">Pengelolaan dan pengembangan media sosial untuk brand, perusahaan, dan kreator agar membangun citra positif, meningkatkan interaksi audiens, dan mencapai target pemasaran.</p>
           <p class="mt-4 text-xs font-medium text-slate-300">Sektor yang ditangani: ${upsSectors.join(' · ')}</p>
           <div class="mt-7 flex flex-wrap gap-3">
-            <a href="#/pic" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">Buka Dashboard PIC ${ic('ArrowRight', 16)}</a>
             <a href="#/klien" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">Masuk sebagai Klien</a>
           </div>
         </div>
@@ -684,7 +683,7 @@ function upsocietyPage() {
         </article>`).join('')}
     </div>
     <div class="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-7">
-      <p class="font-display text-lg font-bold text-[#0B1F3A]">Siap mengembangkan media sosial brand Anda?</p>
+      <p class="font-display text-lg font-bold text-[#0B1F3A]">Siap mengembangkan media sosial klien Anda?</p>
       <div class="flex flex-wrap gap-3">
         ${gradBtn('#kontak', 'Hubungi Kami')}
         <a href="#tentang" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50">${ic('ArrowLeft', 16)} Kembali ke Beranda</a>
@@ -711,7 +710,7 @@ function contactPage() {
       <div class="lg:col-span-6">
         ${backLinkDark('#beranda')}
         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">Kontak &amp; Profil</p>
-        <h1 class="mt-2 font-display text-3xl font-bold leading-tight sm:text-5xl">Mari Berdiskusi Tentang Pertumbuhan Brand Anda</h1>
+        <h1 class="mt-2 font-display text-3xl font-bold leading-tight sm:text-5xl">Mari Berdiskusi Tentang Pertumbuhan Klien Anda</h1>
         <p class="mt-4 max-w-lg text-base leading-relaxed text-slate-300">Punya rencana kampanye atau ingin konsultasi? Hubungi tim Muda Group melalui kanal resmi di bawah ini. Kami membalas dalam 1x24 jam kerja.</p>
         <div class="mt-7 flex flex-wrap gap-3">
           <a href="https://wa.me/${company.wa}" target="_blank" rel="noreferrer" class="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-3 text-sm font-bold text-[#0B1F3A] transition hover:bg-[#7DD3FC]">${ic('MessageCircle', 18)} Chat WhatsApp</a>
@@ -735,7 +734,7 @@ function contactPage() {
       <div>
         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">Profil Perusahaan</p>
         <h2 class="mt-2 font-display text-2xl font-bold text-[#0B1F3A] sm:text-3xl">Muda Group</h2>
-        <p class="mt-3 text-sm leading-relaxed text-slate-600">Muda Group adalah agensi pemasaran digital yang membantu brand tumbuh melalui media sosial, pembuatan konten, iklan berbayar, dan strategi kreatif. Kami menaungi beberapa entitas, termasuk UPSociety sebagai spesialis pengelolaan media sosial.</p>
+        <p class="mt-3 text-sm leading-relaxed text-slate-600">Muda Group adalah agensi pemasaran digital yang membantu klien tumbuh melalui media sosial, pembuatan konten, iklan berbayar, dan strategi kreatif. Kami menaungi beberapa entitas, termasuk UPSociety sebagai spesialis pengelolaan media sosial.</p>
         <div class="mt-5 rounded-xl border border-slate-200 bg-white p-5">
           <p class="font-display text-sm font-bold text-[#0B1F3A]">Visi</p>
           <p class="mt-1 text-sm leading-relaxed text-slate-600">${VISI}</p>
@@ -799,7 +798,7 @@ const agreeField = (text) => `
   </div>`
 
 function registerPage() {
-  return authShell('Daftar Akun Klien', 'Buat akun klien untuk masuk ke dasbor brand Anda.', `
+  return authShell('Daftar Akun Klien', 'Buat akun klien untuk masuk ke dasbor klien Anda.', `
     <form id="register-form" data-role="user" novalidate class="space-y-4">
       ${authField('Nama lengkap', 'name', textInput('name', 'autocomplete="name" placeholder="Nama sesuai identitas"'))}
       <div class="grid gap-4 sm:grid-cols-2">
@@ -820,9 +819,9 @@ function registerPage() {
 function loginPage(role = 'user') {
   const pic = role === 'pic'
   const identField = pic
-    ? authField('Username', 'ident', textInput('ident', 'autocomplete="username" placeholder="mis. ariqoh@direktur"'))
+    ? authField('Email atau Username', 'ident', textInput('ident', 'autocomplete="username" placeholder="mis. ariqoh@direktur.id atau ariqoh@direktur"'))
     : authField('Email', 'ident', textInput('ident', 'type="email" autocomplete="email" placeholder="nama@email.com"'))
-  return authShell(pic ? 'Masuk Portal PIC' : 'Masuk', pic ? 'Khusus pimpinan dan penanggung jawab (PIC) Muda Group. Gunakan username dan kata sandi.' : 'Masuk dengan email dan kata sandi Anda.', `
+  return authShell(pic ? 'Masuk Portal PIC' : 'Masuk', pic ? 'Khusus pimpinan dan penanggung jawab (PIC) Muda Group. Gunakan email atau username dan kata sandi.' : 'Masuk dengan email dan kata sandi Anda.', `
     ${roleTabs('masuk', role)}
     <form id="login-form" data-role="${role}" novalidate class="space-y-4">
       ${identField}

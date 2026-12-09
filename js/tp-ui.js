@@ -44,10 +44,10 @@ function tpApplyPrefs() {
 }
 
 /* ---------- Navigasi per jabatan ---------- */
-const TP_TITLES = { ringkasan: 'Dashboard', konten: 'Laporan Konten', live: 'Laporan Live', kol: 'KOL per Produk', kalender: 'Kalender', risiko: 'Risiko & Insiden', performa: 'Performa Brand', livetalent: 'Analisis Live Talent', riwayat: 'Riwayat', pengaturan: 'Pengaturan' }
-const TP_NAV_ICON = { ringkasan: 'LayoutDashboard', konten: 'Image', live: 'Radio', kol: 'Users', kalender: 'Calendar', risiko: 'ShieldCheck', performa: 'TrendingUp', livetalent: 'Video', riwayat: 'Clock', pengaturan: 'Settings' }
+const TP_TITLES = { ringkasan: 'Dashboard', konten: 'Laporan Konten', live: 'Laporan Live', kol: 'KOL per Produk', kalender: 'Kalender', risiko: 'Risiko & Insiden', performa: 'Performa Klien', livetalent: 'Analisis Live Talent', riwayat: 'Riwayat', admin: 'Admin & Akses', pengaturan: 'Pengaturan' }
+const TP_NAV_ICON = { ringkasan: 'LayoutDashboard', konten: 'Image', live: 'Radio', kol: 'Users', kalender: 'Calendar', risiko: 'ShieldCheck', performa: 'TrendingUp', livetalent: 'Video', riwayat: 'Clock', admin: 'ShieldCheck', pengaturan: 'Settings' }
 const TP_NAV_BY_ROLE = {
-  direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat'],
+  direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat', 'admin'],
   manajer: ['ringkasan', 'kalender', 'performa', 'risiko', 'riwayat'],
   pic_konten: ['ringkasan', 'konten', 'performa', 'riwayat'],
   pic_live: ['ringkasan', 'live', 'risiko', 'livetalent', 'performa', 'riwayat'],
@@ -60,11 +60,38 @@ const TP_NAV_GROUPS = [
   ['Laporan', ['konten', 'live', 'kol', 'kalender']],
   ['Analisis', ['performa', 'livetalent']],
   ['Pengawasan', ['risiko', 'riwayat']],
+  ['Sistem', ['admin']],
 ]
-const tpNavIds = () => [...(TP_NAV_BY_ROLE[tpRoleKey()] || []), 'pengaturan']
-const tpNavVisible = (id) => tpNavIds().includes(id)
 const tpRoleKey = () => (tpIsKlien() ? 'klien' : TP_SESS ? TP_SESS.id : '')
-const tpIsDirektur = () => !!TP_SESS && TP_SESS.id === 'direktur'
+const tpIsDirektur = () => !!TP_SESS && (TP_SESS.id === 'direktur' || String(TP_SESS.rbacRole || '').toUpperCase() === 'SUPER_ADMIN')
+function tpTitleOf(id) {
+  const cfg = typeof TP !== 'undefined' && TP && TP.systemConfigs ? TP.systemConfigs : null
+  if (cfg && cfg.navOverrides && cfg.navOverrides[id] && cfg.navOverrides[id].label) return cfg.navOverrides[id].label
+  if (cfg && Array.isArray(cfg.customSubmenus)) {
+    const cs = cfg.customSubmenus.find((x) => x && x.id === id)
+    if (cs && cs.label) return cs.label
+  }
+  return TP_TITLES[id] || id
+}
+function tpNavIds() {
+  const base = [...(TP_NAV_BY_ROLE[tpRoleKey()] || []), 'pengaturan']
+  const cfg = typeof TP !== 'undefined' && TP ? TP.systemConfigs : null
+  const em = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
+  const userRec = (typeof TP !== 'undefined' && TP && Array.isArray(TP.appUsers) && em)
+    ? TP.appUsers.find((u) => String(u.email || '').toLowerCase() === em.toLowerCase())
+    : null
+  if (window.PortalSchema && typeof window.PortalSchema.resolveDynamicNav === 'function') {
+    const resolved = window.PortalSchema.resolveDynamicNav(base, cfg, userRec, TP_SESS)
+    if (!resolved.includes('pengaturan')) resolved.push('pengaturan')
+    return resolved
+  }
+  return base
+}
+const tpNavVisible = (id) => tpNavIds().includes(id)
+function tpLoadMoreBtn(feedKey, remaining) {
+  if (!remaining || remaining <= 0) return ''
+  return `<div class="tp-load-more-wrap"><button type="button" class="tp-btn tp-btn--ghost tp-load-more" data-tp-act="feed-more" data-id="${esc(feedKey)}">↓ Muat 5 Lainnya (${tpNum(remaining)} tersisa)</button></div>`
+}
 
 /* ---------- Komponen kecil ---------- */
 const tpStatCard = (tone, label, value, sub, icon, tab) => `
@@ -138,21 +165,41 @@ function tpShell() {
   if (!ids.includes(TP_UI.tab)) TP_UI.tab = 'ringkasan'
   const klien = tpIsKlien()
   const who = TP_PREFS.nama || (klien ? (TP_SESS.brand || 'Klien') : tpJobLabel())
-  const role = klien ? 'Klien · Brand Owner' : tpJobLabel()
-  const initials = who.split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase()
-  const item = (id) => `<button type="button" class="tp-tab tp-nav-item" id="tab-${id}" aria-selected="${TP_UI.tab === id}" ${TP_UI.tab === id ? 'aria-current="page"' : ''} data-tp-act="tab" data-id="${id}">${ic(TP_NAV_ICON[id], 18)}<span>${TP_TITLES[id]}</span></button>`
-  const groups = TP_NAV_GROUPS.map(([g, list]) => {
+  const role = klien ? 'Klien · Pemilik Klien' : tpJobLabel()
+  const em = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
+  const userRec = (typeof TP !== 'undefined' && TP && Array.isArray(TP.appUsers) && em)
+    ? TP.appUsers.find((u) => String(u.email || '').toLowerCase() === em.toLowerCase())
+    : null
+  const curated = window.PortalSchema && typeof window.PortalSchema.formatCuratedHeaderHighlights === 'function'
+    ? window.PortalSchema.formatCuratedHeaderHighlights(userRec, { ...(TP_SESS || {}), name: who, roleLabel: role })
+    : { avatarUrl: '', name: who, roleOrNik: role, nik: '' }
+  const displayName = curated.name || who
+  const displaySub = curated.roleOrNik || role
+  const initials = displayName.split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'MG'
+  const avatarHtml = curated.avatarUrl
+    ? `<img class="tp-avatar tp-avatar-img" src="${esc(curated.avatarUrl)}" alt="${esc(displayName)}">`
+    : `<span class="tp-avatar" aria-hidden="true">${esc(initials)}</span>`
+  const headerAvatarHtml = curated.avatarUrl
+    ? `<img class="tp-avatar tp-avatar--sm tp-avatar-img" src="${esc(curated.avatarUrl)}" alt="${esc(displayName)}">`
+    : `<span class="tp-avatar tp-avatar--sm" aria-hidden="true">${esc(initials)}</span>`
+  const item = (id) => `<button type="button" class="tp-tab tp-nav-item" id="tab-${esc(id)}" aria-selected="${TP_UI.tab === id}" ${TP_UI.tab === id ? 'aria-current="page"' : ''} data-tp-act="tab" data-id="${esc(id)}">${ic(TP_NAV_ICON[id] || 'FileText', 18)}<span>${esc(tpTitleOf(id))}</span></button>`
+  const groupedIds = new Set(TP_NAV_GROUPS.flatMap(([, list]) => list))
+  const extraIds = ids.filter((id) => id !== 'pengaturan' && !groupedIds.has(id))
+  const allGroups = extraIds.length ? [...TP_NAV_GROUPS, ['Menu Kustom', extraIds]] : TP_NAV_GROUPS
+  const groups = allGroups.map(([g, list]) => {
     const items = list.filter((id) => ids.includes(id)).map(item).join('')
-    return items ? `<p class="tp-nav-h">${g}</p>${items}` : ''
+    return items ? `<p class="tp-nav-h">${esc(g)}</p>${items}` : ''
   }).join('')
   const h = TP_HIST[TP_SESS.id] || { undo: [], redo: [] }
-  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), riwayat: tpPanelLog, pengaturan: tpPanelPengaturan }
+  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), riwayat: tpPanelLog, admin: tpPanelAdmin, pengaturan: tpPanelPengaturan }
+  const activePanelFn = panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))
+  const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'template', 'admin']
+  const curTitle = tpTitleOf(TP_UI.tab)
   return `
   <div class="tp-app">
     <aside class="tp-side" id="tp-side" aria-label="Menu utama">
-      <div class="tp-brand">${ic('Sparkles', 22)}<span>Sistem Transparansi</span></div>
-      <div class="tp-user"><span class="tp-avatar" aria-hidden="true">${esc(initials)}</span>
-        <div><strong>${esc(who)}</strong><small>${esc(role)}</small></div></div>
+      <div class="tp-user">${avatarHtml}
+        <div><strong>${esc(displayName)}</strong><small>${esc(displaySub)}</small></div></div>
       <nav class="tp-nav" aria-label="Navigasi dashboard">${groups}</nav>
       <div class="tp-side-foot">
         ${item('pengaturan')}
@@ -163,8 +210,12 @@ function tpShell() {
     <div class="tp-col">
       <header class="tp-top">
         <button type="button" class="tp-menu-btn" data-tp-act="menu" aria-controls="tp-side" aria-expanded="false">${ic('Menu', 22)}<span>Menu</span></button>
-        <p class="tp-crumb">${esc(role)} <span aria-hidden="true">/</span> <strong>${TP_TITLES[TP_UI.tab]}</strong></p>
+        <p class="tp-crumb">${esc(role)} <span aria-hidden="true">/</span> <strong>${esc(curTitle)}</strong></p>
         <div class="tp-top-r">
+          <button type="button" class="tp-header-profile" data-tp-act="tab" data-id="pengaturan" title="Pengaturan Profil">
+            ${headerAvatarHtml}
+            <span class="tp-header-profile-txt"><strong>${esc(displayName)}</strong><small>${esc(displaySub)}</small></span>
+          </button>
           <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="help-ai">${ic('Sparkles', 16)} Panduan AI</button>
           ${klien ? '' : '<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="invoice">' + ic('FileText', 16) + ' Report</button>'}
           <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="undo" ${h.undo.length ? '' : 'disabled'}>${ic('Undo2', 16)} Batalkan (${h.undo.length})</button>
@@ -172,9 +223,10 @@ function tpShell() {
         </div>
       </header>
       <main class="tp-content" id="tp-panel">
-        <p class="tp-page-kicker">${TP_UI.tab === 'ringkasan' ? 'Dashboard ' + esc(klien ? 'klien' : tpJobLabel()) : 'Halaman ' + TP_TITLES[TP_UI.tab]}</p>
-        ${((typeof TP_EXT_NOFILTER !== 'undefined' && TP_EXT_NOFILTER.includes(TP_UI.tab)) || ['pengaturan', 'performa', 'livetalent', 'kalender', 'template'].includes(TP_UI.tab)) ? '' : tpGlobalFilters()}
-        ${panels[TP_UI.tab]()}
+        <p class="tp-page-kicker">${TP_UI.tab === 'ringkasan' ? 'Dashboard ' + esc(klien ? 'klien' : tpJobLabel()) : 'Halaman ' + esc(curTitle)}</p>
+        ${typeof tpAnnualNoticeHtml === 'function' ? tpAnnualNoticeHtml() : ''}
+        ${((typeof TP_EXT_NOFILTER !== 'undefined' && TP_EXT_NOFILTER.includes(TP_UI.tab)) || noFilterTabs.includes(TP_UI.tab) || String(TP_UI.tab).startsWith('sub-')) ? '' : tpGlobalFilters()}
+        ${activePanelFn()}
       </main>
     </div>
   </div>`
@@ -242,7 +294,7 @@ function tpPlannerInfoBannerHtml(opts = {}) {
           <div class="tp-planner-link-meta">
             <div class="tp-planner-link-top">
               ${tpChip('info', 'FileText', esc(l.kind || 'Dokumen'))}
-              ${l.brand && l.brand !== 'ALL' ? tpChip('mute', '', esc(l.brand)) : tpChip('mute', '', 'Semua brand')}
+              ${l.brand && l.brand !== 'ALL' ? tpChip('mute', '', esc(l.brand)) : tpChip('mute', '', 'Semua klien')}
               ${safeHref
                 ? `<a href="${esc(safeHref)}" target="_blank" rel="noopener noreferrer">${esc(l.title)} ${ic('ExternalLink', 14)}</a>`
                 : `<span>${esc(l.title)}</span>`}
@@ -289,22 +341,42 @@ function tpPanelHome() {
     const allCal = tpCalItems(tpIso(new Date()).slice(0, 7), 'ALL')
     cards.push(tpStatCard('blue2', 'Kalender', tpNum(allCal.length), tpIsKlien() ? 'jadwal kalender bulan ini' : 'live, konten & jadwal bulan ini', 'Calendar', 'kalender'))
   }
-  if (showRisk) cards.push(tpStatCard('blue3', 'Status akun', TP_RISK[TP.accountRisk.level].label, 'kesehatan akun saat ini', 'ShieldCheck', 'risiko'))
+  const riskAllowed = !window.PortalSchema || window.PortalSchema.isRiskModuleActive(TP_SESS, TP_UI.brand)
+  if (showRisk && riskAllowed) cards.push(tpStatCard('blue3', 'Status akun', TP_RISK[TP.accountRisk.level].label, 'kesehatan akun Nea Beauty', 'ShieldCheck', 'risiko'))
   if (!showCal && (showKonten || showLive || showKol)) cards.push(tpStatCard('blue1', 'Menunggu persetujuan', tpNum(pending), tpIsKlien() ? 'laporan perlu Anda tinjau' : 'laporan belum dikunci klien', 'Clock', showRisk ? 'risiko' : 'konten'))
+
+  const widgetDefs = {
+    kpi: () => `<div class="tp-stats-row">${cards.join('') || tpEmpty('Belum ada ringkasan untuk jabatan ini.')}</div>`,
+    alerts: () => tpAlertList(),
+    planner: () => (tpIsKlien() ? '' : tpPlannerInfoBannerHtml({ compact: true })),
+    roleExtra: () => tpRoleExtra(),
+    kolSlider: () => tpHomeSlider(),
+  }
+  const sysWidgets = TP && TP.systemConfigs && Array.isArray(TP.systemConfigs.dashboardWidgets) && TP.systemConfigs.dashboardWidgets.length
+    ? TP.systemConfigs.dashboardWidgets
+    : [
+        { id: 'kpi', enabled: true },
+        { id: 'alerts', enabled: true },
+        { id: 'planner', enabled: true },
+        { id: 'roleExtra', enabled: true },
+        { id: 'kolSlider', enabled: true },
+      ]
+  const renderedBlocks = sysWidgets
+    .filter((w) => w && w.enabled !== false && typeof widgetDefs[w.id] === 'function')
+    .map((w) => widgetDefs[w.id]())
+    .join('')
+
   return `
-  <div class="tp-stats-row">${cards.join('') || tpEmpty('Belum ada ringkasan untuk jabatan ini.')}</div>
-  ${tpAlertList()}
-  ${tpIsKlien() ? '' : tpPlannerInfoBannerHtml({ compact: true })}
-  ${tpRoleExtra()}
-  ${tpHomeSlider()}
+  ${renderedBlocks}
   ${tpHelp([['Kartu ringkasan', 'Angka singkat. Ketuk kartu untuk membuka halaman detailnya.'], ['Fokus saya', 'Daftar tugas pribadi di browser ini. Centang saat selesai.'], ['Terkunci', 'Laporan sudah disetujui klien dan tidak bisa diubah lagi.']])}`
 }
 function tpAlertList() {
   const items = []
   const u = tpUnresolved().length
   if (u) items.push(`<li><button type="button" class="tp-alert-row" data-tp-act="open-unresolved">${ic('MessageSquare', 18)} ${u} diskusi belum selesai</button></li>`)
-  const j = TP.incidentTickets.filter((x) => tpMayView(x) && x.handoverRequested && !x.handoverApprovedByClient).length
-  if (j && tpNavVisible('risiko')) items.push(`<li><button type="button" class="tp-alert-row tp-alert-row--bad" data-tp-act="tab" data-id="risiko">${ic('ShieldCheck', 18)} ${j} pengajuan jeda platform ${tpIsKlien() ? 'menunggu Anda' : 'menunggu klien'}</button></li>`)
+  const riskAllowed = !window.PortalSchema || window.PortalSchema.isRiskModuleActive(TP_SESS, TP_UI.brand)
+  const j = TP.incidentTickets.filter((x) => tpMayView(x) && x.handoverRequested && !x.handoverApprovedByClient && (!window.PortalSchema || !x.brand || window.PortalSchema.isNeaBeautyClient(x.brand))).length
+  if (j && tpNavVisible('risiko') && riskAllowed) items.push(`<li><button type="button" class="tp-alert-row tp-alert-row--bad" data-tp-act="tab" data-id="risiko">${ic('ShieldCheck', 18)} ${j} pengajuan jeda platform ${tpIsKlien() ? 'menunggu Anda' : 'menunggu klien'}</button></li>`)
   if (!items.length) return ''
   return `<section class="tp-card tp-alerts" aria-label="Perlu perhatian"><h2 class="tp-h3">Perlu perhatian</h2><ul>${items.join('')}</ul></section>`
 }
@@ -314,8 +386,10 @@ function tpPanelKonten() {
   const fmt = TP_UI.fmt
   const rows = tpPosts('cur', fmt), prev = tpPosts('prev', fmt)
   const list = tpPostList(fmt)
-  const { page, items } = tpPageSlice(list)
-  const size = tpPageSize()
+  const feed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(list, (TP_UI.feedLimits && TP_UI.feedLimits.konten) || 5)
+    : { visible: list.slice(0, 5), remaining: Math.max(0, list.length - 5) }
+  const items = feed.visible
   const seg = TP_FORMATS.map((f) => `<button type="button" class="tp-seg" role="tab" aria-selected="${f === fmt}" data-tp-act="fmt" data-id="${esc(f)}">${f}</button>`).join('')
   const latestDay = list[0]?.date || tpIso(new Date())
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
@@ -327,7 +401,7 @@ function tpPanelKonten() {
   const dayCell = (d) => tpNavVisible('kalender')
     ? `<button type="button" class="tp-link-date" data-tp-act="cal-jump" data-day="${esc(d)}" data-cal-type="postMetrics" title="Buka tanggal ini di Kalender">${tpDayShort(d)}</button>`
     : tpDayShort(d)
-  const tableRows = items.map((p, i) => `<tr><td>${(page - 1) * size + i + 1}</td><td>${dayCell(p.date)}</td><td>${esc(p.brand)}</td><td>${esc(p.platform)}</td><td class="tp-wrapcell">${esc(p.title)}</td><td>${tpNum(p.views)}</td><td>${tpNum(p.likes)}</td><td>${tpNum(p.comments)}</td><td>${tpNum(p.shares)}</td><td>${fmt === 'Video' ? tpNum(p.subscribes) : '—'}</td><td>${tpRate(tpEr([p]))}</td><td>${tpRowActions('postMetrics', p)}</td></tr>`)
+  const tableRows = items.map((p, i) => `<tr><td>${i + 1}</td><td>${dayCell(p.date)}</td><td>${esc(p.brand)}</td><td>${esc(p.platform)}</td><td class="tp-wrapcell">${esc(p.title)}</td><td>${tpNum(p.views)}</td><td>${tpNum(p.likes)}</td><td>${tpNum(p.comments)}</td><td>${tpNum(p.shares)}</td><td>${fmt === 'Video' ? tpNum(p.subscribes) : '0'}</td><td>${tpRate(tpEr([p]))}</td><td>${tpRowActions('postMetrics', p)}</td></tr>`)
   return `
   ${tpDeadlineNoticeHtml()}
   ${tools.length ? tpToolbar(tools) : ''}
@@ -338,11 +412,11 @@ function tpPanelKonten() {
     ${tpStatCard('blue3', 'Engagement', tpRate(tpEr(rows)), 'like + comment + share dibanding views', 'Share2', 'konten')}
   </div>
   <section class="tp-card tp-table-card">
-    <div class="tp-table-head"><h2 class="tp-section-t">Daftar unggahan ${fmt}</h2><p class="tp-hint">${tpNum(list.length)} unggahan${tpNavVisible('kalender') ? ' · ketuk tanggal untuk membuka di Kalender' : ''}</p></div>
-    ${list.length ? `<div class="tp-table-wrap"><table class="tp-table tp-table--main"><thead><tr><th>No</th><th>Tanggal</th><th>Brand</th><th>Platform</th><th>Judul</th><th>Views</th><th>Like</th><th>Comment</th><th>Share</th><th>Subscribe</th><th>Engagement</th><th>Tindakan</th></tr></thead><tbody>${tableRows.join('')}</tbody></table></div>${tpPager(list.length, page)}` : tpEmpty('Belum ada unggahan ' + fmt + ' pada brand ini.')}
+    <div class="tp-table-head"><h2 class="tp-section-t">Daftar unggahan ${fmt}</h2><p class="tp-hint">Menampilkan ${tpNum(items.length)} dari ${tpNum(list.length)} unggahan${tpNavVisible('kalender') ? ' · ketuk tanggal untuk membuka di Kalender' : ''}</p></div>
+    ${list.length ? `<div class="tp-table-wrap"><table class="tp-table tp-table--main"><thead><tr><th>No</th><th>Tanggal</th><th>Klien</th><th>Platform</th><th>Judul</th><th>Views</th><th>Like</th><th>Comment</th><th>Share</th><th>Subscribe</th><th>Engagement</th><th>Tindakan</th></tr></thead><tbody>${tableRows.join('')}</tbody></table></div>${tpLoadMoreBtn('konten', feed.remaining)}` : tpEmpty('Belum ada unggahan ' + fmt + ' pada klien ini.')}
   </section>
   <details class="tp-fold"><summary>${ic('BarChart3', 18)} Lihat grafik peningkatan followers</summary>
-    <section class="tp-card"><p class="tp-hint" style="margin-bottom:.6rem">Followers brand di akhir setiap bulan.</p>${tpFollowersChart()}
+    <section class="tp-card"><p class="tp-hint" style="margin-bottom:.6rem">Followers klien di akhir setiap bulan.</p>${tpFollowersChart()}
     ${tpCan('followers') && !subLocked ? `<div style="margin-top:.8rem">${tpSecondary('followers', 'Catat followers bulan ini', 'Plus')}</div>` : ''}</section>
   </details>`
 }
@@ -351,8 +425,10 @@ function tpPanelKonten() {
 function tpPanelLive() {
   const cur = tpAggLive(tpLive('cur'))
   const list = tpLiveList()
-  const { page, items } = tpPageSlice(list)
-  const size = tpPageSize()
+  const feed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(list, (TP_UI.feedLimits && TP_UI.feedLimits.live) || 5)
+    : { visible: list.slice(0, 5), remaining: Math.max(0, list.length - 5) }
+  const items = feed.visible
   const latestDay = list[0]?.date || tpIso(new Date())
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
   const tools = []
@@ -363,7 +439,7 @@ function tpPanelLive() {
   const dayCell = (d) => tpNavVisible('kalender')
     ? `<button type="button" class="tp-link-date" data-tp-act="cal-jump" data-day="${esc(d)}" data-cal-type="liveSessions" title="Buka tanggal ini di Kalender">${tpDayShort(d)}</button>`
     : tpDayShort(d)
-  const tableRows = items.map((s, i) => `<tr><td>${(page - 1) * size + i + 1}</td><td>${dayCell(s.date)}</td><td>${esc(s.brand)}</td><td>${esc(s.platform)}</td><td>${tpNum(s.views)}</td><td>${tpNum(s.productClicks)}</td><td>${tpNum(s.orders)}</td><td>${s.hasIncident ? tpChip('warn', 'AlertTriangle', 'Ada') : '—'}</td><td>${tpRowActions('liveSessions', s)}</td></tr>`)
+  const tableRows = items.map((s, i) => `<tr><td>${i + 1}</td><td>${dayCell(s.date)}</td><td>${esc(s.brand)}</td><td>${esc(s.platform)}</td><td>${tpNum(s.views)}</td><td>${tpNum(s.productClicks)}</td><td>${tpNum(s.orders)}</td><td>${s.hasIncident ? tpChip('warn', 'AlertTriangle', 'Ada') : 'Aman'}</td><td>${tpRowActions('liveSessions', s)}</td></tr>`)
   return `
   ${tpDeadlineNoticeHtml()}
   ${tools.length ? tpToolbar(tools) : ''}
@@ -379,15 +455,15 @@ function tpPanelLive() {
     ${tpStatCard('blue3', 'Pesanan', tpCompact(cur.orders), 'pesanan dari siaran', 'ShoppingBag', 'live')}
   </div>
   <section class="tp-card tp-table-card">
-    <div class="tp-table-head"><h2 class="tp-section-t">Daftar siaran</h2><p class="tp-hint">${tpNum(list.length)} siaran${tpNavVisible('kalender') ? ' · ketuk tanggal untuk membuka di Kalender' : ''}</p></div>
-    ${list.length ? `<div class="tp-table-wrap"><table class="tp-table tp-table--main"><thead><tr><th>No</th><th>Tanggal</th><th>Brand</th><th>Platform</th><th>Penonton</th><th>Klik produk</th><th>Pesanan</th><th>Insiden</th><th>Tindakan</th></tr></thead><tbody>${tableRows.join('')}</tbody></table></div>${tpPager(list.length, page)}` : tpEmpty('Belum ada siaran pada filter ini.')}
+    <div class="tp-table-head"><h2 class="tp-section-t">Daftar siaran</h2><p class="tp-hint">Menampilkan ${tpNum(items.length)} dari ${tpNum(list.length)} siaran${tpNavVisible('kalender') ? ' · ketuk tanggal untuk membuka di Kalender' : ''}</p></div>
+    ${list.length ? `<div class="tp-table-wrap"><table class="tp-table tp-table--main"><thead><tr><th>No</th><th>Tanggal</th><th>Klien</th><th>Platform</th><th>Penonton</th><th>Klik produk</th><th>Pesanan</th><th>Insiden</th><th>Tindakan</th></tr></thead><tbody>${tableRows.join('')}</tbody></table></div>${tpLoadMoreBtn('live', feed.remaining)}` : tpEmpty('Belum ada siaran pada filter ini.')}
   </section>
   <details class="tp-fold"><summary>${ic('BarChart3', 18)} Lihat grafik dan corong penjualan</summary>
     <section class="tp-card tp-charts" style="margin-top:0"><div>${tpLineChart()}</div><div>${tpFunnelHtml()}</div></section>
   </details>`
 }
 
-/* ---------- Tampilan Kalender Khusus Klien (hanya jadwal kalender saja, baca saja) ---------- */
+/* ---------- Tampilan Kalender Khusus Klien (hanya jadwal kalender & catatan revisi) ---------- */
 function tpClientCalendarBody(brandName, opts = {}) {
   const m = TP_UI.calMonth
   const first = new Date(m + '-01T00:00:00')
@@ -408,38 +484,98 @@ function tpClientCalendarBody(brandName, opts = {}) {
     const cls = ['tp-cal-day', iso === sel ? 'is-sel' : '', iso === todayIso ? 'is-today' : ''].join(' ')
     cells += `<button type="button" class="${cls}" data-tp-act="cal-day" data-id="${iso}" aria-pressed="${iso === sel}" aria-label="${tpDayLong(iso)}, ${list.length} jadwal">
       <span class="tp-cal-n">${d}</span>
-      <span class="tp-cal-dots" aria-hidden="true">${list.slice(0, 3).map((s) => `<span class="tp-dot2 tp-dot2--${s.status}"></span>`).join('')}${list.length > 3 ? `<small>+${list.length - 3}</small>` : ''}</span>
+      <span class="tp-cal-dots" aria-hidden="true">${list.slice(0, 3).map((s) => {
+        const meta = window.PortalSchema ? window.PortalSchema.calStatusMeta(s, todayIso) : { dotClass: 'tp-dot2--YELLOW', color: '#F59E0B' }
+        return `<span class="tp-dot2 ${meta.dotClass}" style="background:${meta.color};border-color:${meta.color}"></span>`
+      }).join('')}${list.length > 3 ? `<small>+${list.length - 3}</small>` : ''}</span>
     </button>`
   }
   const dayItems = byDay[sel] || []
-  const detail = dayItems.map((s) => {
+  const detail = dayItems.map((s, idx) => {
     const itemTitle = s.title || s.format || 'Jadwal Unggahan'
     const itemMeta = [s.brand, s.title && s.title !== s.format ? s.format : '', s.platform].filter(Boolean).join(' · ')
     const timeLabel = s.time || s._typeLabel || 'Jadwal'
+    const meta = window.PortalSchema ? window.PortalSchema.calStatusMeta(s, todayIso) : { code: 'YELLOW', color: '#F59E0B', label: 'Tertunda / Terjadwal', chipClass: 'tp-chip--cal-yellow', itemClass: 'tp-cal-item--YELLOW' }
+    const deadlineBadge = s.deadline ? `<span class="tp-cal-deadline">${ic('Clock', 13)} Batas Waktu: ${tpDayLong(s.deadline)}</span>` : ''
+    const savedFeedback = s.client_revision_note
+      ? `<div class="tp-client-feedback-box">
+          <strong>${ic('MessageSquare', 14)} Catatan Revisi Tersimpan</strong>
+          <p>${esc(s.client_revision_note)}</p>
+          <small>Dari: ${esc(s.client_feedback_brand || s.brand || brandName)} (${esc(s.client_feedback_email || 'Klien')})</small>
+        </div>`
+      : ''
     return `
-    <li class="tp-cal-item">
+    <li class="tp-cal-item ${meta.itemClass}" style="border-left:4px solid ${meta.color}">
       <div class="tp-cal-item-h">
+        <span class="tp-post-num">Post #${idx + 1}</span>
         <strong>${esc(timeLabel)}</strong>
-        ${tpChip(s.status === 'tayang' ? 'ok' : s.status === 'terjadwal' ? 'info' : 'mute', '', TP_CAL_STATUS[s.status] || 'Terjadwal')}
+        <span class="tp-chip ${meta.chipClass}">${esc(meta.label)}</span>
         ${s._typeLabel ? `<span class="tp-cal-src tp-cal-src--${esc(s._pic)}">${esc(s._typeLabel)}</span>` : ''}
+        ${deadlineBadge}
       </div>
       <p class="tp-cal-item-t">${esc(itemTitle)}</p>
       ${itemMeta ? `<p class="tp-hint">${esc(itemMeta)}</p>` : ''}
+      ${s.note ? `<div class="tp-cal-note"><strong>Catatan produksi:</strong> ${esc(s.note)}</div>` : ''}
+      ${savedFeedback}
     </li>`
   }).join('')
+  const postChoices = []
+  const seenPosts = new Set()
+  ;[...dayItems, ...items].forEach((p, idx) => {
+    if (!p || !p.id || seenPosts.has(p.id)) return
+    if (p._col !== 'scheduledPosts' && !String(p.id).startsWith('sp')) return
+    seenPosts.add(p.id)
+    const dayTag = p.date === sel ? ` · Post #${idx + 1}` : ''
+    postChoices.push({
+      id: p.id,
+      label: `${tpDayShort(p.date)}${dayTag} · ${p.title || p.format || 'Jadwal Unggahan'} (${p.platform || 'Media Sosial'})`
+    })
+  })
+  const clientNames = typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS
+  const defEmail = (TP_SESS && TP_SESS.email) || ''
+  const feedbackFormHtml = `
+    <form class="tp-feedback-form" data-tp-form="planner-feedback" aria-labelledby="pf-h">
+      <h3 id="pf-h" class="tp-h3">Kirim Catatan Revisi Klien</h3>
+      <p class="tp-hint" style="margin-bottom:.65rem">Tulis masukan per postingan lalu tekan Simpan agar langsung tersimpan ke Content Planner tim.</p>
+      <div class="tp-field">
+        <label for="pf-email">Email Klien <span class="tp-req">(wajib)</span></label>
+        <input id="pf-email" type="email" name="email" class="tp-input" required value="${esc(defEmail)}" placeholder="nama@perusahaan.com">
+      </div>
+      <div class="tp-field">
+        <label for="pf-brand">Dari Klien <span class="tp-req">(wajib)</span></label>
+        <select id="pf-brand" name="client_brand" class="tp-input" required>
+          ${clientNames.map((b) => `<option value="${esc(b)}" ${b === brandName ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="tp-field">
+        <label for="pf-post">Postingan yang Dikomentari <span class="tp-req">(1 post = 1 catatan)</span></label>
+        ${postChoices.length
+          ? `<select id="pf-post" name="post_id" class="tp-input" required>
+              ${postChoices.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')}
+            </select>`
+          : `<input id="pf-post" name="post_id" class="tp-input" readonly value="" placeholder="Belum ada postingan pada bulan ini">`}
+      </div>
+      <div class="tp-field">
+        <label for="pf-note">Catatan Revisi <span class="tp-req">(wajib)</span></label>
+        <textarea id="pf-note" name="revision_note" class="tp-input" rows="3" required maxlength="1000" placeholder="Contoh: Mohon sesuaikan CTA di akhir video agar mengarah ke keranjang promo."></textarea>
+      </div>
+      <div class="tp-form-actions" style="justify-content:flex-start;margin-top:.25rem">
+        <button type="submit" class="tp-btn tp-btn--primary" ${postChoices.length ? '' : 'disabled'}>${ic('Check', 16)} Simpan</button>
+      </div>
+    </form>`
   return `
   ${opts.embedded ? `<div class="tp-head">
     <div>
       <h2 class="tp-h2">Kalender</h2>
-      <p class="tp-sub">Jadwal content planner dan jadwal postingan PIC khusus brand <strong>${esc(brandName || '-')}</strong>.</p>
+      <p class="tp-sub">Jadwal content planner dan jadwal postingan PIC khusus klien <strong>${esc(brandName || 'Semua klien')}</strong>.</p>
     </div>
   </div>` : ''}
   <section class="tp-client-cal-banner" aria-label="Informasi akses klien">
     <div>
-      <strong>${ic('Calendar', 18)} Content Planner Klien — Jadwal Kalender Saja</strong>
-      <p>Menampilkan jadwal content planner dan kalender postingan PIC khusus untuk brand <strong>${esc(brandName || '-')}</strong> secara baca-saja (data brand lain, metrik internal, dan fitur lainnya tidak ditampilkan).</p>
+      <strong>${ic('Calendar', 18)} Content Planner Klien · Jadwal Kalender &amp; Revisi</strong>
+      <p>Menampilkan jadwal content planner, batas waktu produksi, dan kalender postingan PIC khusus untuk klien <strong>${esc(brandName || 'Semua klien')}</strong>.</p>
     </div>
-    ${tpChip('info', 'Lock', 'Hanya Jadwal Kalender')}
+    ${tpChip('info', 'Lock', 'Khusus Klien')}
   </section>
   <div class="tp-cal-layout">
     <section class="tp-card tp-cal-left" aria-labelledby="cal-h">
@@ -453,25 +589,31 @@ function tpClientCalendarBody(brandName, opts = {}) {
         <div class="tp-cal-row" role="row">${head}</div>
         <div class="tp-cal-grid">${cells}</div>
       </div></div>
-      <p class="tp-hint" style="margin-top:.7rem">Ketuk tanggal untuk melihat jadwal unggahan pada hari tersebut. Titik hijau = tayang, biru = terjadwal, putih = draf.</p>
+      <p class="tp-hint" style="margin-top:.7rem">Ketuk tanggal untuk melihat setiap postingan. Hijau (#10B981) = selesai/tayang tepat waktu, kuning (#F59E0B) = tertunda/terjadwal, merah (#EF4444) = dibatalkan/tidak tayang.</p>
     </section>
     <aside class="tp-card tp-cal-right" aria-labelledby="day-h">
       <p class="tp-kicker-sm">Tanggal dipilih</p>
       <h2 id="day-h" class="tp-section-t">${tpDayLong(sel)}</h2>
-      <p class="tp-hint" style="margin:.2rem 0 .8rem">${dayItems.length ? tpNum(dayItems.length) + ' jadwal unggahan' : 'Belum ada jadwal di tanggal ini'}</p>
+      <p class="tp-hint" style="margin:.2rem 0 .8rem">${dayItems.length ? tpNum(dayItems.length) + ' jadwal unggahan (1 post = 1 baris)' : 'Belum ada jadwal di tanggal ini'}</p>
       ${dayItems.length ? `<ul class="tp-cal-list">${detail}</ul>` : tpEmpty('Tidak ada jadwal yang dipublikasikan untuk tanggal ini.')}
+      ${feedbackFormHtml}
     </aside>
   </div>`
 }
 
 function tpClientPlannerPage(slug) {
   if (typeof tpCloseOverlay === 'function') tpCloseOverlay(true)
-  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  let brand = TP_BRANDS[0]
+  if (!TP_UI._fbFetched && window.SBDB && typeof window.SBDB.fetchPlannerFeedback === 'function') {
+    TP_UI._fbFetched = true
+    window.SBDB.fetchPlannerFeedback().catch(() => {})
+  }
+  const clientNames = typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+  let brand = clientNames[0]
   if (tpIsKlien() && TP_SESS && TP_SESS.brand) {
-    brand = TP_SESS.brand
+    brand = window.PortalSchema ? window.PortalSchema.normalizeClientName(TP_SESS.brand) : TP_SESS.brand
   } else if (slug) {
-    const found = TP_BRANDS.find((b) => norm(b) === norm(slug))
+    const found = clientNames.find((b) => norm(b) === norm(slug))
     if (found) brand = found
   }
   const backHref = tpIsKlien() ? '#/klien' : (TP_SESS ? '#/pic' : '#beranda')
@@ -481,8 +623,8 @@ function tpClientPlannerPage(slug) {
     <header class="tp-hero">
       <div class="tp-wrap">
         <p class="tp-kicker">Muda Group · Akses Klien</p>
-        <h1>Content Planner — ${esc(brand)}</h1>
-        <p class="tp-lead">Tampilan jadwal kalender khusus klien (hanya menampilkan jadwal kalender saja).</p>
+        <h1>Content Planner · ${esc(brand)}</h1>
+        <p class="tp-lead">Tampilan jadwal kalender khusus klien lengkap dengan rincian per postingan dan kolom catatan revisi.</p>
         <div class="tp-row-actions" style="margin-top:1rem">
           <a class="tp-btn tp-btn--light tp-btn--sm" href="${esc(backHref)}">${ic('ChevronLeft', 16)} ${backLabel}</a>
         </div>
@@ -531,7 +673,10 @@ function tpPanelKalender() {
     const cls = ['tp-cal-day', iso === sel ? 'is-sel' : '', iso === todayIso ? 'is-today' : ''].join(' ')
     cells += `<button type="button" class="${cls}" data-tp-day="${iso}" data-tp-act="cal-day" data-id="${iso}" aria-pressed="${iso === sel}" aria-label="${tpDayLong(iso)}, ${list.length} aktivitas">
       <span class="tp-cal-n">${d}</span>
-      <span class="tp-cal-dots" aria-hidden="true">${list.slice(0, 3).map((s) => `<span class="tp-dot2 tp-dot2--${s.status}"></span>`).join('')}${list.length > 3 ? `<small>+${list.length - 3}</small>` : ''}</span>
+      <span class="tp-cal-dots" aria-hidden="true">${list.slice(0, 3).map((s) => {
+        const meta = window.PortalSchema ? window.PortalSchema.calStatusMeta(s, todayIso) : { dotClass: 'tp-dot2--YELLOW', color: '#F59E0B' }
+        return `<span class="tp-dot2 ${meta.dotClass}" style="background:${meta.color};border-color:${meta.color}"></span>`
+      }).join('')}${list.length > 3 ? `<small>+${list.length - 3}</small>` : ''}</span>
     </button>`
   }
   const dayItems = byDay[sel] || []
@@ -588,7 +733,7 @@ function tpPanelKalender() {
           ${window.GWS && typeof GWS.renderSignInButton === 'function' ? GWS.renderSignInButton('Sign in with Google', 'data-tp-act="gws-signin"') : '<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="gws-signin">Sign in with Google</button>'}
         </div>
       </section>`
-  const detail = dayItems.length ? dayItems.map((s) => {
+  const detail = dayItems.length ? dayItems.map((s, idx) => {
     const isGcal = s._col === 'gcal'
     const isSched = s._col === 'scheduledPosts'
     const isLive = s._col === 'liveSessions'
@@ -601,11 +746,13 @@ function tpPanelKalender() {
     const matChip = isSched
       ? (s.material ? tpChip('ok', 'Check', 'Materi Desain: ' + esc(s.material.name)) : (s.mediaUrl ? tpChip('ok', 'Check', 'Lampiran: ' + esc(s.mediaName || 'Media')) : tpChip('warn', 'AlertTriangle', 'Materi Desain belum diunggah')))
       : (matUrl ? tpChip('info', 'FileUp', 'Ada lampiran media') : '')
+    const deadlineChip = s.deadline ? `<span class="tp-cal-deadline">${ic('Clock', 13)} Batas Waktu: ${tpDayLong(s.deadline)}</span>` : ''
     const extraChips = [
       s.isLocked ? tpChip('ok', 'Lock', 'Terkunci') : '',
       subLocked && (isSched || isLive || isKonten) ? tpChip('warn', 'Lock', 'Terkunci batas waktu') : '',
       isLive && s.hasIncident ? tpChip('warn', 'AlertTriangle', 'Ada insiden') : '',
       s.gcalEventId ? tpChip('info', 'Calendar', 'Di Google Calendar') : '',
+      deadlineChip,
     ].filter(Boolean).join('')
     let metricsHtml = ''
     if (isLive) {
@@ -675,12 +822,21 @@ function tpPanelKalender() {
       ? [s.location, s.endTime && !s.allDay ? `s.d. ${s.endTime} WIB` : ''].filter(Boolean).join(' · ')
       : [s.brand, s.title && s.title !== s.format ? s.format : '', s.platform, s.contentPillar || ''].filter(Boolean).join(' · ')
     const clientMsg = isLive ? s.clientTargetPromo : isKonten ? s.clientFeedback : ''
+    const plannerRevisionMsg = s.client_revision_note
+      ? `<div class="tp-client-feedback-box">
+          <strong>${ic('MessageSquare', 14)} Catatan Revisi Klien (${esc(s.client_feedback_brand || s.brand || 'Klien')})</strong>
+          <p>${esc(s.client_revision_note)}</p>
+          ${s.client_feedback_email ? `<small>Dikirim oleh ${esc(s.client_feedback_email)}</small>` : ''}
+        </div>`
+      : ''
     const timeLabel = isGcal ? (s.allDay ? 'Seharian' : (s.time ? s.time + ' WIB' : 'Google Calendar')) : (s.time || s._typeLabel || 'Harian')
+    const meta = window.PortalSchema ? window.PortalSchema.calStatusMeta(s, todayIso) : { code: 'YELLOW', color: '#F59E0B', label: 'Tertunda / Terjadwal', chipClass: 'tp-chip--cal-yellow', itemClass: 'tp-cal-item--YELLOW' }
     return `
-    <li class="tp-cal-item" ${dragAttr}>
+    <li class="tp-cal-item ${meta.itemClass}" style="border-left:4px solid ${meta.color}" ${dragAttr}>
       <div class="tp-cal-item-h">
+        <span class="tp-post-num">Post #${idx + 1}</span>
         <strong>${esc(timeLabel)}</strong>
-        ${tpChip(s.status === 'tayang' ? 'ok' : s.status === 'terjadwal' ? 'info' : 'mute', '', TP_CAL_STATUS[s.status] || 'Terjadwal')}
+        <span class="tp-chip ${meta.chipClass}">${esc(meta.label)}</span>
         <span class="tp-cal-src tp-cal-src--${esc(s._pic)}">${esc(s._typeLabel || s._picLabel)}</span>
         ${extraChips}
       </div>
@@ -689,6 +845,7 @@ function tpPanelKalender() {
       ${metricsHtml}
       ${s.note ? `<div class="tp-cal-note"><strong>${isGcal ? 'Deskripsi Google Calendar:' : `Catatan (${esc(s._picLabel)}):`}</strong> ${esc(s.note)}</div>` : ''}
       ${clientMsg ? `<div class="tp-cal-note"><strong>${isLive ? 'Target & promo klien' : 'Arahan klien'}:</strong> ${esc(clientMsg)}</div>` : ''}
+      ${plannerRevisionMsg}
       ${matChip ? `<div style="margin:.3rem 0">${matChip}</div>` : ''}
       ${typeof tpRenderMediaChip === 'function' && matUrl ? `<div style="margin:.3rem 0">${tpRenderMediaChip(s)}</div>` : ''}
       ${actList.length ? `<div class="tp-row-actions">${actList.join('')}</div>` : ''}
@@ -710,7 +867,7 @@ function tpPanelKalender() {
   <div class="tp-head">
     <div>
       <h2 class="tp-h2">Kalender</h2>
-      <p class="tp-sub">Terintegrasi dengan Laporan Live, Laporan Konten, jadwal seluruh PIC, kampanye KOL, aset desain, dan Google Calendar.</p>
+      <p class="tp-sub">Terintegrasi dengan Laporan Live, Laporan Konten, batas waktu produksi, jadwal seluruh PIC, kampanye KOL, aset desain, dan Google Calendar.</p>
     </div>
     ${topActions.length ? `<div class="tp-row-actions">${topActions.join('')}</div>` : ''}
   </div>
@@ -733,10 +890,10 @@ function tpPanelKalender() {
         ${picSrcOpts.map(([v, l]) => `<option value="${esc(v)}" ${picF === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
       </select>
     </label>
-    ${tpIsKlien() ? '' : `<label>Brand
+    ${tpIsKlien() ? '' : `<label>Klien
       <select id="tp-f-brand" data-tp-filter="brand">
-        <option value="ALL" ${TP_UI.brand === 'ALL' ? 'selected' : ''}>Semua brand</option>
-        ${TP_BRANDS.map((b) => `<option value="${b}" ${TP_UI.brand === b ? 'selected' : ''}>${b}</option>`).join('')}
+        <option value="ALL" ${TP_UI.brand === 'ALL' ? 'selected' : ''}>Semua klien</option>
+        ${(typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS).map((b) => `<option value="${esc(b)}" ${TP_UI.brand === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
       </select>
     </label>`}
   </div>
@@ -752,7 +909,7 @@ function tpPanelKalender() {
         <div class="tp-cal-row" role="row">${head}</div>
         <div class="tp-cal-grid">${cells}</div>
       </div></div>
-      <p class="tp-hint" style="margin-top:.7rem">Ketuk tanggal untuk melihat Laporan Live, Laporan Konten, jadwal seluruh PIC, dan acara Google Calendar di sebelah kanan. Titik hijau = tayang, biru = terjadwal, putih = draf.</p>
+      <p class="tp-hint" style="margin-top:.7rem">Ketuk tanggal untuk melihat Laporan Live, Laporan Konten, dan jadwal seluruh PIC di sebelah kanan. Hijau (#10B981) = Selesai/Tayang tepat waktu, Kuning (#F59E0B) = Tertunda/Terjadwal, Merah (#EF4444) = Dibatalkan/Tidak tayang.</p>
     </section>
     <aside class="tp-card tp-cal-right" aria-labelledby="day-h">
       <p class="tp-kicker-sm">Tanggal dipilih</p>
@@ -785,10 +942,65 @@ function tpAnalysisPage(slug) {
 function tpPanelPengaturan() {
   const opt = (name, value, label, current) => `<label class="tp-opt"><input type="radio" name="${name}" value="${value}" data-tp-pref="${name}" ${String(current) === String(value) ? 'checked' : ''}><span>${label}</span></label>`
   const navAll = tpNavIds().filter((id) => id !== 'pengaturan')
+  const isSA = typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()
+  const em = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
+  const dirRec = isSA && typeof TP !== 'undefined' && Array.isArray(TP.appUsers)
+    ? (TP.appUsers.find((u) => String(u.email || '').toLowerCase() === em.toLowerCase()) || TP.appUsers.find((u) => String(u.portal_role_id || '') === 'direktur' || String(u.role || '').toUpperCase() === 'SUPER_ADMIN'))
+    : null
+  const profileCard = isSA ? (() => {
+    const pName = (dirRec && (dirRec.full_name || dirRec.name)) || TP_PREFS.nama || 'Ariqoh'
+    const pNik = (dirRec && dirRec.employee_id) || 'DIR-001'
+    const pEmail = (dirRec && dirRec.email) || em || 'ariqoh@direktur.id'
+    const pAvatar = (dirRec && dirRec.avatar_url) || ''
+    const pBio = (dirRec && dirRec.bio) || ''
+    return `
+    <section class="tp-card tp-set-card tp-set-card--full" aria-labelledby="s-dir-prof">
+      <h2 id="s-dir-prof" class="tp-section-t">Profil Direktur Utama (<code>app_users</code>)</h2>
+      <p class="tp-hint">Atur foto profil, NIK, nama lengkap, email, dan bio Anda. Hanya Foto, Nama, dan Peran/NIK yang ditampilkan di bilah atas.</p>
+      <form data-tp-form="director-profile" class="tp-dir-prof-form">
+        <div class="tp-dir-prof-avatar">
+          ${pAvatar
+            ? `<img id="dp-avatar-img" class="tp-avatar tp-avatar--lg tp-avatar-img" src="${esc(pAvatar)}" alt="${esc(pName)}">`
+            : `<img id="dp-avatar-img" class="tp-avatar tp-avatar--lg tp-avatar-img" src="" alt="" hidden>`}
+          <div style="flex:1;min-width:200px">
+            <label for="dp-avatar-file" class="tp-label-b">Unggah Foto Profil</label>
+            <input id="dp-avatar-file" type="file" class="tp-input" accept="image/*" data-tp-avatar-file>
+            <p id="dp-avatar-status" class="tp-hint" style="margin:.25rem 0 0">Format JPG, PNG, atau WEBP.</p>
+          </div>
+        </div>
+        <div class="tp-dir-prof-grid">
+          <div class="tp-field">
+            <label for="dp-fullname">Nama Lengkap <span class="tp-req">(wajib)</span></label>
+            <input id="dp-fullname" name="full_name" class="tp-input" required maxlength="80" value="${esc(pName)}" placeholder="Contoh: Ariqoh">
+          </div>
+          <div class="tp-field">
+            <label for="dp-nik">ID Karyawan / NIK</label>
+            <input id="dp-nik" name="employee_id" class="tp-input" maxlength="40" value="${esc(pNik)}" placeholder="Contoh: DIR-001">
+          </div>
+          <div class="tp-field">
+            <label for="dp-email">Email <span class="tp-req">(wajib)</span></label>
+            <input id="dp-email" type="email" name="email" class="tp-input" required maxlength="120" value="${esc(pEmail)}" placeholder="ariqoh@direktur.id">
+          </div>
+          <div class="tp-field">
+            <label for="dp-avatar">URL Foto Profil (opsional)</label>
+            <input id="dp-avatar" name="avatar_url" class="tp-input" maxlength="400" value="${esc(pAvatar)}" placeholder="https://... atau /uploads/...">
+          </div>
+          <div class="tp-field" style="grid-column:1 / -1">
+            <label for="dp-bio">Bio Singkat</label>
+            <textarea id="dp-bio" name="bio" class="tp-input" rows="2" maxlength="300" placeholder="Deskripsi tugas atau catatan profil Direktur">${esc(pBio)}</textarea>
+          </div>
+        </div>
+        <div class="tp-form-actions" style="justify-content:flex-start;margin-top:.25rem">
+          <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Profil</button>
+        </div>
+      </form>
+    </section>`
+  })() : ''
   return `
   <div class="tp-set">
+    ${profileCard}
     <section class="tp-card tp-set-card" aria-labelledby="s-text">
-      <h2 id="s-text" class="tp-section-t">Tulisan & tampilan</h2>
+      <h2 id="s-text" class="tp-section-t">Tulisan &amp; tampilan</h2>
       <p class="tp-hint">Perubahan langsung berlaku. Tidak perlu tekan Simpan.</p>
       <fieldset class="tp-fs"><legend>Ukuran tulisan</legend>
         ${opt('size', 'md', 'Biasa', TP_PREFS.size)}${opt('size', 'lg', 'Besar', TP_PREFS.size)}${opt('size', 'xl', 'Sangat besar', TP_PREFS.size)}
@@ -801,7 +1013,7 @@ function tpPanelPengaturan() {
       </fieldset>
     </section>
     <section class="tp-card tp-set-card" aria-labelledby="s-col">
-      <h2 id="s-col" class="tp-section-t">Warna & tata letak</h2>
+      <h2 id="s-col" class="tp-section-t">Warna &amp; tata letak</h2>
       <fieldset class="tp-fs"><legend>Warna aksen biru</legend>
         ${opt('accent', 'tua', 'Navy Ink (standar)', TP_PREFS.accent)}${opt('accent', 'laut', 'Biru laut', TP_PREFS.accent)}${opt('accent', 'langit', 'Biru azure', TP_PREFS.accent)}
       </fieldset>
@@ -818,32 +1030,36 @@ function tpPanelPengaturan() {
     <section class="tp-card tp-set-card" aria-labelledby="s-pers">
       <h2 id="s-pers" class="tp-section-t">Personalisasi</h2>
       <div class="tp-field"><label for="set-nama">Nama panggilan (tampil di menu)</label>
-        <input id="set-nama" class="tp-input" data-tp-pref-text="nama" value="${esc(TP_PREFS.nama)}" maxlength="40" placeholder="Contoh: Bu Rina"></div>
+        <input id="set-nama" class="tp-input" data-tp-pref-text="nama" value="${esc(TP_PREFS.nama)}" maxlength="40" placeholder="Contoh: Ariqoh"></div>
       <div class="tp-field"><label for="set-start">Halaman yang dibuka pertama kali</label>
         <select id="set-start" class="tp-input" data-tp-pref-text="start">
-          ${navAll.map((id) => `<option value="${id}" ${TP_PREFS.start === id ? 'selected' : ''}>${TP_TITLES[id]}</option>`).join('')}
+          ${navAll.map((id) => `<option value="${esc(id)}" ${TP_PREFS.start === id ? 'selected' : ''}>${esc(tpTitleOf(id))}</option>`).join('')}
         </select></div>
       <div class="tp-form-actions" style="justify-content:flex-start">
         <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="pref-reset">${ic('RotateCcw', 18)} Kembalikan ke pengaturan awal</button>
       </div>
     </section>
-    <section class="tp-card tp-set-card" aria-labelledby="s-cloud">
-      <h2 id="s-cloud" class="tp-section-t">Sinkronisasi Database Cloud</h2>
+    <section class="tp-card tp-set-card tp-set-card--full" aria-labelledby="s-cloud">
+      <h2 id="s-cloud" class="tp-section-t">Sinkronisasi Database Supabase &amp; Backend</h2>
       ${(() => {
-        const fb = window.FBDB && typeof window.FBDB.getState === 'function' ? window.FBDB.getState() : null
-        if (!fb || !fb.initialized) {
-          return '<p class="tp-hint">Menyiapkan koneksi database cloud...</p>'
+        const sb = window.SBDB && typeof window.SBDB.getState === 'function' ? window.SBDB.getState() : null
+        if (!sb) {
+          return '<p class="tp-hint">Menyiapkan koneksi Supabase...</p>'
         }
-        if (fb.email && fb.emailVerified) {
-          return `<p class="tp-hint">Terhubung dengan akun <strong>${esc(fb.email)}</strong>${fb.lastSyncAt ? ` &middot; Sinkron terakhir: ${esc(fb.lastSyncAt)}` : ''}.</p>
-            <div class="tp-form-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:.6rem;margin-top:.75rem">
-              <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="fb-pull" ${fb.syncing ? 'disabled' : ''}>${ic('RefreshCw', 18)} Tarik Data dari Cloud</button>
-              <button type="button" class="tp-btn tp-btn--primary" data-tp-act="fb-push" ${fb.syncing ? 'disabled' : ''}>${ic('Upload', 18)} Simpan Data Portal ke Cloud</button>
-            </div>`
-        }
-        return `<p class="tp-hint">Masuk dengan akun Google terverifikasi untuk menyimpan dan memuat data portal (laporan, planner, karyawan, dan gaji) ke database cloud.</p>
-          <div class="tp-form-actions" style="justify-content:flex-start;margin-top:.75rem">
-            <button type="button" class="tp-btn tp-btn--primary" data-tp-act="gws-signin">${ic('ShieldCheck', 18)} Masuk dengan Google</button>
+        const statusTxt = sb.configured
+          ? (sb.user ? `Terhubung ke Supabase (${esc(sb.user.email || 'Authenticated')})` : 'Client Supabase aktif (menunggu login email Supabase Auth)')
+          : 'Kunci Supabase masih placeholder · berjalan dalam mode penyimpanan lokal dan server Express.'
+        const srvSb = sb.serverHealth && sb.serverHealth.supabase ? sb.serverHealth.supabase : null
+        const srvMsg = srvSb ? srvSb.message : ''
+        const schemaHint = srvSb && !srvSb.schemaReady && srvSb.configured
+          ? `<p class="tp-hint" style="margin-top:.25rem;color:#B45309">Jalankan script <code>supabase/schema.sql</code> di SQL Editor Supabase agar seluruh 7 tabel &amp; RLS aktif penuh.</p>`
+          : ''
+        return `<p class="tp-hint">Endpoint: <code>${esc(sb.url)}</code> &middot; Status: <strong>${statusTxt}</strong>${sb.lastSyncAt ? ` &middot; Sinkron terakhir: ${esc(sb.lastSyncAt)}` : ''}.</p>
+          ${srvMsg ? `<p class="tp-hint" style="margin-top:.35rem">Backend Server: <strong>${esc(srvMsg)}</strong></p>` : ''}${schemaHint}
+          <div class="tp-form-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:.6rem;margin-top:.75rem">
+            <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="sb-health">${ic('ShieldCheck', 18)} Cek Koneksi Backend</button>
+            <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="sb-pull" ${sb.syncState === 'connecting' ? 'disabled' : ''}>${ic('RefreshCw', 18)} Tarik Data dari Supabase</button>
+            <button type="button" class="tp-btn tp-btn--primary" data-tp-act="sb-push" ${sb.syncState === 'connecting' ? 'disabled' : ''}>${ic('Upload', 18)} Simpan Portal ke Supabase</button>
           </div>`
       })()}
     </section>
@@ -866,7 +1082,10 @@ function tpPanelKol() {
   const rows = all.filter(match)
   const a = tpAggKol(all)
   const maxR = Math.max(1, ...all.map((r) => r.views))
-  const bars = rows.map((r) => `<div class="tp-bar-row">
+  const kolFeed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(rows, (TP_UI.feedLimits && TP_UI.feedLimits.kolBars) || 5)
+    : { visible: rows.slice(0, 5), remaining: Math.max(0, rows.length - 5) }
+  const bars = kolFeed.visible.map((r) => `<div class="tp-bar-row">
       <div class="top"><span><strong>${esc(r.kreator || r.kolName)}</strong> <small>${esc(r.kolName)}</small>${r.isPriorityProduct ? ' ★' : ''}</span><small>${tpCompact(r.views)} reach · ${tpNum(r.productLinkClicks)} klik</small></div>
       <div class="tp-bar${r.isPriorityProduct ? ' star' : ''}" role="img" aria-label="${esc(r.kreator || r.kolName)}: ${tpNum(r.views)} reach"><span style="width:${((r.views / maxR) * 100).toFixed(1)}%"></span></div>
     </div>`).join('')
@@ -905,12 +1124,13 @@ function tpPanelKol() {
   <div class="tp-stats-row tp-stats-row--3">
     ${tpStatCard('blue1', 'Total reach', tpCompact(a.reach), tpNum(a.n) + ' kampanye', 'Users', 'kol')}
     ${tpStatCard('blue2', 'Klik tautan', tpCompact(a.clicks), 'klik dari konten KOL', 'MousePointerClick', 'kol')}
-    ${tpStatCard('blue3', 'Skor rata-rata', a.score == null ? '—' : a.score.toFixed(1).replace('.', ',') + ' / 10', tpNum(a.prio) + ' produk prioritas', 'Star', 'kol')}
+    ${tpStatCard('blue3', 'Skor rata-rata', a.score == null ? 'Belum ada' : a.score.toFixed(1).replace('.', ',') + ' / 10', tpNum(a.prio) + ' produk prioritas', 'Star', 'kol')}
   </div>
   <section class="tp-card" aria-labelledby="h-kolbar">
     <div class="tp-table-head" style="padding:0 0 .6rem;border:0"><h2 id="h-kolbar" class="tp-section-t">Semua kreator</h2>
-      <p class="tp-hint">${tpNum(rows.length)} dari ${tpNum(all.length)} kreator · urut reach tertinggi · gulir untuk melihat semua</p></div>
-    <div class="tp-bars tp-scroll">${bars || tpEmpty('Tidak ada kreator yang cocok dengan pencarian.')}</div>
+      <p class="tp-hint">Menampilkan ${tpNum(kolFeed.visible.length)} dari ${tpNum(rows.length)} kreator · urut reach tertinggi</p></div>
+    <div class="tp-bars">${bars || tpEmpty('Tidak ada kreator yang cocok dengan pencarian.')}</div>
+    ${tpLoadMoreBtn('kolBars', kolFeed.remaining)}
   </section>
   <h2 class="tp-h2" style="margin:1.4rem 0 .6rem">Rincian kampanye</h2>
   <section class="tp-card tp-kol-filter" aria-label="Filter rincian kampanye">
@@ -957,10 +1177,10 @@ const TP_FLOW = {
   manajer: ['Buka Kalender untuk membaca Laporan Live, Laporan Konten, dan Catatan PIC.', 'Buka Data Karyawan untuk memperbarui nama karyawan per posisi dan mengelola rekap gaji otomatis, serta klik nama klien di Data Klien untuk mengatur alokasi gaji per posisi.', 'Atur tautan Doc/PDF content planner, rentang tanggal aktif & penguncian otomatis lewat "Atur Batas Waktu", lalu bagikan tautan planner klien bila diperlukan.', 'Gunakan tombol Report di kanan atas untuk mencetak atau Unduh PDF Report, serta Template Dokumen untuk Unduh Surat PDF.'],
   pic_konten: ['Periksa batas waktu & tautan Doc/PDF content planner dari Direktur/Manajer Operasional di Dashboard atau Kalender.', 'Buka Analisis Video atau Kalender untuk mengisi jadwal minggu ini, Laporan Konten, dan Catatan bagi Direktur/Manajer sebelum batas waktu berakhir.', 'Gunakan menu Report di kanan atas bila perlu mencetak atau mengunduh PDF rekap laporan.'],
   pic_live: ['Periksa batas waktu pengisian di Dashboard atau Laporan Live.', 'Buka Laporan Live lalu tekan Tambah siaran atau Impor Excel, atau isi jadwal di Kalender sebelum pengisian dikunci otomatis.', 'Bila platform memberi peringatan, buka Risiko & Insiden lalu Catat insiden baru.'],
-  talent_video: ['Buka Kalender untuk melihat jadwal syuting/tayang video per brand serta tautan referensi Doc/PDF dan batas waktu pengisian.', 'Buka Analisis Video untuk memantau performa konten video.', 'Gunakan tombol "Tambah jadwal minggu ini" di Kalender untuk mencatat jadwal atau catatan produksi video sebelum pengisian dikunci otomatis.'],
+  talent_video: ['Buka Kalender untuk melihat jadwal syuting/tayang video per klien serta tautan referensi Doc/PDF dan batas waktu pengisian.', 'Buka Analisis Video untuk memantau performa konten video.', 'Gunakan tombol "Tambah jadwal minggu ini" di Kalender untuk mencatat jadwal atau catatan produksi video sebelum pengisian dikunci otomatis.'],
   pic_kol: ['Buka KOL per Produk dan pilih produk.', 'Tekan Tambah data KOL, lalu isi reach, klik tautan, dan skor awareness sebelum batas waktu pengisian berakhir.', 'Isi jadwal minggu ini & Catatan di Kalender bila ada koordinasi dengan Direktur/Manajer.'],
-  pic_desain: ['Buka Unggah Materi atau Performa Brand dan perhatikan batas waktu pengisian serta link referensi Doc/PDF.', 'Isi jadwal minggu ini & Catatan kendala/rincian desain di Kalender agar terbaca Direktur dan Manajer.'],
-  klien: ['Buka Dashboard untuk melihat laporan brand Anda (Konten, Live, KOL) serta menu Kalender yang menampilkan jadwal kalender dan jadwal postingan PIC khusus brand Anda saja.', 'Di Laporan Live, Laporan Konten, atau KOL, tekan Arahan untuk menulis masukan lalu Setujui & kunci jika sudah sesuai.', 'Gunakan tautan Content Planner Klien (#/planner-klien) bila ingin meninjau jadwal kalender secara ringkas.', 'Di Risiko & Insiden, setujui jeda platform bila diajukan.'],
+  pic_desain: ['Buka Unggah Materi atau Performa Klien dan perhatikan batas waktu pengisian serta link referensi Doc/PDF.', 'Isi jadwal minggu ini & Catatan kendala/rincian desain di Kalender agar terbaca Direktur dan Manajer.'],
+  klien: ['Buka Dashboard untuk melihat laporan klien Anda (Konten, Live, KOL) serta menu Kalender yang menampilkan jadwal kalender dan jadwal postingan PIC khusus klien Anda saja.', 'Di Laporan Live, Laporan Konten, atau KOL, tekan Arahan untuk menulis masukan lalu Setujui & kunci jika sudah sesuai.', 'Gunakan tautan Content Planner Klien (#/planner-klien) bila ingin meninjau jadwal kalender atau mengirim catatan revisi.', 'Di Risiko & Insiden (khusus Nea Beauty), setujui jeda platform bila diajukan.'],
 }
 const TP_BTN_GUIDE = [
   ['Kartu biru', 'Ketuk untuk membuka halaman laporan terkait.', null],
@@ -972,32 +1192,32 @@ const TP_BTN_GUIDE = [
   ['Diskusi', 'Percakapan pada satu laporan. Pesan tersimpan di riwayat.', null],
   ['Report & Unduh PDF', 'Menyiapkan pratinjau Report perusahaan dan mengunduhnya dalam format file PDF atau mencetaknya.', null],
   ['Atur Batas Waktu & Link Doc/PDF', 'Direktur atau Manajer Operasional menetapkan rentang tanggal aktif pengisian, penguncian otomatis, dan tautan Doc/PDF content planner.', 'plannerConfig'],
-  ['Bagikan Planner Klien', 'Membuat tautan Content Planner khusus klien yang dibatasi hanya menampilkan jadwal kalender saja.', 'plannerConfig'],
-  ['Tambah jadwal minggu ini', 'Menambahkan jadwal berisi Brand, Tanggal, Jam, Jenis unggahan, Status, dan Catatan agar dibaca Direktur dan Manajer Operasional.', 'kalender'],
+  ['Bagikan Planner Klien', 'Membuat tautan Content Planner khusus klien untuk melihat jadwal per postingan dan mengirim catatan revisi.', 'plannerConfig'],
+  ['Tambah jadwal minggu ini', 'Menambahkan jadwal berisi Klien, Tanggal, Jam, Jenis unggahan, Status, dan Catatan agar dibaca Direktur dan Manajer Operasional.', 'kalender'],
   ['Impor Excel', 'Mengunggah file dari template. Baris yang salah tidak disimpan.', 'konten'],
   ['Unduh Excel', 'Mengunduh laporan dalam format Excel.', 'export'],
   ['Template', 'Mengunduh format kosong untuk diisi sebelum diimpor.', 'konten'],
-  ['Catat followers', 'Mencatat jumlah followers brand di akhir bulan.', 'followers'],
-  ['Catat insiden', 'Mencatat peringatan dari platform beserta buktinya.', 'incident'],
+  ['Catat followers', 'Mencatat jumlah followers klien di akhir bulan.', 'followers'],
+  ['Catat insiden', 'Mencatat peringatan dari platform beserta buktinya (khusus Nea Beauty).', 'incident'],
   ['Pindahkan', 'Memindahkan jadwal atau laporan ke tanggal lain di Kalender.', 'kalender'],
   ['Batalkan / Ulangi', 'Membatalkan atau mengulang aksi terakhir Anda sendiri.', null],
-  ['Pengaturan', 'Mengatur ukuran dan jenis huruf, warna, kontras, dan jumlah baris.', null],
+  ['Pengaturan', 'Mengatur profil Direktur, ukuran dan jenis huruf, warna, kontras, dan jumlah baris.', null],
 ]
 const TP_QA = [
   { k: ['impor', 'import', 'excel', 'unggah'], a: 'Tekan Impor Excel di Laporan Konten atau Laporan Live. Pilih file dari template, periksa pratinjau, lalu tekan Simpan. Baris yang salah ditandai dan tidak ikut disimpan.' },
   { k: ['ekspor', 'unduh', 'download', 'pdf', 'surat', 'report'], a: 'Buka menu Report di kanan atas untuk mengunduh file PDF Laporan Kinerja ("Unduh PDF"). Untuk surat resmi, Manajer dapat mengunduh PDF lewat Template Dokumen ("Unduh Surat (PDF)") atau Surat & Excel ("Unduh Rekap Surat (PDF)").' },
-  { k: ['karyawan', 'gaji', 'upah', 'pic', 'handle', 'rincian', 'rekap'], a: 'Buka menu Data Karyawan untuk memperbarui nama karyawan yang handle tiap posisi (termasuk Talent Live & Talent Video). Di menu Data Klien, klik nama klien untuk melihat dan mengatur rincian gaji per posisi—nilainya otomatis terakumulasi ke sub-tab Gaji di Data Karyawan.' },
-  { k: ['talent', 'video'], a: 'Posisi Talent Video tersedia sebagai peran khusus produksi video brand melengkapi Talent Live. Talent Video dapat melihat Analisis Video dan mengisi jadwal serta catatan di Kalender.' },
+  { k: ['karyawan', 'gaji', 'upah', 'pic', 'handle', 'rincian', 'rekap'], a: 'Buka menu Data Karyawan untuk memperbarui nama karyawan yang handle tiap posisi (termasuk Talent Live & Talent Video). Di menu Data Klien, klik nama klien untuk melihat dan mengatur rincian gaji per posisi serta alokasi gaji yang otomatis terakumulasi ke sub-tab Gaji di Data Karyawan.' },
+  { k: ['talent', 'video'], a: 'Posisi Talent Video tersedia sebagai peran khusus produksi video klien melengkapi Talent Live. Talent Video dapat melihat Analisis Video dan mengisi jadwal serta catatan di Kalender.' },
   { k: ['setujui', 'kunci', 'approve', 'lock'], a: 'Setujui & kunci hanya bisa dilakukan klien. Setelah dikunci, angka tidak bisa diubah dan tidak bisa dibatalkan.' },
   { k: ['deadline', 'batas waktu', 'terkunci otomatis', 'doc', 'pdf', 'menyusul', 'planner'], a: 'Direktur dan Manajer Operasional dapat menambahkan tautan Doc/PDF list content planner dan mengatur rentang tanggal aktif serta tanggal maksimal pengisian di menu Kalender. Jika penguncian otomatis aktif dan melewati batas waktu, input PIC otomatis terkunci.' },
-  { k: ['klien', 'akses klien', 'kalender', 'jadwal', 'pindah', 'catatan'], a: 'Untuk Klien, tampilan Content Planner (tab Kalender dan tautan #/planner-klien) dibatasi hanya menampilkan jadwal kalender dan jadwal postingan PIC khusus sesuai brand klien tersebut saja. Untuk tim internal, Kalender menampilkan Laporan Live, Laporan Konten, dan jadwal seluruh PIC.' },
-  { k: ['insiden', 'jeda', 'peringatan', 'banned'], a: 'Buka Risiko & Insiden, lalu Catat insiden baru. Bila diajukan, klien perlu menyetujui jeda platform.' },
+  { k: ['klien', 'akses klien', 'kalender', 'jadwal', 'pindah', 'catatan'], a: 'Untuk Klien, tampilan Content Planner (tab Kalender dan tautan #/planner-klien) menampilkan jadwal per postingan khusus sesuai klien tersebut saja serta form catatan revisi yang langsung tersimpan.' },
+  { k: ['insiden', 'jeda', 'peringatan', 'banned'], a: 'Menu Risiko & Insiden aktif khusus untuk klien Nea Beauty. Catat insiden baru lalu ajukan persetujuan jeda platform kepada klien.' },
   { k: ['batalkan', 'undo', 'salah', 'keliru'], a: 'Batalkan membatalkan aksi terakhir Anda sendiri. Aksi yang sudah dikunci tidak bisa dibatalkan.' },
   { k: ['followers', 'follower', 'awareness'], a: 'Followers dicatat di akhir setiap bulan. Grafiknya ada di Laporan Konten, bagian lihat grafik.' },
   { k: ['huruf', 'tulisan', 'font', 'besar', 'warna', 'kontras'], a: 'Buka menu Pengaturan di sebelah kiri bawah. Di sana Anda bisa mengubah ukuran dan jenis huruf, warna, dan kontras.' },
   { k: ['bagikan', 'link', 'tautan', 'share', 'kirim'], a: 'Direktur/Manajer Operasional dapat menekan "Bagikan Planner Klien" di Kalender untuk tautan jadwal khusus klien, atau gunakan tab Bagikan di Bantuan ini.' },
   { k: ['login', 'password', 'sandi', 'akun'], a: 'Masuk dengan email (klien) atau username (PIC) dan kata sandi. Pendaftaran umum hanya untuk akun Klien; akun PIC dikelola secara internal oleh Direktur.' },
-  { k: ['hilang', 'reset', 'tidak muncul', 'kosong'], a: 'Data tersimpan di browser yang sama. Membuka browser lain atau mode samaran tidak menampilkan data yang sama.' },
+  { k: ['hilang', 'reset', 'tidak muncul', 'kosong'], a: 'Data disinkronkan melalui Supabase dan penyimpanan browser. Pastikan Anda masuk menggunakan akun yang sesuai.' },
 ]
 const TP_AI_CHIPS = {
   direktur: ['Cara kelola Data Karyawan & Gaji', 'Cara lihat rincian gaji per klien', 'Cara atur batas waktu & link Doc/PDF', 'Mulai panduan layar'],
@@ -1007,7 +1227,7 @@ const TP_AI_CHIPS = {
   talent_video: ['Apa tugas Talent Video?', 'Cara cek jadwal syuting/tayang di Kalender', 'Di mana lihat Analisis Video?', 'Mulai panduan layar'],
   pic_kol: ['Apa tugas PIC KOL?', 'Cara tambah kampanye KOL', 'Cara isi jadwal & catatan kalender', 'Mulai panduan layar'],
   pic_desain: ['Apa tugas PIC Desain?', 'Di mana lihat link Doc/PDF dari manajer?', 'Cara isi jadwal & catatan kalender', 'Mulai panduan layar'],
-  klien: ['Apa yang tampil di Kalender klien?', 'Cara setujui & kunci laporan', 'Kapan setujui jeda platform?', 'Mulai panduan layar'],
+  klien: ['Apa yang tampil di Kalender klien?', 'Cara kirim catatan revisi planner', 'Cara setujui & kunci laporan', 'Mulai panduan layar'],
 }
 function tpFmtAiText(raw) {
   const safe = esc(String(raw || ''))
@@ -1032,7 +1252,7 @@ function tpPortalContext() {
   }
   return {
     roleId: rk,
-    roleLabel: tpIsKlien() ? 'Klien · Brand Owner' : tpJobLabel(),
+    roleLabel: tpIsKlien() ? 'Klien · Pemilik Klien' : tpJobLabel(),
     activeTab: TP_TITLES[TP_UI.tab] || TP_UI.tab,
     availableTabs: nav,
     metricsSummary: summary,
@@ -1090,14 +1310,14 @@ function tpHelpRender() {
       <p class="tp-help-p">Dashboard ini dapat diakses melalui tautan berikut:</p>
       <ol class="tp-help-steps">
         <li>Salin tautan lalu kirim lewat WhatsApp atau email.</li>
-        <li>Jabatan PIC ditetapkan Direktur. Klien dihubungkan ke brand oleh tim Muda Group.</li>
+        <li>Jabatan PIC ditetapkan Direktur. Klien dihubungkan ke portofolio klien oleh tim Muda Group.</li>
       </ol>
       <div class="tp-share-btns">
         <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="share-copy" data-text="${esc(url)}">${ic('Copy', 16)} Salin tautan</button>
         <a class="tp-btn tp-btn--ghost tp-btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Dashboard transparansi: ' + url)}">${ic('Send', 16)} Kirim via WhatsApp</a>
-        <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="share-copy" data-text="${esc(['Panduan singkat — ' + name, ...(TP_FLOW[role] || []).map((s, i) => (i + 1) + '. ' + s)].join('\n'))}">${ic('Copy', 16)} Salin panduan</button>
+        <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="share-copy" data-text="${esc(['Panduan singkat · ' + name, ...(TP_FLOW[role] || []).map((s, i) => (i + 1) + '. ' + s)].join('\n'))}">${ic('Copy', 16)} Salin panduan</button>
       </div>
-      <p class="tp-hint" style="margin-top:.8rem"><strong>Catatan:</strong> data transaksi contoh disimpan di browser masing-masing.</p>`
+      <p class="tp-hint" style="margin-top:.8rem"><strong>Catatan:</strong> perubahan tersimpan di Supabase dan sinkron di perangkat Anda.</p>`
   }
   p.innerHTML = `<header class="tp-help-h"><strong>${ic('Sparkles', 18)} Asisten AI &amp; Panduan PIC</strong>
       <button type="button" class="tp-x-sm" data-tp-act="help-toggle" aria-label="Tutup bantuan">${ic('X', 18)}</button></header>
@@ -1202,11 +1422,11 @@ Object.assign(TP_ACTS, {
     const onAnalysis = /^#\/pic\/(performa|live)$/.test(location.hash)
     TP_UI.tab = id; TP_UI.pg = 1
     if (onAnalysis) { location.hash = '#/pic'; return }
-    tpRefresh(); tpScrollPanel()
+    tpRefresh()
   },
   menu: (el) => { const s = $('#tp-side'); const open = s.classList.toggle('is-open'); el.setAttribute('aria-expanded', String(open)) },
   view: (el) => tpViewItem(el.dataset.col, el.dataset.id),
-  pg: (el) => { const n = +el.dataset.id; if (!n || el.disabled) return; TP_UI.pg = n; tpRefresh(); const p = $('#tp-panel'); p && p.scrollIntoView({ block: 'start' }) },
+  pg: (el) => { const n = +el.dataset.id; if (!n || el.disabled) return; TP_UI.pg = n; tpRefresh() },
   'cal-day': (el) => { TP_UI.calDay = el.dataset.id; tpRefresh() },
   logout: () => { setAccount(null); TP_SESS = null; localStorage.removeItem(TP_SESSION_KEY); location.hash = '#beranda' },
   'help-toggle': () => tpHelpToggle(),
@@ -1324,15 +1544,18 @@ const tpMetricRow = (m) => `<span class="tp-m" title="Views">${ic('Eye', 16)} ${
   <span class="tp-m" title="Komentar">${ic('MessageCircle', 16)} ${tpCompact(m.comments)}</span>
   <span class="tp-m" title="Bagikan">${ic('Share2', 16)} ${tpCompact(m.shares)}</span>`
 const tpEngagement = (m) => (m.views ? ((m.likes + m.comments + m.shares) / m.views) * 100 : 0)
-const tpThumb = (id, title) => `<img class="tp-thumb-img" src="https://picsum.photos/seed/${encodeURIComponent(id)}/480/300" alt="Gambar dummy: ${esc(title)}" loading="lazy" width="480" height="300">`
+const tpThumb = (_id, _title) => `<div class="tp-mat-thumb tp-mat-thumb--none tp-thumb-empty">${ic('Image', 28)}<span>Belum ada pratinjau</span></div>`
 
 /* ---------- Aset desain (PIC Desain) ---------- */
-function tpDesignGrid(list) {
+function tpDesignGrid(list, feedKey = 'aset') {
   if (!list.length) return tpEmpty('Belum ada aset untuk filter ini.')
   const canEdit = TP_SESS && ['pic_desain', 'manajer', 'direktur'].includes(TP_SESS.id)
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
-  return `<div class="tp-grid">${list.map((d) => {
-    const customThumb = d.mediaUrl && typeof tpMediaCardThumbHtml === 'function' ? tpMediaCardThumbHtml(d) : ''
+  const feed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(list, (TP_UI.feedLimits && TP_UI.feedLimits[feedKey]) || 5)
+    : { visible: list.slice(0, 5), remaining: Math.max(0, list.length - 5) }
+  return `<div class="tp-grid">${feed.visible.map((d) => {
+    const customThumb = (d.thumbnail_url || d.mediaUrl) && typeof tpMediaCardThumbHtml === 'function' ? tpMediaCardThumbHtml(d) : ''
     const mediaHtml = customThumb || tpThumb(d.id, d.title)
     const chipHtml = typeof tpRenderMediaChip === 'function' ? tpRenderMediaChip(d) : ''
     const delBtn = canEdit && !d.isLocked && !subLocked && d.mediaUrl
@@ -1350,7 +1573,7 @@ function tpDesignGrid(list) {
         ${(chipHtml || delBtn) ? `<div class="tp-row-actions" style="margin-top:.35rem">${chipHtml}${delBtn}</div>` : ''}
       </div>
     </article>`
-  }).join('')}</div>`
+  }).join('')}</div>${tpLoadMoreBtn(feedKey, feed.remaining)}`
 }
 function tpPanelAset() {
   const scope = TP.designAssets.filter((d) => !d.isDeleted && tpMayView(d) && tpBrandOk(d) && tpInPeriod(d.date))
@@ -1360,7 +1583,8 @@ function tpPanelAset() {
   const types = ['Poster', 'Post Feed', 'Story', 'Carousel', 'Reels']
   const canUp = TP_SESS && ['pic_desain', 'manajer', 'direktur'].includes(TP_SESS.id)
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
-  const defBrand = tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0]
+  const clientList = typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS
+  const defBrand = tpScope() !== 'ALL' ? tpScope() : clientList[0]
   const uploadFormHtml = canUp && !subLocked
     ? `<section class="tp-card" aria-labelledby="up-ds-h" style="margin-bottom:1.1rem">
         <h3 id="up-ds-h" class="tp-h2" style="font-size:1.02rem">Unggah Poster / Foto / Desain Baru</h3>
@@ -1372,8 +1596,8 @@ function tpPanelAset() {
           <label>Jenis desain
             <select name="type" class="tp-input">${types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
           </label>
-          <label>Brand
-            <select name="brand" class="tp-input">${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${b === defBrand ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+          <label>Klien
+            <select name="brand" class="tp-input">${clientList.map((b) => `<option value="${esc(b)}" ${b === defBrand ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
           </label>
           <label>Tanggal
             <input type="date" name="date" class="tp-input" required value="${tpIso(new Date())}">
@@ -1404,14 +1628,16 @@ function tpPanelAset() {
       <option value="ALL" ${TP_UI.dType === 'ALL' ? 'selected' : ''}>Semua jenis</option>
       ${types.map((t) => `<option value="${t}" ${TP_UI.dType === t ? 'selected' : ''}>${t}</option>`).join('')}
     </select></label></div>
-  ${tpDesignGrid(list)}`
+  ${tpDesignGrid(list, 'aset')}`
 }
 
 /* ---------- Analisis video (PIC Konten & Talent Video) ---------- */
 function tpPanelVideo() {
   const scope = TP.postMetrics.filter((p) => !p.isDeleted && p.format === 'Video' && tpMayView(p) && tpBrandOk(p) && tpInPeriod(p.date))
   const list = scope.slice().sort((a, b) => b.date.localeCompare(a.date))
-  const shownList = TP_UI.videoMore ? list : list.slice(0, 12)
+  const feed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(list, (TP_UI.feedLimits && TP_UI.feedLimits.video) || 5)
+    : { visible: list.slice(0, 5), remaining: Math.max(0, list.length - 5) }
   const n = list.length || 1
   const avgV = list.reduce((s, p) => s + p.views, 0) / n
   const avgE = list.reduce((s, p) => s + tpEngagement(p), 0) / n
@@ -1425,7 +1651,7 @@ function tpPanelVideo() {
     const vidDate = tpNavVisible('kalender')
       ? `<button type="button" class="tp-link-date" data-tp-act="cal-jump" data-day="${esc(p.date)}" data-cal-type="postMetrics" title="Buka tanggal ini di Kalender">${tpDayLong(p.date)}</button>`
       : tpDayLong(p.date)
-    const vidMedia = p.mediaUrl && typeof tpMediaCardThumbHtml === 'function'
+    const vidMedia = (p.thumbnail_url || p.mediaUrl) && typeof tpMediaCardThumbHtml === 'function'
       ? tpMediaCardThumbHtml(p)
       : tpThumb(p.id, p.title)
     return `<article class="tp-card tp-media-card">
@@ -1451,8 +1677,8 @@ function tpPanelVideo() {
   <h2 class="tp-h2" style="margin:1.2rem 0 .6rem">Video terbaik</h2>
   <div class="tp-grid">${top.map(card).join('') || tpEmpty('Belum ada video untuk filter ini.')}</div>
   <h2 class="tp-h2" style="margin:1.2rem 0 .6rem">Semua video</h2>
-  <div class="tp-grid">${shownList.map(card).join('') || tpEmpty('Belum ada video untuk filter ini.')}</div>
-  ${list.length > 12 ? `<div style="margin-top:.8rem"><button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="video-more" aria-expanded="${!!TP_UI.videoMore}">${TP_UI.videoMore ? 'Tampilkan lebih ringkas' : 'Tampilkan lagi (' + (list.length - 12) + ' video)'}</button></div>` : ''}`
+  <div class="tp-grid">${feed.visible.map(card).join('') || tpEmpty('Belum ada video untuk filter ini.')}</div>
+  ${tpLoadMoreBtn('video', feed.remaining)}`
 }
 
 /* ---------- Report Perusahaan (Laporan Kinerja & Aktivitas Resmi) ---------- */
@@ -1510,23 +1736,23 @@ function tpInvoiceTableParts(sec) {
   const sum = (k) => r.reduce((s, x) => s + (Number(x[k]) || 0), 0)
   let head, body, totals
   if (sec.title === 'Laporan Konten') {
-    head = ['No', 'Tanggal', 'Brand', 'Platform', 'Format', 'Judul', 'Views', 'Suka', 'Komentar', 'Bagikan', 'Subscribe']
+    head = ['No', 'Tanggal', 'Klien', 'Platform', 'Format', 'Judul', 'Views', 'Suka', 'Komentar', 'Bagikan', 'Subscribe']
     body = r.map((x, i) => [i + 1, x.date, x.brand, x.platform, x.format, x.title, tpNum(x.views), tpNum(x.likes), tpNum(x.comments), tpNum(x.shares), tpNum(x.subscribes)])
     totals = `Total Realisasi: ${tpNum(r.length)} konten · Views ${tpNum(sum('views'))} · Suka ${tpNum(sum('likes'))} · Komentar ${tpNum(sum('comments'))} · Bagikan ${tpNum(sum('shares'))}`
   } else if (sec.title === 'Laporan Live') {
-    head = ['No', 'Tanggal', 'Brand', 'Platform', 'Durasi (mnt)', 'Penonton', 'Peak', 'Klik Produk', 'Pesanan', 'Status']
+    head = ['No', 'Tanggal', 'Klien', 'Platform', 'Durasi (mnt)', 'Penonton', 'Peak', 'Klik Produk', 'Pesanan', 'Status']
     body = r.map((x, i) => [i + 1, x.date, x.brand, x.platform, x.durationMinutes, tpNum(x.views), tpNum(x.peakViewers), tpNum(x.productClicks), tpNum(x.orders), x.isLocked ? 'Terkunci' : 'Proses rekap'])
     totals = `Total Realisasi: ${tpNum(r.length)} siaran · Penonton ${tpNum(sum('views'))} · Klik ${tpNum(sum('productClicks'))} · Pesanan ${tpNum(sum('orders'))}`
   } else if (sec.title === 'Insiden Live') {
     head = ['No', 'Tanggal', 'Platform', 'Kategori', 'Sesi', 'Status Handover']
-    body = r.map((x, i) => [i + 1, x.sessionDate, x.platform, x.category, x.sessionId, x.handoverApprovedByClient ? 'Disetujui klien' : x.handoverRequested ? 'Menunggu klien' : '-'])
+    body = r.map((x, i) => [i + 1, x.sessionDate, x.platform, x.category, x.sessionId, x.handoverApprovedByClient ? 'Disetujui klien' : x.handoverRequested ? 'Menunggu klien' : 'Belum diajukan'])
     totals = `Total Insiden Tercatat: ${tpNum(r.length)} tiket`
   } else if (sec.title === 'KOL per Produk') {
-    head = ['No', 'Tanggal', 'Brand', 'Produk', 'Kreator', 'Akun', 'Reach', 'Klik Tautan', 'Awareness']
+    head = ['No', 'Tanggal', 'Klien', 'Produk', 'Kreator', 'Akun', 'Reach', 'Klik Tautan', 'Awareness']
     body = r.map((x, i) => [i + 1, x.postDate, x.brand, x.productName, x.kreator || '', x.kolName, tpNum(x.views), tpNum(x.productLinkClicks), x.awarenessScore])
     totals = `Total Realisasi: ${tpNum(r.length)} kampanye · Reach ${tpNum(sum('views'))} · Klik tautan ${tpNum(sum('productLinkClicks'))}`
   } else if (sec.title === 'Aset Desain') {
-    head = ['No', 'Tanggal', 'Brand', 'Jenis', 'Judul', 'Views', 'Suka', 'Komentar', 'Bagikan']
+    head = ['No', 'Tanggal', 'Klien', 'Jenis', 'Judul', 'Views', 'Suka', 'Komentar', 'Bagikan']
     body = r.map((x, i) => [i + 1, x.date, x.brand, x.type, x.title, tpNum(x.views), tpNum(x.likes), tpNum(x.comments), tpNum(x.shares)])
     totals = `Total Realisasi: ${tpNum(r.length)} aset · Views ${tpNum(sum('views'))}`
   } else {
@@ -1534,7 +1760,7 @@ function tpInvoiceTableParts(sec) {
     body = r.map((x, i) => {
       const picId = x.owner || 'manajer'
       const picLbl = TP_JOB_LABEL[picId] || (typeof PIC_JOBS !== 'undefined' ? (PIC_JOBS.find((j) => j.id === picId)?.label || picId) : picId)
-      return [i + 1, x.date, x.time || '-', picLbl, x.format || x.title || '-', TP_CAL_STATUS[x.status] || x.status, x.note || x.title || '-']
+      return [i + 1, x.date, x.time || 'Belum diatur', picLbl, x.format || x.title || 'Jadwal', TP_CAL_STATUS[x.status] || x.status, x.note || x.title || 'Belum ada catatan']
     })
     totals = `Total Realisasi: ${tpNum(r.length)} jadwal`
   }
@@ -1616,7 +1842,7 @@ function tpInvoiceHtml(job, months, opt = {}) {
       <h2 class="rpt-h2">IV. EVALUASI KENDALA &amp; RENCANA TINDAK LANJUT (ACTION PLAN)</h2>
       <div class="inv-catatan">
         <p class="inv-l">Status Kesehatan Akun &amp; Catatan Manajemen</p>
-        <p>Kondisi akun saat ini: <strong>${esc(riskLabel)}</strong> — ${esc(riskObj.reason || 'Berjalan sesuai standar operasional.')}</p>
+        <p>Kondisi akun saat ini: <strong>${esc(riskLabel)}</strong> · ${esc(riskObj.reason || 'Berjalan sesuai standar operasional.')}</p>
         ${opt.note ? `<p style="margin-top:.45rem"><strong>Evaluasi &amp; Rencana Tindak Lanjut:</strong> ${esc(opt.note)}</p>` : ''}
       </div>
     </section>
@@ -1717,7 +1943,7 @@ function tpReportPdfPayload(st) {
       const parts = tpInvoiceTableParts(sec)
       return { title: sec.title, head: parts.head, body: parts.body, totals: parts.totals }
     }),
-    riskText: `${riskLabel} — ${riskObj.reason || 'Berjalan sesuai standar operasional.'}`,
+    riskText: `${riskLabel} · ${riskObj.reason || 'Berjalan sesuai standar operasional.'}`,
     note: st.note || '',
     placeDate: `Mojokerto, ${tpDayLong(todayIso)}`,
   }
@@ -1915,15 +2141,15 @@ function tpPanelTemplate() {
 }
 
 /* ---------- Pemasangan: menu, panel, dan aksi ---------- */
-Object.assign(TP_TITLES, { aset: 'Aset Desain', video: 'Analisis Video', template: 'Template Dokumen' })
-Object.assign(TP_NAV_ICON, { aset: 'Image', video: 'Play', template: 'FileText' })
+Object.assign(TP_TITLES, { aset: 'Aset Desain', video: 'Analisis Video', template: 'Template Dokumen', admin: 'Admin & Akses' })
+Object.assign(TP_NAV_ICON, { aset: 'Image', video: 'Play', template: 'FileText', admin: 'ShieldCheck' })
 Object.assign(TP_NAV_BY_ROLE, {
-  direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat'],
+  direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat', 'admin'],
   manajer: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'template', 'performa', 'risiko', 'riwayat'],
   pic_konten: ['ringkasan', 'konten', 'video', 'kalender', 'performa', 'riwayat'],
   pic_desain: ['ringkasan', 'aset', 'kalender', 'performa', 'riwayat'],
 })
-TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length, ['Menu utama', ['ringkasan']], ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'aset']], ['Analisis', ['performa', 'livetalent']], ['Dokumen', ['template']], ['Pengawasan', ['risiko', 'riwayat']])
+TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length, ['Menu utama', ['ringkasan']], ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'aset']], ['Analisis', ['performa', 'livetalent']], ['Dokumen', ['template']], ['Pengawasan', ['risiko', 'riwayat']], ['Sistem', ['admin']])
 
 Object.assign(TP_ACTS, {
   invoice: () => tpInvoiceOpen(),
@@ -1949,10 +2175,10 @@ document.addEventListener('input', (e) => {
 const TP_TIPS = {
   direktur: ['Pantau Laporan Live, Laporan Konten, dan jadwal gabungan semua PIC di Kalender.', 'Perbarui daftar PIC/karyawan & pantau akumulasi gaji otomatis di menu Data Karyawan.', 'Klik setiap klien di menu Data Klien untuk melihat & mengatur rincian gaji per posisi.'],
   manajer: ['Susun jadwal minggu ini dan pantau Laporan Live/Konten di Kalender.', 'Perbarui nama karyawan per posisi di Data Karyawan serta atur alokasi gaji tiap klien di Data Klien.', 'Tinjau pengajuan jeda platform yang menunggu klien.'],
-  pic_konten: ['Isi unggahan Video, Foto/Feed, dan Story yang baru tayang.', 'Cek engagement unggahan terbaru.', 'Catat followers brand di akhir bulan.'],
+  pic_konten: ['Isi unggahan Video, Foto/Feed, dan Story yang baru tayang.', 'Cek engagement unggahan terbaru.', 'Catat followers klien di akhir bulan.'],
   pic_live: ['Siapkan siaran berikutnya dan cek naskah.', 'Catat insiden dari platform beserta bukti tangkapan.', 'Pastikan ucapan host sesuai batas klaim produk.'],
-  talent_video: ['Periksa jadwal syuting & tayang video di Kalender sebelum tenggat berakhir.', 'Pantau performa video brand di Analisis Video.', 'Tambahkan catatan produksi video di Kalender bila perlu koordinasi dengan Manajer Operasional.'],
-  pic_desain: ['Periksa aset dengan views terendah untuk perbaikan visual.', 'Pastikan aset baru sudah tercatat di Aset Desain.', 'Bandingkan performa visual lewat Performa Brand.'],
+  talent_video: ['Periksa jadwal syuting & tayang video di Kalender sebelum tenggat berakhir.', 'Pantau performa video klien di Analisis Video.', 'Tambahkan catatan produksi video di Kalender bila perlu koordinasi dengan Manajer Operasional.'],
+  pic_desain: ['Periksa aset dengan views terendah untuk perbaikan visual.', 'Pastikan aset baru sudah tercatat di Aset Desain.', 'Bandingkan performa visual lewat Performa Klien.'],
   pic_kol: ['Lengkapi data kampanye KOL yang masih proses rekap.', 'Tandai produk prioritas sesuai arahan klien.', 'Pantau kreator dengan reach paling rendah.'],
   klien: ['Tinjau laporan yang menunggu persetujuan Anda.', 'Setujui aturan klaim produk yang masih tertunda.', 'Tulis arahan untuk konten berikutnya.'],
 }
@@ -1962,7 +2188,7 @@ function tpTodoState() { try { return JSON.parse(localStorage.getItem(tpTodoKey(
 function tpRoleExtraBody(rk) {
   const today = tpIso(new Date())
   const minggu = tpIso(new Date(Date.now() + 7 * 864e5))
-  if (rk === 'direktur') return `<div class="tp-mini"><span>Status kesehatan akun</span><b>${TP_RISK[TP.accountRisk.level].label}</b></div>`
+  if (rk === 'direktur') return `<div class="tp-mini"><span>Status kesehatan akun (Nea Beauty)</span><b>${TP_RISK[TP.accountRisk.level].label}</b></div>`
   if (rk === 'manajer') {
     const n = TP.scheduledPosts.filter((s) => !s.isDeleted && tpMayView(s) && s.status !== 'tayang' && s.date >= today && s.date <= minggu).length
     return `<div class="tp-mini"><span>Jadwal posting 7 hari ke depan</span><b>${tpNum(n)}</b></div>`
@@ -1970,7 +2196,7 @@ function tpRoleExtraBody(rk) {
   if (rk === 'pic_konten' || rk === 'talent_video') {
     const vids = tpPosts('cur', 'Video')
     return `<div class="tp-mini"><span>Jumlah video periode ini</span><b>${tpNum(vids.length)}</b></div>
-            <div class="tp-mini"><span>Engagement video</span><b>${vids.length ? tpRate(tpEr(vids)) : '—'}</b></div>`
+            <div class="tp-mini"><span>Engagement video</span><b>${vids.length ? tpRate(tpEr(vids)) : '0%'}</b></div>`
   }
   if (rk === 'pic_live') {
     const next = TP.liveSessions.filter((s) => !s.isDeleted && tpMayView(s) && tpBrandOk(s) && s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
@@ -1990,7 +2216,7 @@ function tpRoleExtraBody(rk) {
       ? top.map((r) => `<div class="tp-mini"><span>${esc(r.productName)}</span><b>${esc(r.kreator || r.kolName)}</b><span>${tpCompact(r.views)} reach · ${tpNum(r.productLinkClicks)} klik</span></div>`).join('')
       : '<p class="tp-hint">Belum ada data KOL periode ini.</p>'
   }
-  if (rk === 'klien') return `<div class="tp-mini"><span>Brand Anda</span><b>${esc(TP_SESS.brand || '-')}</b></div>`
+  if (rk === 'klien') return `<div class="tp-mini"><span>Klien Anda</span><b>${esc(TP_SESS.brand || 'Belum ditentukan')}</b></div>`
   return ''
 }
 function tpRoleExtra() {
@@ -2054,13 +2280,182 @@ Object.assign(TP_ACTS, {
   'home-go': (el) => { const i = Number(el.dataset.id) || 0; TP_UI.homeDir = i >= (TP_UI.homeSlide || 0) ? 'next' : 'prev'; TP_UI.homeSlide = i; TP_UI.homeAnim = true; tpRefresh() },
 })
 
+/* ---------- Pengingat Pemeliharaan Tahunan, Panel Admin RBAC & Dynamic Config (SUPER_ADMIN) ---------- */
+function tpAnnualNoticeHtml() {
+  if (typeof tpIsSuperAdmin !== 'function' || !tpIsSuperAdmin()) return ''
+  const exp = window.PortalSchema && typeof TP !== 'undefined'
+    ? window.PortalSchema.findExpiredAnnualAssets(TP.uploads)
+    : []
+  if (!exp.length) return ''
+  const sampleTitle = exp[0] ? (exp[0].title || exp[0].fileName || 'Aset lama') : ''
+  return `
+  <section class="tp-annual-banner" aria-label="Pengingat pemeliharaan database tahunan">
+    <div class="tp-lock-banner-main">
+      ${ic('AlertTriangle', 20)}
+      <div>
+        <strong>Pengingat Pemeliharaan Tahunan Database (${tpNum(exp.length)} Aset &ge; 1 Tahun)</strong>
+        <p>Terdapat ${tpNum(exp.length)} berkas media berat yang mencapai usia 1 tahun (termasuk "${esc(sampleTitle)}"). Persetujuan eksplisit Direktur (<code>annual_refresh_acc</code>) diperlukan sebelum file dibersihkan dari Supabase Storage &amp; Database.</p>
+      </div>
+    </div>
+    <div class="tp-row-actions">
+      <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="annual-review">${ic('ShieldCheck', 16)} Tinjau di Admin</button>
+      <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="annual-approve-all">${ic('Check', 16)} ACC &amp; Bersihkan (${tpNum(exp.length)})</button>
+    </div>
+  </section>`
+}
+
+function tpPanelCustomSub(tabId) {
+  const cfg = typeof tpEnsureSysCfg === 'function' ? tpEnsureSysCfg() : (TP && TP.systemConfigs) || {}
+  const sub = Array.isArray(cfg.customSubmenus) ? cfg.customSubmenus.find((s) => s && s.id === tabId) : null
+  if (!sub) return tpEmpty('Halaman atau sub-menu belum tersedia.')
+  return `
+  <section class="tp-card">
+    <div class="tp-head">
+      <div>
+        <h2 class="tp-h2">${esc(sub.label)}</h2>
+        <p class="tp-sub">Sub-menu dinamis yang dikonfigurasi melalui pengaturan sistem (<code>system_configs</code>).</p>
+      </div>
+      ${sub.url ? `<a class="tp-btn tp-btn--primary tp-btn--sm" href="${esc(sub.url)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 16)} Buka Tautan Referensi</a>` : ''}
+    </div>
+    <div class="tp-note" style="margin-top:.85rem">
+      <p>${esc(sub.note || 'Belum ada keterangan tambahan pada sub-menu ini.')}</p>
+    </div>
+  </section>`
+}
+
+function tpPanelAdmin() {
+  if (typeof tpIsSuperAdmin !== 'function' || !tpIsSuperAdmin()) {
+    return tpEmpty('Halaman Admin & Pengaturan Sistem hanya dapat diakses oleh Direktur Utama (SUPER_ADMIN).')
+  }
+  const users = Array.isArray(TP.appUsers) ? TP.appUsers : (typeof tpDefaultAppUsers === 'function' ? tpDefaultAppUsers() : [])
+  const cfg = typeof tpEnsureSysCfg === 'function' ? tpEnsureSysCfg() : (TP.systemConfigs || { navOrder: [], navOverrides: {}, dashboardWidgets: [], customSubmenus: [] })
+  const exp = window.PortalSchema ? window.PortalSchema.findExpiredAnnualAssets(TP.uploads) : []
+  const navPool = [...new Set([...(cfg.navOrder || []), 'ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'karyawan', 'uploads', ...(cfg.customSubmenus || []).map((c) => c.id)])]
+
+  const userRows = users.map((u, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td><strong>${esc(u.email)}</strong></td>
+      <td>${esc(u.name)}</td>
+      <td>${tpChip(u.role === 'SUPER_ADMIN' ? 'ok' : u.role === 'Client' ? 'info' : 'mute', '', u.role)}</td>
+      <td>${esc(u.brand || u.position_title || u.portal_role_id || 'Umum')}</td>
+      <td>${Array.isArray(u.allowed_submenus) && u.allowed_submenus.length ? u.allowed_submenus.map((s) => esc(tpTitleOf(s))).join(', ') : '<span class="tp-hint">Bawaan peran</span>'}</td>
+      <td>${u.active !== false ? tpChip('ok', 'Check', 'Aktif') : tpChip('warn', 'Lock', 'Nonaktif')}</td>
+      <td><div class="tp-row-actions tp-actions--tight">
+        <button type="button" class="tp-ib tp-ib--edit" data-tp-act="admin-user-edit" data-id="${esc(u.email)}">${ic('Pencil', 14)}<span>Ubah</span></button>
+        <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="admin-user-toggle" data-id="${esc(u.email)}"><span>${u.active !== false ? 'Nonaktif' : 'Aktifkan'}</span></button>
+        ${u.email.toLowerCase() !== tpCurrentEmail() ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="admin-user-del" data-id="${esc(u.email)}">${ic('Trash2', 14)}<span>Hapus</span></button>` : ''}
+      </div></td>
+    </tr>`).join('')
+
+  const widgetRows = (cfg.dashboardWidgets || []).map((w) => `
+    <div class="tp-cfg-row">
+      <div><strong>${esc(w.label || w.id)}</strong> <small class="tp-hint">(${esc(w.id)})</small></div>
+      <div class="tp-row-actions">
+        <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="cfg-widget-up" data-id="${esc(w.id)}" title="Geser naik">↑</button>
+        <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="cfg-widget-dn" data-id="${esc(w.id)}" title="Geser turun">↓</button>
+        <button type="button" class="tp-ib ${w.enabled !== false ? 'tp-ib--ok' : 'tp-ib--bad'}" data-tp-act="cfg-widget-toggle" data-id="${esc(w.id)}">${w.enabled !== false ? 'Tampil' : 'Disembunyikan'}</button>
+      </div>
+    </div>`).join('')
+
+  const navRows = navPool.map((id) => {
+    const ov = (cfg.navOverrides && cfg.navOverrides[id]) || {}
+    const isHidden = ov.visible === false || ov.hidden === true
+    const isCustom = String(id).startsWith('sub-')
+    return `
+    <div class="tp-cfg-row">
+      <div><strong>${esc(tpTitleOf(id))}</strong> <small class="tp-hint">(${esc(id)})</small></div>
+      <div class="tp-row-actions">
+        <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="cfg-nav-up" data-id="${esc(id)}">↑</button>
+        <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="cfg-nav-dn" data-id="${esc(id)}">↓</button>
+        <button type="button" class="tp-ib tp-ib--edit" data-tp-act="cfg-nav-rename" data-id="${esc(id)}">${ic('Pencil', 14)}<span>Label</span></button>
+        ${id !== 'ringkasan' && id !== 'admin' ? `<button type="button" class="tp-ib ${isHidden ? 'tp-ib--bad' : 'tp-ib--ok'}" data-tp-act="cfg-nav-toggle" data-id="${esc(id)}">${isHidden ? 'Disembunyikan' : 'Aktif'}</button>` : ''}
+        ${isCustom ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="cfg-sub-del" data-id="${esc(id)}">${ic('Trash2', 14)}<span>Hapus</span></button>` : ''}
+      </div>
+    </div>`
+  }).join('')
+
+  const expRows = exp.map((a) => {
+    const ageDays = Math.max(365, Math.floor((Date.now() - Date.parse(a.created_at || a.at || '')) / 86400000))
+    return `
+    <div class="tp-cfg-row">
+      <div>
+        <strong>${esc(a.title || a.fileName)}</strong>
+        <p class="tp-hint" style="margin:.15rem 0 0">${esc(a.brand || 'Semua klien')} · ${esc(a.fileName || '')} · Usia ${tpNum(ageDays)} hari (${esc(String(a.created_at || '').slice(0, 10))})</p>
+      </div>
+      <div class="tp-row-actions">
+        ${a.hd_file_url || a.mediaUrl ? `<a class="tp-ib tp-ib--ghost" href="${esc(a.hd_file_url || a.mediaUrl)}" target="_blank" rel="noopener noreferrer">${ic('Download', 14)}<span>Download HD</span></a>` : ''}
+        <button type="button" class="tp-ib tp-ib--ok" data-tp-act="annual-approve-one" data-id="${esc(a.id)}">${ic('Check', 14)}<span>ACC &amp; Hapus Permanen</span></button>
+      </div>
+    </div>`
+  }).join('')
+
+  return `
+  <div class="tp-head">
+    <div>
+      <h2 class="tp-h2">Admin &amp; Pengaturan Sistem (Direktur / SUPER_ADMIN)</h2>
+      <p class="tp-sub">Kelola whitelist login Supabase (<code>app_users</code>), urutan dashboard &amp; sub-menu dinamis (<code>system_configs</code>), serta persetujuan pemeliharaan tahunan storage.</p>
+    </div>
+  </div>
+  <div class="tp-admin-grid">
+    <section class="tp-card tp-table-card" aria-labelledby="adm-u-h">
+      <div class="tp-table-head">
+        <div>
+          <h3 id="adm-u-h" class="tp-section-t">1. Whitelist Login &amp; Hak Akses RBAC (<code>app_users</code>)</h3>
+          <p class="tp-hint">Tambahkan, ubah, atau nonaktifkan email PIC &amp; Klien serta batasi sub-menu opsional.</p>
+        </div>
+        <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="admin-user-add">${ic('Plus', 16)} Tambah User</button>
+      </div>
+      <div class="tp-table-wrap">
+        <table class="tp-table tp-table--main tp-table--admin">
+          <thead><tr><th>No</th><th>Email Supabase</th><th>Nama</th><th>Role RBAC</th><th>Klien / Posisi</th><th>Sub-menu Opsional</th><th>Status</th><th>Tindakan</th></tr></thead>
+          <tbody>${userRows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tp-card" aria-labelledby="adm-cfg-h">
+      <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
+        <div>
+          <h3 id="adm-cfg-h" class="tp-section-t">2. Konfigurasi Dashboard &amp; Sub-menu Dinamis (<code>system_configs</code>)</h3>
+          <p class="tp-hint">Perubahan susunan widget dan sub-menu otomatis disinkronkan ke seluruh tampilan tim.</p>
+        </div>
+        <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="cfg-sub-add">${ic('Plus', 16)} Tambah Sub-menu Kustom</button>
+      </div>
+      <div style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+        <div>
+          <h4 class="tp-h3">Urutan &amp; Visibilitas Widget Dashboard</h4>
+          <div style="display:grid;gap:.5rem">${widgetRows}</div>
+        </div>
+        <div>
+          <h4 class="tp-h3">Urutan &amp; Label Sub-menu Navigasi</h4>
+          <div style="display:grid;gap:.5rem">${navRows}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tp-card" aria-labelledby="adm-ret-h">
+      <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
+        <div>
+          <h3 id="adm-ret-h" class="tp-section-t">3. Pemeliharaan Tahunan Database &amp; Storage (<code>annual_refresh_acc</code>)</h3>
+          <p class="tp-hint">Berkas media berat berumur &ge; 365 hari menunggu persetujuan Direktur sebelum dihapus dari bucket <code>content-media</code> &amp; tabel media.</p>
+        </div>
+        ${exp.length ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="annual-approve-all">${ic('Check', 16)} ACC Refresh Semua (${tpNum(exp.length)})</button>` : ''}
+      </div>
+      ${exp.length ? `<div style="display:grid;gap:.55rem">${expRows}</div>` : tpEmpty('Belum ada berkas media yang mencapai usia retensi 1 tahun (365 hari).')}
+    </section>
+  </div>`
+}
+
 /* Kolom pencarian tanpa kehilangan fokus saat tampilan diperbarui */
 document.addEventListener('input', (e) => {
   const t = e.target
-  if (!t || !t.matches || !t.matches('[data-tp-search]')) return
-  TP_UI[t.dataset.tpSearch] = t.value
-  const pos = t.selectionStart
-  tpRefresh()
-  const again = document.getElementById(t.id)
-  if (again) { again.focus(); try { again.setSelectionRange(pos, pos) } catch (err) { /* abaikan */ } }
+  if (!t || !t.matches) return
+  if (t.matches('[data-tp-search]')) {
+    TP_UI[t.dataset.tpSearch] = t.value
+    const pos = t.selectionStart
+    tpRefresh()
+    const again = document.getElementById(t.id)
+    if (again) { again.focus(); try { again.setSelectionRange(pos, pos) } catch (err) { /* abaikan */ } }
+  }
 })

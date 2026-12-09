@@ -8,7 +8,7 @@ const navItems = [
 ]
 
 const clients = [
-  { name: 'Neabeauty', src: 'clients/neabeauty.png', cls: 'h-9 sm:h-11' },
+  { name: 'Nea Beauty', src: 'clients/neabeauty.png', cls: 'h-9 sm:h-11' },
   { name: 'Alto', src: 'clients/alto.png', cls: 'h-6 sm:h-8' },
   { name: 'Kominfo', src: '/public/assets/aistudio/logo-kominfo_869d4e21.png', cls: 'h-10 sm:h-11' },
   { name: 'Milkypedia', src: '/public/assets/aistudio/logo_milkypedia_077c5546.jpg', cls: 'h-16 sm:h-[72px] mix-blend-multiply' },
@@ -40,7 +40,7 @@ const services = [
     ],
     results: ['Citra brand yang konsisten di semua kanal', 'Biaya promosi lebih efisien', 'Peningkatan penjualan yang terukur', 'Aset kreatif siap pakai jangka panjang'],
     forWho: 'Perusahaan, UMKM, dan agensi yang ingin membangun atau menyegarkan brand.',
-    duration: '2 - 6 minggu',
+    duration: '2 s.d. 6 minggu',
   },
   {
     slug: 'digital-platform',
@@ -62,16 +62,16 @@ const services = [
     ],
     results: ['Jangkauan komunitas lebih luas', 'Pengalaman pengguna yang mudah dan nyaman', 'Platform aman dan mudah dikembangkan', 'Dokumentasi dan pelatihan untuk tim Anda'],
     forWho: 'Komunitas, lembaga pendidikan, program sosial, dan bisnis yang butuh kehadiran digital.',
-    duration: '6 - 12 minggu',
+    duration: '6 s.d. 12 minggu',
   },
   {
     slug: 'media-sosial-konten',
     title: 'MEDIA SOSIAL & KONTEN',
-    desc: 'Pengelolaan media sosial profesional agar brand tampil konsisten, berinteraksi dengan audiens, dan mencapai tujuan pemasaran secara efektif.',
+    desc: 'Pengelolaan media sosial profesional agar klien tampil konsisten, berinteraksi dengan audiens, dan mencapai tujuan pemasaran secara efektif.',
     top: '-270%',
-    intro: 'Layanan profesional untuk mengelola dan mengembangkan media sosial brand, perusahaan, atau individu. Kami membangun citra positif, meningkatkan interaksi, dan mengarahkannya ke tujuan pemasaran.',
+    intro: 'Layanan profesional untuk mengelola dan mengembangkan media sosial klien, perusahaan, atau individu. Kami membangun citra positif, meningkatkan interaksi, dan mengarahkannya ke tujuan pemasaran.',
     scope: [
-      { title: 'Perencanaan Konten', text: 'Kalender editorial bulanan, pilar konten, dan arahan visual yang selaras dengan brand.' },
+      { title: 'Perencanaan Konten', text: 'Kalender editorial bulanan, pilar konten, dan arahan visual yang selaras dengan klien.' },
       { title: 'Produksi & Publikasi', text: 'Desain, video pendek, caption, dan penjadwalan unggahan di platform pilihan Anda.' },
       { title: 'Manajemen Komunitas', text: 'Membalas komentar dan pesan, serta menjaga interaksi positif dengan audiens.' },
       { title: 'Iklan & Laporan', text: 'Pengelolaan iklan sosial berbayar dan laporan performa bulanan.' },
@@ -83,16 +83,16 @@ const services = [
       { title: 'Optimasi', text: 'Membaca data lalu menyempurnakan strategi.' },
     ],
     results: ['Tampilan akun yang konsisten dan profesional', 'Interaksi dan pengikut yang tumbuh', 'Waktu Anda bebas dari urusan konten harian', 'Laporan yang jelas tiap bulan'],
-    forWho: 'Brand, perusahaan, UMKM, dan figur publik yang ingin aktif tanpa harus mengelola sendiri.',
+    forWho: 'Klien, perusahaan, UMKM, dan figur publik yang ingin aktif tanpa harus mengelola sendiri.',
     duration: 'Kontrak bulanan',
   },
 ]
 
 const brands = [
-  { slug: 'milkypedia', name: 'Milkypedia', logo: 'logos/milkypedia.png', category: 'Minuman & Kuliner', handle: '@milkypedia.id', base: 5200, growth: 1.9, seed: 3, about: 'Brand susu segar dengan maskot sapi yang ceria. Fokus kampanye pada konten edukasi gizi dan visual karakter untuk membangun kedekatan dengan audiens muda.' },
-  { slug: 'alto', name: 'Alto', logo: 'logos/alto.png', category: 'Fashion & Gaya Hidup', handle: '@alto.official', base: 7800, growth: 1.3, seed: 7, about: 'Brand dengan identitas tegas dan modern. Kampanye menonjolkan konsistensi visual, kolaborasi, dan konten produk yang rapi.' },
-  { slug: 'neabeauty', name: 'Neabeauty', logo: 'logos/neabeauty.png', category: 'Kecantikan', handle: '@neabeauty.id', base: 4300, growth: 2.2, seed: 11, about: 'Brand kecantikan dengan nuansa elegan. Strategi konten berfokus pada tutorial, ulasan produk, dan testimoni pelanggan.' },
-  { slug: 'trily', name: 'Trily', logo: 'logos/trily.png', category: 'Produk Alami', handle: '@trily.co', base: 3600, growth: 1.6, seed: 5, about: 'Brand produk alami dengan identitas daun yang minimalis. Konten menonjolkan cerita bahan, proses, dan gaya hidup sehat.' },
+  { slug: 'milkypedia', name: 'Milkypedia', logo: 'logos/milkypedia.png', category: 'Minuman & Kuliner', handle: '@milkypedia.id', base: 5200, growth: 1.9, seed: 3, about: 'Klien susu segar dengan maskot sapi yang ceria. Fokus kampanye pada konten edukasi gizi dan visual karakter untuk membangun kedekatan dengan audiens muda.' },
+  { slug: 'alto', name: 'Alto', logo: 'logos/alto.png', category: 'Fashion & Gaya Hidup', handle: '@alto.official', base: 7800, growth: 1.3, seed: 7, about: 'Klien dengan identitas tegas dan modern. Kampanye menonjolkan konsistensi visual, kolaborasi, dan konten produk yang rapi.' },
+  { slug: 'neabeauty', name: 'Nea Beauty', logo: 'logos/neabeauty.png', category: 'Kecantikan', handle: '@neabeauty.id', base: 4300, growth: 2.2, seed: 11, about: 'Klien kecantikan dengan nuansa elegan. Strategi konten berfokus pada tutorial, ulasan produk, dan testimoni pelanggan.' },
+  { slug: 'trily', name: 'Trily', logo: 'logos/trily.png', category: 'Produk Alami', handle: '@trily.co', base: 3600, growth: 1.6, seed: 5, about: 'Klien produk alami dengan identitas daun yang minimalis. Konten menonjolkan cerita bahan, proses, dan gaya hidup sehat.' },
   { slug: 'intowncell', name: 'Intowncell', logo: 'logos/intowncell.png', category: 'Teknologi & Gadget', handle: '@intowncell', base: 6100, growth: 1.1, seed: 13, about: 'Toko gadget dan layanan seluler. Kampanye menekankan promo, tips penggunaan perangkat, dan konten unboxing.' },
   { slug: 'kominfo', name: 'Kominfo', logo: 'logos/kominfo.png', category: 'Lembaga Publik', handle: '@kemenkominfo', base: 9800, growth: 0.8, seed: 17, about: 'Kampanye komunikasi publik untuk literasi digital. Fokus pada infografis, edukasi, dan penyebaran informasi yang mudah dibagikan.' },
 ]
@@ -172,7 +172,7 @@ const reviews = [
 ]
 
 const footerLinks = [
-  { title: 'Perusahaan', links: [{ label: 'Tentang Kami', href: '#tentang' }, { label: 'Portofolio', href: '#portofolio' }, { label: 'Kontak', href: '#/kontak' }] },
+  { title: 'Perusahaan', links: [{ label: 'Tentang Kami', href: '#tentang' }, { label: 'Portofolio', href: '#portofolio' }, { label: 'Kontak', href: '#/kontak' }, { label: 'Portal', href: '#/peran' }] },
   { title: 'Bantuan', links: [{ label: 'Layanan', href: '#layanan' }, { label: 'Kontak', href: '#/kontak' }, { label: 'FAQ', href: '#/faq' }] },
 ]
 
@@ -198,7 +198,7 @@ const faqs = [
 ]
 
 const upsSlides = [
-  'Cover', 'Tentang Kami', 'Bidang Klien', 'Klien: Intown Cell', 'Klien: Milkypedia', 'Klien: Neabeauty', 'Kami Berbeda', 'Paket Harga', 'Penutup',
+  'Cover', 'Tentang Kami', 'Bidang Klien', 'Klien: Intown Cell', 'Klien: Milkypedia', 'Klien: Nea Beauty', 'Kami Berbeda', 'Paket Harga', 'Penutup',
 ].map((title, i) => ({ title, src: `upsociety/slide-${i + 1}.jpg` }))
 
 const upsSectors = ['Fashion', 'FnB', 'Retail', 'FMCG', 'Others']
@@ -247,14 +247,43 @@ const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzvtqJdJTChdb-54c2GY
    Akun yang belum ditetapkan tidak mendapat akses dasbor. */
 const PIC_ASSIGN = {
   'ariqoh@direktur': 'direktur',
+  'ariqoh@direktur.id': 'direktur',
   'okta@manajemen': 'manajer',
+  'okta@manajemen.id': 'manajer',
   'pic.admin': 'admin_handling',
+  'admin@upsociety.id': 'admin_handling',
   'samudra@konten': 'pic_konten',
+  'samudra@konten.id': 'pic_konten',
   'rizky@live': 'pic_live',
+  'rizky@live.id': 'pic_live',
   'dinda@talentvideo': 'talent_video',
+  'dinda@talentvideo.id': 'talent_video',
   'arofi@desain': 'pic_desain',
+  'arofi@desain.id': 'pic_desain',
   'faiza@kol': 'pic_kol',
+  'faiza@kol.id': 'pic_kol',
   'pic.mc': 'pic_mc',
+  'mc@upsociety.id': 'pic_mc',
+}
+const PIC_EMAIL_MAP = {
+  'ariqoh@direktur': 'ariqoh@direktur.id',
+  'okta@manajemen': 'okta@manajemen.id',
+  'pic.admin': 'admin@upsociety.id',
+  'samudra@konten': 'samudra@konten.id',
+  'rizky@live': 'rizky@live.id',
+  'dinda@talentvideo': 'dinda@talentvideo.id',
+  'arofi@desain': 'arofi@desain.id',
+  'faiza@kol': 'faiza@kol.id',
+  'pic.mc': 'mc@upsociety.id',
+  direktur: 'ariqoh@direktur.id',
+  manajer: 'okta@manajemen.id',
+  admin_handling: 'admin@upsociety.id',
+  pic_konten: 'samudra@konten.id',
+  pic_live: 'rizky@live.id',
+  talent_video: 'dinda@talentvideo.id',
+  pic_desain: 'arofi@desain.id',
+  pic_kol: 'faiza@kol.id',
+  pic_mc: 'mc@upsociety.id',
 }
 const CLIENT_BRANDS = {
   'klien.milkypedia@demo.test': 'Milkypedia',
@@ -262,33 +291,73 @@ const CLIENT_BRANDS = {
 }
 /* AKUN DEMO untuk uji coba login (kata sandi: Demo1234!). HAPUS sebelum dipakai untuk data nyata. */
 const DEMO_USERS = {
-  'ariqoh@direktur': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'samudra@konten': { user: { name: 'Samudra', username: 'samudra@konten', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'rizky@live': { user: { name: 'Rizky', username: 'rizky@live', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'dinda@talentvideo': { user: { name: 'Dinda', username: 'dinda@talentvideo', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'arofi@desain': { user: { name: 'Arofi', username: 'arofi@desain', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'faiza@kol': { user: { name: 'Faiza', username: 'faiza@kol', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.mc': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', role: 'pic' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'klien.milkypedia@demo.test': { user: { name: 'Demo Klien Milkypedia', email: 'klien.milkypedia@demo.test', phone: '081200000000', role: 'user' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'klien.alto@demo.test': { user: { name: 'Demo Klien Alto', email: 'klien.alto@demo.test', phone: '081200000000', role: 'user' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'ariqoh@direktur': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', email: 'ariqoh@direktur.id', role: 'pic', rbacRole: 'SUPER_ADMIN' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'ariqoh@direktur.id': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', email: 'ariqoh@direktur.id', role: 'pic', rbacRole: 'SUPER_ADMIN' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'okta@manajemen.id': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'admin@upsociety.id': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'samudra@konten': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'samudra@konten.id': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'rizky@live': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'rizky@live.id': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'dinda@talentvideo': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'dinda@talentvideo.id': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'arofi@desain': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'arofi@desain.id': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'faiza@kol': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'faiza@kol.id': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'pic.mc': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'mc@upsociety.id': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'klien.milkypedia@demo.test': { user: { name: 'Demo Klien Milkypedia', email: 'klien.milkypedia@demo.test', phone: '081200000000', role: 'user', rbacRole: 'Client' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'klien.alto@demo.test': { user: { name: 'Demo Klien Alto', email: 'klien.alto@demo.test', phone: '081200000000', role: 'user', rbacRole: 'Client' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
 }
 
 
-/* Sesi yang disimpan: { id, name, email | username, brand }. id = 'klien' atau id jabatan PIC. */
+/* Sesi yang disimpan: { id, name, full_name, avatar_url, employee_id, bio, email | username, brand, rbacRole }. id = 'klien' atau id jabatan PIC. */
 function sessionFor(user) {
-  if (user.role === 'user') return { id: 'klien', name: user.name, email: user.email, brand: CLIENT_BRANDS[user.email] || '' }
-  return { id: PIC_ASSIGN[user.username] || '', name: user.name, username: user.username }
+  if (user.role === 'user' || user.rbacRole === 'Client') {
+    const email = String(user.email || '').trim().toLowerCase()
+    const rawBrand = user.brand || CLIENT_BRANDS[email] || ''
+    const normBrand = typeof window !== 'undefined' && window.PortalSchema ? window.PortalSchema.normalizeClientName(rawBrand) : rawBrand
+    return {
+      id: 'klien',
+      name: user.full_name || user.name,
+      full_name: user.full_name || user.name || '',
+      avatar_url: user.avatar_url || '',
+      employee_id: user.employee_id || '',
+      bio: user.bio || '',
+      email,
+      brand: normBrand,
+      rbacRole: 'Client',
+      allowed_submenus: Array.isArray(user.allowed_submenus) ? user.allowed_submenus : null,
+    }
+  }
+  const jobId = user.portal_role_id || PIC_ASSIGN[user.email] || PIC_ASSIGN[user.username] || ''
+  const email = String(user.email || PIC_EMAIL_MAP[user.username] || PIC_EMAIL_MAP[jobId] || user.username || '').trim().toLowerCase()
+  const rbacRole = user.rbacRole || (jobId === 'direktur' ? 'SUPER_ADMIN' : 'PIC')
+  return {
+    id: jobId,
+    name: user.full_name || user.name,
+    full_name: user.full_name || user.name || '',
+    avatar_url: user.avatar_url || '',
+    employee_id: user.employee_id || '',
+    bio: user.bio || '',
+    username: user.username || email,
+    email,
+    pic_email: email,
+    rbacRole,
+    allowed_submenus: Array.isArray(user.allowed_submenus) ? user.allowed_submenus : null,
+  }
 }
 
 /* Jabatan, urut sesuai struktur tim */
 const PIC_JOBS = [
-  { id: 'direktur', label: 'Direktur', desc: 'Memantau performa seluruh brand dan kesehatan akun. Melihat semua laporan.' },
+  { id: 'direktur', label: 'Direktur', desc: 'Memantau performa seluruh klien dan kesehatan akun. Melihat semua laporan.' },
   { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, dan kalender.' },
   { id: 'pic_konten', label: 'PIC Konten', desc: 'Mengunggah video dan mencatat performanya.' },
   { id: 'pic_live', label: 'PIC Live', desc: 'Dashboard live: jadwal siaran, penonton, penjualan, dan insiden dari platform.' },
-  { id: 'talent_video', label: 'Talent Video', desc: 'Talent khusus produksi video brand, memantau jadwal syuting/tayang video di Kalender dan Analisis Video.' },
+  { id: 'talent_video', label: 'Talent Video', desc: 'Talent khusus produksi video klien, memantau jadwal syuting/tayang video di Kalender dan Analisis Video.' },
   { id: 'pic_desain', label: 'PIC Desain', desc: 'Mengunggah materi visual untuk setiap jadwal posting. Aset desain hanya dilihat.' },
   { id: 'pic_kol', label: 'KOL', desc: 'Mengisi data kampanye KOL per produk. Tanggal posting KOL tampil di kalender Manajer Operasional.' },
   { id: 'pic_mc', label: 'PIC Marketing Communication', desc: 'Memantau monitoring klien dan rekomendasi klien. Impor data klien dari spreadsheet.' },
@@ -297,13 +366,13 @@ const PIC_JOBS = [
 
 /* Bentuk objek akun dari sesi (dipakai header dan sapaan) */
 function roleAccount(s) {
-  if (s.id === 'klien') return { name: s.name || 'Klien', email: s.email || '', role: 'user', company: s.brand || '', jabatan: 'Klien (Brand Owner)' }
+  if (s.id === 'klien') return { name: s.name || 'Klien', email: s.email || '', role: 'user', company: s.brand || '', jabatan: 'Klien (Owner)', rbacRole: 'Client' }
   const j = PIC_JOBS.find((x) => x.id === s.id) || { label: 'PIC' }
-  return { name: s.name || j.label, email: '', role: 'pic', jabatan: j.label, company: 'Muda Group' }
+  return { name: s.name || j.label, email: s.email || s.pic_email || '', role: 'pic', jabatan: j.label, company: 'Muda Group', rbacRole: s.rbacRole || (s.id === 'direktur' ? 'SUPER_ADMIN' : 'PIC') }
 }
 
 const picNav = [
   { label: 'Dashboard PIC', href: '#/pic' },
-  { label: 'Performa Brand', href: '#/pic/performa' },
+  { label: 'Performa Klien', href: '#/pic/performa' },
   { label: 'Analisis LIVE Talent', href: '#/pic/live' },
 ]

@@ -1,0 +1,789 @@
+/* Muda Group Portal — Supabase Backend & Storage Bridge (window.SBDB)
+ * Connects Auth, app_users, clients, system_configs, content_calendar,
+ * media_assets, portal_records, contact_inquiries, content-media bucket,
+ * and Express /api/* backend routes.
+ */
+(function () {
+  'use strict';
+
+  var DEFAULT_URL = 'https://xgvdmiirghasqkpbvwmk.supabase.co';
+  var PLACEHOLDER_KEY = '<TEMPEL_PUBLISHABLE_ANON_KEY_DISINI>';
+
+  var state = {
+    configured: false,
+    ready: false,
+    url: DEFAULT_URL,
+    anonKey: PLACEHOLDER_KEY,
+    bucket: 'content-media',
+    client: null,
+    user: null,
+    accessToken: null,
+    providerToken: null,
+    syncState: 'local', // 'local' | 'connecting' | 'synced' | 'error'
+    lastSyncAt: null,
+    lastError: '',
+    serverHealth: null,
+    listeners: []
+  };
+
+  var _syncTimer = null;
+  var _isApplyingRemote = false;
+
+  function emit() {
+    var snap = getState();
+    state.listeners.forEach(function (fn) {
+      try { fn(snap); } catch (e) { /* ignore listener errors */ }
+    });
+    try {
+      window.dispatchEvent(new CustomEvent('sbdb-change', { detail: snap }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function getState() {
+    return {
+      configured: state.configured,
+      ready: state.ready,
+      url: state.url,
+      bucket: state.bucket,
+      user: state.user,
+      providerToken: state.providerToken,
+      syncState: state.syncState,
+      lastSyncAt: state.lastSyncAt,
+      lastError: state.lastError,
+      serverHealth: state.serverHealth
+    };
+  }
+
+  function normalizeSupabaseUrl(raw) {
+    var s = String(raw || DEFAULT_URL).trim();
+    try {
+      return new URL(s).origin;
+    } catch (e) {
+      return s.replace(/\/(rest|auth|storage|realtime)\/v1\/?.*$/i, '').replace(/\/+$/, '') || DEFAULT_URL;
+    }
+  }
+
+  function hasValidKey(key) {
+    return Boolean(key && typeof key === 'string' && key.indexOf('TEMPEL_') === -1 && key.length > 20);
+  }
+
+  function notifyWorkspaceReload() {
+    try {
+      if (typeof window.tpReloadFromStorage === 'function') window.tpReloadFromStorage();
+      if (typeof window.extReloadFromStorage === 'function') window.extReloadFromStorage();
+      if (typeof window.tpRefresh === 'function') window.tpRefresh();
+    } catch (e) { /* ignore */ }
+  }
+
+  async function checkBackendHealth() {
+    try {
+      var res = await fetch('/api/health', { cache: 'no-store' });
+      if (res.ok) {
+        var h = await res.json();
+        state.serverHealth = h;
+        emit();
+        return h;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  async function init() {
+    try {
+      var res = await fetch('/api/supabase-config', { cache: 'no-store' });
+      if (res.ok) {
+        var cfg = await res.json();
+        if (cfg && cfg.url) state.url = normalizeSupabaseUrl(cfg.url);
+        if (cfg && cfg.anonKey) state.anonKey = cfg.anonKey;
+        if (cfg && cfg.bucket) state.bucket = cfg.bucket;
+      }
+    } catch (e) {
+      /* Fallback to defaults */
+    }
+    state.url = normalizeSupabaseUrl(state.url);
+
+    if (hasValidKey(state.anonKey) && window.supabase && typeof window.supabase.createClient === 'function') {
+      try {
+        state.client = window.supabase.createClient(state.url, state.anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true }
+        });
+        state.configured = true;
+        state.syncState = 'connecting';
+
+        var sessRes = await state.client.auth.getSession();
+        if (sessRes && sessRes.data && sessRes.data.session) {
+          state.user = sessRes.data.session.user || null;
+          state.accessToken = sessRes.data.session.access_token || null;
+          state.providerToken = sessRes.data.session.provider_token || null;
+        }
+        state.client.auth.onAuthStateChange(function (_event, session) {
+          state.user = session ? session.user : null;
+          state.accessToken = session ? (session.access_token || null) : null;
+          state.providerToken = session ? (session.provider_token || state.providerToken) : null;
+          if (state.user) {
+            syncFromCloud().catch(function () {});
+          }
+          emit();
+        });
+
+        if (state.user) {
+          await syncFromCloud();
+        } else {
+          state.syncState = 'local';
+        }
+      } catch (err) {
+        state.lastError = err && err.message ? err.message : 'Gagal inisialisasi Supabase';
+        state.syncState = 'error';
+      }
+    } else {
+      state.configured = false;
+      state.syncState = 'local';
+    }
+
+    await checkBackendHealth();
+    await fetchPlannerFeedback();
+    state.ready = true;
+    emit();
+    return state.ready;
+  }
+
+  async function fetchAppUserByEmail(email) {
+    if (!state.client || !email) return null;
+    try {
+      var res = await state.client
+        .from('app_users')
+        .select('*')
+        .ilike('email', String(email).trim().toLowerCase())
+        .maybeSingle();
+      if (!res.error && res.data) return res.data;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  async function signInWithEmail(email, password) {
+    if (!state.client) {
+      return { ok: false, fallbackLocal: true, message: 'Kunci Supabase belum dikonfigurasi; menggunakan sesi lokal.' };
+    }
+    try {
+      var res = await state.client.auth.signInWithPassword({ email: email, password: password });
+      if (res.error) throw res.error;
+      state.user = res.data.user || null;
+      state.accessToken = res.data.session ? res.data.session.access_token : null;
+
+      var appUser = await fetchAppUserByEmail(email);
+      if (appUser && appUser.active === false) {
+        await state.client.auth.signOut().catch(function () {});
+        state.user = null;
+        state.accessToken = null;
+        return { ok: false, error: 'Akun ini sedang dinonaktifkan oleh Direktur.' };
+      }
+
+      state.syncState = 'synced';
+      await syncFromCloud();
+      emit();
+      return { ok: true, user: state.user, appUser: appUser };
+    } catch (err) {
+      state.lastError = err && err.message ? err.message : 'Login Supabase gagal';
+      emit();
+      return { ok: false, error: state.lastError };
+    }
+  }
+
+  async function signUpClient(name, email, phone, password) {
+    if (!state.client) return { ok: false, fallbackLocal: true };
+    try {
+      var res = await state.client.auth.signUp({
+        email: email,
+        password: password,
+        options: { data: { name: name, phone: phone, role: 'Client' } }
+      });
+      if (res.error) throw res.error;
+      if (res.data && res.data.session) {
+        state.user = res.data.user || null;
+        state.accessToken = res.data.session.access_token || null;
+      }
+      emit();
+      return { ok: true, user: res.data ? res.data.user : null, needsEmailConfirmation: !(res.data && res.data.session) };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Registrasi Supabase gagal' };
+    }
+  }
+
+  async function signInWithGoogleWorkspace(scopes) {
+    if (!state.client) {
+      throw new Error('Supabase Auth belum dikonfigurasi. Tambahkan SUPABASE_ANON_KEY terlebih dahulu.');
+    }
+    var res = await state.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        scopes: Array.isArray(scopes) ? scopes.join(' ') : (scopes || ''),
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+    if (res.error) throw res.error;
+    return res.data;
+  }
+
+  async function signOut() {
+    state.providerToken = null;
+    state.accessToken = null;
+    if (state.client) {
+      try { await state.client.auth.signOut(); } catch (e) { /* ignore */ }
+    }
+    state.user = null;
+    emit();
+  }
+
+  function safeParseStorage(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function syncFromCloud() {
+    if (!state.client) return false;
+    try {
+      state.syncState = 'connecting';
+      emit();
+
+      var res = await state.client
+        .from('portal_records')
+        .select('id, scope, payload, updated_at')
+        .in('id', ['workspace_tp', 'workspace_ext']);
+
+      if (!res.error && Array.isArray(res.data)) {
+        _isApplyingRemote = true;
+        try {
+          res.data.forEach(function (row) {
+            if (row.id === 'workspace_tp' && row.payload) {
+              localStorage.setItem('muda_tp_v5', JSON.stringify(row.payload));
+            }
+            if (row.id === 'workspace_ext' && row.payload) {
+              localStorage.setItem('muda_ext_v1', JSON.stringify(row.payload));
+            }
+          });
+        } finally {
+          _isApplyingRemote = false;
+        }
+      }
+
+      var tpLocal = safeParseStorage('muda_tp_v5') || {};
+      var extLocal = safeParseStorage('muda_ext_v1') || {};
+      var changedTp = false;
+      var changedExt = false;
+
+      var usersRes = await state.client.from('app_users').select('*');
+      if (!usersRes.error && Array.isArray(usersRes.data) && usersRes.data.length) {
+        tpLocal.appUsers = usersRes.data.map(function (u) {
+          return Object.assign({}, u, {
+            full_name: u.full_name || u.name || '',
+            avatar_url: u.avatar_url || '',
+            employee_id: u.employee_id || '',
+            bio: u.bio || '',
+            brand: u.brand && window.PortalSchema ? window.PortalSchema.normalizeClientName(u.brand) : (u.brand || null)
+          });
+        });
+        changedTp = true;
+      }
+
+      var cfgRes = await state.client.from('system_configs').select('key, value');
+      if (!cfgRes.error && Array.isArray(cfgRes.data) && cfgRes.data.length) {
+        tpLocal.systemConfigs = tpLocal.systemConfigs || {};
+        cfgRes.data.forEach(function (row) {
+          tpLocal.systemConfigs[row.key] = row.value;
+        });
+        changedTp = true;
+      }
+
+      var calRes = await state.client.from('content_calendar').select('*');
+      if (!calRes.error && Array.isArray(calRes.data) && calRes.data.length) {
+        tpLocal.scheduledPosts = calRes.data.map(function (c) {
+          return {
+            id: c.id,
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(c.brand) : c.brand,
+            date: String(c.date || '').slice(0, 10),
+            deadline: c.deadline ? String(c.deadline).slice(0, 10) : '',
+            time: c.time || '12:00',
+            platform: c.platform || 'Instagram',
+            title: c.title,
+            status: c.status || 'YELLOW',
+            note: c.caption || '',
+            caption: c.caption || '',
+            pic_email: c.pic_email,
+            owner: c.owner_id || 'pic_konten',
+            thumbnail_url: c.thumbnail_url || '',
+            hd_file_url: c.hd_file_url || '',
+            client_feedback_email: c.client_feedback_email || '',
+            client_feedback_brand: c.client_feedback_brand || '',
+            client_revision_note: c.client_revision_note || '',
+            client_feedback_at: c.client_feedback_at || '',
+            created_at: c.created_at
+          };
+        });
+        changedTp = true;
+      }
+
+      var mediaRes = await state.client.from('media_assets').select('*');
+      if (!mediaRes.error && Array.isArray(mediaRes.data) && mediaRes.data.length) {
+        tpLocal.uploads = mediaRes.data.map(function (m) {
+          var p = m.payload && typeof m.payload === 'object' ? m.payload : {};
+          return Object.assign({}, p, {
+            id: m.id,
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(m.brand || p.brand || 'Alto') : (m.brand || p.brand || 'Alto'),
+            title: m.title || p.title || 'Media',
+            category: p.category || m.collection || 'uploads',
+            kind: m.kind || p.kind || 'image',
+            pic_email: m.pic_email || p.pic_email || '',
+            owner: m.owner_id || p.owner || 'pic_konten',
+            ownerRole: p.ownerRole || m.owner_id || 'pic_konten',
+            thumbnail_url: m.thumbnail_url || p.thumbnail_url || m.hd_file_url || '',
+            hd_file_url: m.hd_file_url || p.hd_file_url || '',
+            mediaUrl: m.hd_file_url || p.mediaUrl || '',
+            storage_path: m.storage_path || p.storage_path || '',
+            fileSize: Number(m.size_bytes || p.fileSize || 0),
+            annual_refresh_acc: Boolean(m.annual_refresh_acc),
+            annual_refresh_acc_by: m.annual_refresh_acc_by || '',
+            annual_refresh_acc_at: m.annual_refresh_acc_at || '',
+            created_at: m.created_at || p.created_at || ''
+          });
+        });
+        changedTp = true;
+      }
+
+      var clientsRes = await state.client.from('clients').select('*');
+      if (!clientsRes.error && Array.isArray(clientsRes.data) && clientsRes.data.length) {
+        extLocal.clientProfiles = extLocal.clientProfiles || {};
+        clientsRes.data.forEach(function (cl) {
+          var cName = window.PortalSchema ? window.PortalSchema.normalizeClientName(cl.name) : cl.name;
+          extLocal.clientProfiles[cName] = {
+            id: cl.id,
+            name: cName,
+            email: cl.email || '',
+            phone: cl.phone || '',
+            status: cl.status === 'PROSPECT' ? 'PROSPECT' : 'ACTIVE',
+            service_scopes: Array.isArray(cl.service_scopes) && cl.service_scopes.length ? cl.service_scopes : ['Integrasi Penuh'],
+            address: cl.address || '',
+            pic_contact: cl.pic_contact || '',
+            brand_notes: cl.brand_notes || '',
+            operational_details: cl.operational_details || '',
+            payroll_budget: Number(cl.payroll_budget || 0),
+            payroll_acc_status: Boolean(cl.payroll_acc_status),
+            payroll_acc_by: cl.payroll_acc_by || '',
+            payroll_acc_at: cl.payroll_acc_at || ''
+          };
+        });
+        changedExt = true;
+      }
+
+      _isApplyingRemote = true;
+      try {
+        if (changedTp) localStorage.setItem('muda_tp_v5', JSON.stringify(tpLocal));
+        if (changedExt) localStorage.setItem('muda_ext_v1', JSON.stringify(extLocal));
+      } finally {
+        _isApplyingRemote = false;
+      }
+
+      state.syncState = 'synced';
+      state.lastSyncAt = new Date().toISOString();
+      state.lastError = '';
+      if (changedTp || changedExt || (res.data && res.data.length)) {
+        notifyWorkspaceReload();
+      }
+      emit();
+      return true;
+    } catch (err) {
+      state.syncState = 'error';
+      state.lastError = err && err.message ? err.message : 'Gagal sinkronisasi Supabase';
+      emit();
+      return false;
+    }
+  }
+
+  async function pushWorkspaceToCloud(scope) {
+    if (!state.client || !state.user) return false;
+    var who = state.user.email || 'portal';
+    var now = new Date().toISOString();
+    try {
+      if (!scope || scope === 'tp') {
+        var tp = safeParseStorage('muda_tp_v5');
+        if (tp) {
+          await state.client.from('portal_records').upsert({
+            id: 'workspace_tp',
+            scope: 'tp',
+            payload: tp,
+            updated_by: who,
+            updated_at: now
+          }, { onConflict: 'id' });
+
+          if (Array.isArray(tp.appUsers) && tp.appUsers.length) {
+            await state.client.from('app_users').upsert(tp.appUsers.map(function (u) {
+              return {
+                email: String(u.email || '').toLowerCase(),
+                name: u.full_name || u.name || 'User',
+                full_name: u.full_name || u.name || 'User',
+                avatar_url: u.avatar_url || '',
+                employee_id: u.employee_id || '',
+                bio: u.bio || '',
+                role: u.role || 'PIC',
+                portal_role_id: u.portal_role_id || 'pic_konten',
+                brand: u.brand || null,
+                position_title: u.position_title || '',
+                allowed_submenus: Array.isArray(u.allowed_submenus) ? u.allowed_submenus : [],
+                active: u.active !== false,
+                updated_at: now
+              };
+            }), { onConflict: 'email' });
+          }
+
+          if (tp.systemConfigs && typeof tp.systemConfigs === 'object') {
+            var cfgRows = Object.keys(tp.systemConfigs).map(function (k) {
+              return { key: k, value: tp.systemConfigs[k], updated_by: who, updated_at: now };
+            });
+            if (cfgRows.length) await state.client.from('system_configs').upsert(cfgRows, { onConflict: 'key' });
+          }
+
+          if (Array.isArray(tp.scheduledPosts)) {
+            var activeCal = tp.scheduledPosts.filter(function (c) { return c && !c.isDeleted; });
+            if (activeCal.length) {
+              await state.client.from('content_calendar').upsert(activeCal.map(function (c) {
+                return {
+                  id: String(c.id),
+                  brand: c.brand || 'Alto',
+                  date: String(c.date || now).slice(0, 10),
+                  deadline: c.deadline ? String(c.deadline).slice(0, 10) : null,
+                  time: c.time || '12:00',
+                  platform: c.platform || 'Instagram',
+                  title: c.title || 'Agenda Konten',
+                  status: window.PortalSchema ? window.PortalSchema.normalizeCalStatus(c) : 'YELLOW',
+                  caption: c.caption || c.note || '',
+                  pic_email: c.pic_email || who,
+                  owner_id: c.owner || 'pic_konten',
+                  thumbnail_url: c.thumbnail_url || null,
+                  hd_file_url: c.hd_file_url || null,
+                  client_feedback_email: c.client_feedback_email || null,
+                  client_feedback_brand: c.client_feedback_brand || null,
+                  client_revision_note: c.client_revision_note || null,
+                  client_feedback_at: c.client_feedback_at || null,
+                  updated_at: now
+                };
+              }), { onConflict: 'id' });
+            }
+          }
+
+          if (Array.isArray(tp.uploads)) {
+            var activeMedia = tp.uploads.filter(function (u) { return u && !u.isDeleted && !u.purged_at; });
+            if (activeMedia.length) {
+              await state.client.from('media_assets').upsert(activeMedia.map(function (u) {
+                return {
+                  id: String(u.id),
+                  collection: String(u.category || 'uploads'),
+                  brand: u.brand || 'Alto',
+                  title: u.title || u.fileName || 'Media',
+                  kind: String(u.mimeType || 'image').split('/')[0] || 'image',
+                  pic_email: u.pic_email || who,
+                  owner_id: u.ownerRole || u.owner || 'pic_konten',
+                  thumbnail_url: u.thumbnail_url || null,
+                  hd_file_url: u.hd_file_url || u.mediaUrl || null,
+                  storage_path: u.storage_path || null,
+                  size_bytes: Number(u.fileSize || 0),
+                  annual_refresh_acc: Boolean(u.annual_refresh_acc),
+                  annual_refresh_acc_by: u.annual_refresh_acc_by || null,
+                  annual_refresh_acc_at: u.annual_refresh_acc_at || null,
+                  payload: {
+                    fileName: u.fileName || '',
+                    mimeType: u.mimeType || '',
+                    notes: u.notes || '',
+                    uploaderName: u.uploaderName || '',
+                    durationSec: Number(u.durationSec || 0),
+                    uploadedAt: u.uploadedAt || ''
+                  },
+                  created_at: u.created_at || now,
+                  updated_at: now
+                };
+              }), { onConflict: 'id' });
+            }
+          }
+        }
+      }
+
+      if (!scope || scope === 'ext') {
+        var ext = safeParseStorage('muda_ext_v1');
+        if (ext) {
+          await state.client.from('portal_records').upsert({
+            id: 'workspace_ext',
+            scope: 'ext',
+            payload: ext,
+            updated_by: who,
+            updated_at: now
+          }, { onConflict: 'id' });
+
+          if (ext.clientProfiles && typeof ext.clientProfiles === 'object') {
+            var clientRows = Object.keys(ext.clientProfiles).map(function (clientName) {
+              var cl = ext.clientProfiles[clientName];
+              return {
+                id: String(cl.id || clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+                name: cl.name || clientName,
+                email: cl.email || '',
+                phone: cl.phone || '',
+                status: cl.status === 'PROSPECT' ? 'PROSPECT' : 'ACTIVE',
+                service_scopes: Array.isArray(cl.service_scopes) && cl.service_scopes.length ? cl.service_scopes : ['Integrasi Penuh'],
+                address: cl.address || '',
+                pic_contact: cl.pic_contact || '',
+                brand_notes: cl.brand_notes || '',
+                operational_details: cl.operational_details || '',
+                payroll_budget: Number(cl.payroll_budget || 0),
+                payroll_acc_status: Boolean(cl.payroll_acc_status),
+                payroll_acc_by: cl.payroll_acc_by || null,
+                payroll_acc_at: cl.payroll_acc_at || null,
+                updated_at: now
+              };
+            });
+            if (clientRows.length) await state.client.from('clients').upsert(clientRows, { onConflict: 'id' });
+          }
+        }
+      }
+
+      state.syncState = 'synced';
+      state.lastSyncAt = now;
+      state.lastError = '';
+      emit();
+      return true;
+    } catch (err) {
+      state.syncState = 'error';
+      state.lastError = err && err.message ? err.message : 'Gagal mengirim data ke Supabase';
+      emit();
+      return false;
+    }
+  }
+
+  async function deleteRemoteRecord(table, col, value) {
+    if (!state.client || !state.user || !table || !col || value === undefined || value === null) return false;
+    try {
+      await state.client.from(table).delete().eq(col, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function queueSync(scope) {
+    if (_isApplyingRemote || !state.client || !state.user) return;
+    clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(function () {
+      pushWorkspaceToCloud(scope);
+    }, 900);
+  }
+
+  async function uploadMediaToBucket(file, folder) {
+    if (!state.client || !file) return null;
+    try {
+      var safeName = String(file.name || 'media').replace(/[^a-zA-Z0-9._-]/g, '_');
+      var path = (folder || 'uploads') + '/' + Date.now() + '-' + safeName;
+      var upRes = await state.client.storage.from(state.bucket).upload(path, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
+      if (upRes.error) return null;
+      var pub = state.client.storage.from(state.bucket).getPublicUrl(path);
+      return {
+        storage_path: path,
+        hd_file_url: pub && pub.data ? pub.data.publicUrl : '',
+        bucket: state.bucket
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function buildAuthHeaders() {
+    var hdrs = {};
+    if (state.accessToken) hdrs.Authorization = 'Bearer ' + state.accessToken;
+    try {
+      if (window.TP_SESS) {
+        hdrs['X-Portal-User'] = String(window.TP_SESS.email || window.TP_SESS.id || '');
+        hdrs['X-Portal-Role'] = String(window.TP_SESS.rbacRole || window.TP_SESS.id || '');
+      }
+    } catch (e) { /* ignore */ }
+    return hdrs;
+  }
+
+  async function deleteContentMedia(assets) {
+    var list = Array.isArray(assets) ? assets : [];
+    var paths = list.map(function (a) { return a && a.storage_path; }).filter(Boolean);
+    if (state.client) {
+      if (paths.length) {
+        try {
+          await state.client.storage.from(state.bucket).remove(paths);
+        } catch (e) { /* ignore storage error */ }
+      }
+      try {
+        var ids = list.map(function (a) { return String(a.id); }).filter(Boolean);
+        if (ids.length) await state.client.from('media_assets').delete().in('id', ids);
+      } catch (e) { /* ignore db error */ }
+    }
+    // Also clean up locally stored /api/uploads files if applicable
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item) continue;
+      var url = String(item.hd_file_url || item.url || item.mediaUrl || '');
+      if (url.indexOf('/uploads/') === 0) {
+        var fileId = url.slice('/uploads/'.length);
+        try {
+          await fetch('/api/uploads/' + encodeURIComponent(fileId), {
+            method: 'DELETE',
+            headers: buildAuthHeaders()
+          });
+        } catch (e) { /* ignore */ }
+      }
+    }
+    return true;
+  }
+
+  async function saveContactInquiry(data) {
+    var payload = {
+      name: String((data && data.name) || '').slice(0, 120),
+      email: String((data && data.email) || '').slice(0, 160),
+      service: String((data && data.service) || '').slice(0, 120),
+      message: String((data && data.message) || '').slice(0, 2000)
+    };
+    try {
+      var srvRes = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (srvRes.ok) {
+        var srvData = await srvRes.json().catch(function () { return {}; });
+        return { ok: true, id: srvData.id || ('srv-' + Date.now()), mode: srvData.mode || 'backend' };
+      }
+    } catch (e) { /* fallback */ }
+    if (state.client) {
+      try {
+        var res = await state.client.from('contact_inquiries').insert(payload);
+        if (!res.error) return { ok: true, id: 'supabase', mode: 'supabase' };
+      } catch (e) { /* fallback */ }
+    }
+    try {
+      var prev = safeParseStorage('muda_contact_inquiries') || [];
+      prev.unshift(Object.assign({ id: 'inq-' + Date.now(), created_at: new Date().toISOString() }, payload));
+      localStorage.setItem('muda_contact_inquiries', JSON.stringify(prev.slice(0, 50)));
+    } catch (e) { /* ignore */ }
+    return { ok: true, id: 'local-' + Date.now(), mode: 'local' };
+  }
+
+  async function fetchPlannerFeedback() {
+    try {
+      var res = await fetch('/api/planner-feedback', { cache: 'no-store' });
+      if (!res.ok) return [];
+      var data = await res.json();
+      var items = Array.isArray(data && data.items) ? data.items : [];
+      if (items.length) {
+        var tpLocal = safeParseStorage('muda_tp_v5');
+        if (tpLocal && Array.isArray(tpLocal.scheduledPosts)) {
+          var byId = {};
+          items.forEach(function (it) { if (it && it.postId) byId[it.postId] = it; });
+          var changed = false;
+          tpLocal.scheduledPosts.forEach(function (sp) {
+            var fb = sp && byId[sp.id];
+            if (fb && fb.revisionNote) {
+              sp.client_feedback_email = fb.email || '';
+              sp.client_feedback_brand = fb.clientBrand || '';
+              sp.client_revision_note = fb.revisionNote || '';
+              sp.client_feedback_at = fb.updatedAt || '';
+              changed = true;
+            }
+          });
+          if (changed) {
+            _isApplyingRemote = true;
+            try { localStorage.setItem('muda_tp_v5', JSON.stringify(tpLocal)); } finally { _isApplyingRemote = false; }
+            notifyWorkspaceReload();
+          }
+        }
+      }
+      return items;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function submitPlannerFeedback(input) {
+    var payload = {
+      postId: String((input && input.postId) || '').trim(),
+      email: String((input && input.email) || '').trim().toLowerCase(),
+      clientBrand: String((input && input.clientBrand) || '').trim(),
+      revisionNote: String((input && input.revisionNote) || '').trim()
+    };
+    try {
+      var srvRes = await fetch('/api/planner-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      var srvData = await srvRes.json().catch(function () { return {}; });
+      if (!srvRes.ok) {
+        return { ok: false, error: srvData.error || 'Gagal menyimpan catatan revisi.' };
+      }
+      return { ok: true, mode: srvData.mode || 'backend', record: srvData.record || payload };
+    } catch (e) {
+      if (state.client) {
+        try {
+          var now = new Date().toISOString();
+          var up = await state.client
+            .from('content_calendar')
+            .update({
+              client_feedback_email: payload.email,
+              client_feedback_brand: payload.clientBrand,
+              client_revision_note: payload.revisionNote,
+              client_feedback_at: now,
+              updated_at: now
+            })
+            .eq('id', payload.postId);
+          if (!up.error) return { ok: true, mode: 'supabase', record: Object.assign({ updatedAt: now }, payload) };
+        } catch (err) { /* ignore */ }
+      }
+      return { ok: false, error: 'Gagal menghubungi server untuk menyimpan revisi.' };
+    }
+  }
+
+  function onChange(fn) {
+    state.listeners.push(fn);
+    return function () {
+      state.listeners = state.listeners.filter(function (x) { return x !== fn; });
+    };
+  }
+
+  function bootstrap() {
+    init();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
+
+  window.SBDB = {
+    getState: getState,
+    onChange: onChange,
+    checkBackendHealth: checkBackendHealth,
+    fetchAppUserByEmail: fetchAppUserByEmail,
+    signInWithEmail: signInWithEmail,
+    signUpClient: signUpClient,
+    signInWithGoogleWorkspace: signInWithGoogleWorkspace,
+    signOut: signOut,
+    syncFromCloud: syncFromCloud,
+    pushWorkspaceToCloud: pushWorkspaceToCloud,
+    deleteRemoteRecord: deleteRemoteRecord,
+    queueSync: queueSync,
+    uploadMediaToBucket: uploadMediaToBucket,
+    deleteContentMedia: deleteContentMedia,
+    saveContactInquiry: saveContactInquiry,
+    fetchPlannerFeedback: fetchPlannerFeedback,
+    submitPlannerFeedback: submitPlannerFeedback,
+    getAccessToken: function () { return state.accessToken; },
+    getProviderToken: function () { return state.providerToken; },
+    hasClient: function () { return Boolean(state.client); }
+  };
+})();

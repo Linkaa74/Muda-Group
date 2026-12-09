@@ -113,8 +113,11 @@ function render() {
   }
   const key = r.kind + (r.slug || '')
   const app = $('#app')
-
-  if (key === current && r.kind === 'home') {
+  const prevWasPortal = /^(pic|klien|picsec)/.test(current)
+  const nextIsPortal = r.kind === 'pic' || r.kind === 'klien' || r.kind === 'picsec'
+  const sameKey = key === current
+  const prevY = window.scrollY
+  if (sameKey && r.kind === 'home') {
     scrollToHash(smooth)
     return
   }
@@ -146,9 +149,10 @@ function render() {
   applyLook()
   if (!document.body.classList.contains('tp-mode')) document.documentElement.style.fontSize = ''
   else if (typeof tpApplyPrefs === 'function') tpApplyPrefs()
-  document.title = r.kind === 'pic' || r.kind === 'picsec' ? 'Portal PIC - Muda Group' : r.kind === 'role' ? 'Pilih peran - Muda Group' : r.kind === 'klien' ? 'Dashboard Klien - Muda Group' : r.kind === 'plannerklien' ? 'Content Planner Klien - Muda Group' : 'Muda Group - Agensi Pemasaran Digital'
+  document.title = r.kind === 'pic' || r.kind === 'picsec' ? 'Portal PIC · Muda Group' : r.kind === 'role' ? 'Pilih peran · Muda Group' : r.kind === 'klien' ? 'Dashboard Klien · Muda Group' : r.kind === 'plannerklien' ? 'Content Planner Klien · Muda Group' : 'Muda Group · Agensi Pemasaran Digital'
 
   if (r.kind === 'home') scrollToHash('instant')
+  else if ((prevWasPortal && nextIsPortal) || sameKey) window.scrollTo({ top: prevY, behavior: 'instant' })
   else window.scrollTo({ top: 0, behavior: 'instant' })
   if (r.kind === 'portfolio') {
     drawCharts()
@@ -305,7 +309,7 @@ function upsGo(i) {
   const n = upsSlides.length
   S.ups = (i + n) % n
   $('#ups-inner').innerHTML = upsInner()
-  $('#ups-counter').textContent = `Slide ${S.ups + 1} / ${n} - ${upsSlides[S.ups].title}`
+  $('#ups-counter').textContent = `Slide ${S.ups + 1} / ${n} · ${upsSlides[S.ups].title}`
 }
 
 let touchX = null
@@ -336,8 +340,8 @@ async function submitContact(form) {
         pesan,
       }),
     ]
-    if (window.FBDB && typeof window.FBDB.saveContactInquiry === 'function') {
-      tasks.push(window.FBDB.saveContactInquiry({ nama, bidang, pesan }).catch(() => false))
+    if (window.SBDB && typeof window.SBDB.saveContactInquiry === 'function') {
+      tasks.push(window.SBDB.saveContactInquiry({ name: nama, email: d.get('email'), service: bidang, message: pesan }).catch(() => false))
     }
     await Promise.all(tasks)
     form.reset()
@@ -379,7 +383,10 @@ async function submitRegister(form) {
   const btn = $('#auth-btn')
   btn.disabled = true
   btn.textContent = 'Mendaftarkan...'
-  const user = { name: f.name, email: f.email, phone: f.phone, role: 'user' }
+  const user = { name: f.name, email: f.email, phone: f.phone, role: 'user', rbacRole: 'Client', portal_role_id: 'klien' }
+  if (window.SBDB && typeof window.SBDB.hasClient === 'function' && window.SBDB.hasClient() && typeof window.SBDB.signUpClient === 'function') {
+    await window.SBDB.signUpClient(f.name, f.email, f.phone, f.pw).catch(() => {})
+  }
   users[f.email] = { user, hash: await sha(f.pw) }
   try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* abaikan */ }
   sendSheet({ tipe: 'daftar', waktu: wib(), nama: user.name, email: user.email, telepon: user.phone }).catch(() => {})
@@ -399,21 +406,102 @@ async function submitLogin(form) {
   const pic = form.dataset.role === 'pic'
   const key = form.elements.ident.value.trim().toLowerCase()
   const pw = form.elements.pw.value
-  if (!key || !pw) return fail(pic ? 'Username dan kata sandi wajib diisi.' : 'Email dan kata sandi wajib diisi.')
+  if (!key || !pw) return fail(pic ? 'Email / username dan kata sandi wajib diisi.' : 'Email dan kata sandi wajib diisi.')
   btn.disabled = true
   btn.textContent = 'Memeriksa...'
-  const rec = readUsers()[key]
-  // Pesan gagal dibuat sama untuk semua kasus agar tidak membocorkan akun mana yang terdaftar
-  if (!rec || (rec.user.role === 'pic') !== pic) return fail(pic ? 'Username atau kata sandi salah.' : 'Email atau kata sandi salah.')
+
+  // 1. Cek whitelist app_users yang dikelola Direktur (jika ada)
+  const appUsers = (typeof TP !== 'undefined' && Array.isArray(TP.appUsers)) ? TP.appUsers : []
+  const wl = appUsers.find((u) => {
+    const em = String(u.email || '').trim().toLowerCase()
+    const uname = String(u.username || '').trim().toLowerCase()
+    return (em && em === key) || (uname && uname === key)
+  })
+  if (wl && wl.active === false) {
+    return fail('Akun ini sedang dinonaktifkan oleh Direktur.')
+  }
+
+  // 2. Autentikasi Supabase Auth email jika dikonfigurasi & input berformat email
+  const emailCandidate = wl ? wl.email : (PIC_EMAIL_MAP[key] || (key.includes('@') && key.includes('.') ? key : ''))
+  if (window.SBDB && typeof window.SBDB.hasClient === 'function' && window.SBDB.hasClient() && emailCandidate && emailCandidate.includes('.')) {
+    const sbRes = await window.SBDB.signInWithEmail(emailCandidate, pw)
+    if (sbRes && sbRes.ok) {
+      const authRow = sbRes.appUser || wl
+      if (authRow && authRow.active === false) {
+        return fail('Akun ini sedang dinonaktifkan oleh Direktur.')
+      }
+      if (typeof window.tpReloadFromStorage === 'function') window.tpReloadFromStorage()
+      if (typeof window.extReloadFromStorage === 'function') window.extReloadFromStorage()
+      const targetUser = authRow ? {
+        name: authRow.full_name || authRow.name,
+        full_name: authRow.full_name || authRow.name || '',
+        avatar_url: authRow.avatar_url || '',
+        employee_id: authRow.employee_id || '',
+        bio: authRow.bio || '',
+        email: authRow.email,
+        username: authRow.username || authRow.email,
+        role: authRow.role === 'Client' ? 'user' : 'pic',
+        rbacRole: authRow.role,
+        portal_role_id: authRow.portal_role_id || (authRow.role === 'Client' ? 'klien' : 'pic_konten'),
+        brand: authRow.brand || '',
+        allowed_submenus: authRow.allowed_submenus || null,
+      } : {
+        name: (sbRes.user && sbRes.user.user_metadata && sbRes.user.user_metadata.name) || emailCandidate.split('@')[0],
+        email: emailCandidate,
+        role: pic ? 'pic' : 'user',
+        rbacRole: pic ? (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : 'PIC') : 'Client',
+        portal_role_id: pic ? (PIC_ASSIGN[emailCandidate] || 'pic_konten') : 'klien',
+      }
+      setAccount(targetUser)
+      location.hash = targetUser.role === 'pic' ? '#/pic' : '#/klien'
+      return
+    }
+    if (sbRes && sbRes.error && /dinonaktifkan/i.test(sbRes.error)) {
+      return fail(sbRes.error)
+    }
+  }
+
+  // 3. Fallback akun lokal / whitelist internal & DEMO_USERS
+  const rec = readUsers()[key] || (wl && {
+    user: {
+      name: wl.full_name || wl.name,
+      full_name: wl.full_name || wl.name || '',
+      avatar_url: wl.avatar_url || '',
+      employee_id: wl.employee_id || '',
+      bio: wl.bio || '',
+      email: wl.email,
+      username: wl.username || wl.email,
+      role: wl.role === 'Client' ? 'user' : 'pic',
+      rbacRole: wl.role,
+      portal_role_id: wl.portal_role_id || (wl.role === 'Client' ? 'klien' : 'pic_konten'),
+      brand: wl.brand || '',
+      allowed_submenus: wl.allowed_submenus || null,
+    },
+    hash: wl.passwordHash || '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3',
+  })
+
+  if (!rec || (rec.user.role === 'pic') !== pic) return fail(pic ? 'Email / username atau kata sandi salah.' : 'Email atau kata sandi salah.')
   const h = await sha(pw)
   if (rec.hash !== h) {
-    // Akun lama yang tersimpan dengan hash base64: terima sekali, lalu simpan ulang dengan SHA-256
-    if (rec.hash !== legacyB64(pw)) return fail(pic ? 'Username atau kata sandi salah.' : 'Email atau kata sandi salah.')
+    if (rec.hash !== legacyB64(pw)) return fail(pic ? 'Email / username atau kata sandi salah.' : 'Email atau kata sandi salah.')
     const users = readUsers()
     if (users[key]) { users[key].hash = h; try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* abaikan */ } }
   }
-  if (pic && !PIC_ASSIGN[key]) return fail('Akun ini belum memiliki jabatan. Hubungi Direktur Muda Group.')
-  setAccount(rec.user)
+  const mergedUser = wl ? Object.assign({}, rec.user, {
+    name: wl.full_name || wl.name || rec.user.name,
+    full_name: wl.full_name || wl.name || rec.user.full_name || '',
+    avatar_url: wl.avatar_url || rec.user.avatar_url || '',
+    employee_id: wl.employee_id || rec.user.employee_id || '',
+    bio: wl.bio || rec.user.bio || '',
+    email: wl.email || rec.user.email,
+    rbacRole: wl.role || rec.user.rbacRole,
+    portal_role_id: wl.portal_role_id || rec.user.portal_role_id,
+    brand: wl.brand || rec.user.brand,
+    allowed_submenus: wl.allowed_submenus || null,
+  }) : rec.user
+  const assignedId = mergedUser.portal_role_id || PIC_ASSIGN[key] || PIC_ASSIGN[mergedUser.email]
+  if (pic && !assignedId) return fail('Akun ini belum memiliki jabatan. Hubungi Direktur Muda Group.')
+  setAccount(mergedUser)
   location.hash = pic ? '#/pic' : '#/klien'
 }
 
@@ -430,6 +518,7 @@ const actions = {
     const wasPic = isPic()
     TP_SESS = null
     setAccount(null)
+    if (window.SBDB && typeof window.SBDB.signOut === 'function') window.SBDB.signOut().catch(() => {})
     if (wasPic || location.hash === '#/klien') location.hash = '#beranda'
     toast('Anda sudah keluar.')
   },

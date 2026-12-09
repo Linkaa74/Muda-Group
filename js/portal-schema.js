@@ -1,0 +1,451 @@
+/* Muda Group Portal — Shared RBAC, Isolation, Feed, Calendar & Retention Helpers */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.PortalSchema = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
+  var CAL_STATUS_META = {
+    GREEN: {
+      code: 'GREEN',
+      color: '#10B981',
+      label: 'Selesai / Tayang Tepat Waktu',
+      shortLabel: 'Tayang',
+      chipClass: 'tp-chip--cal-green',
+      dotClass: 'tp-dot2--GREEN',
+      itemClass: 'tp-cal-item--GREEN'
+    },
+    YELLOW: {
+      code: 'YELLOW',
+      color: '#F59E0B',
+      label: 'Tertunda / Terjadwal',
+      shortLabel: 'Tertunda',
+      chipClass: 'tp-chip--cal-yellow',
+      dotClass: 'tp-dot2--YELLOW',
+      itemClass: 'tp-cal-item--YELLOW'
+    },
+    RED: {
+      code: 'RED',
+      color: '#EF4444',
+      label: 'Dibatalkan / Tidak Tayang',
+      shortLabel: 'Batal',
+      chipClass: 'tp-chip--cal-red',
+      dotClass: 'tp-dot2--RED',
+      itemClass: 'tp-cal-item--RED'
+    }
+  };
+
+  function normEmail(v) {
+    return String(v || '').trim().toLowerCase();
+  }
+
+  function isSuperAdmin(sess) {
+    if (!sess) return false;
+    if (String(sess.rbacRole || '').toUpperCase() === 'SUPER_ADMIN') return true;
+    return sess.id === 'direktur';
+  }
+
+  function portalRoleOf(sess) {
+    if (!sess) return 'Client';
+    if (isSuperAdmin(sess)) return 'SUPER_ADMIN';
+    if (String(sess.rbacRole || '').toUpperCase() === 'CLIENT' || sess.id === 'klien') return 'Client';
+    return 'PIC';
+  }
+
+  function isDirectorCalendarBlocked(sess) {
+    return isSuperAdmin(sess);
+  }
+
+  function filterByPicEmail(items, sess, options) {
+    var list = Array.isArray(items) ? items : [];
+    var opts = options || {};
+    if (!sess) return [];
+    if (isSuperAdmin(sess)) return list.slice();
+
+    var role = portalRoleOf(sess);
+    if (role === 'Client') {
+      var brand = String(sess.brand || '').trim().toLowerCase();
+      return list.filter(function (it) {
+        if (!it || !brand) return false;
+        return String(it.brand || '').trim().toLowerCase() === brand;
+      });
+    }
+
+    if (opts.universalCalendar) {
+      return list.slice();
+    }
+
+    var myEmail = normEmail(sess.email || sess.pic_email || sess.username);
+    var myId = String(sess.id || '').trim();
+    return list.filter(function (it) {
+      if (!it) return false;
+      var recEmail = normEmail(it.pic_email);
+      if (recEmail) {
+        return myEmail && recEmail === myEmail;
+      }
+      if (it.owner && myId) {
+        return String(it.owner) === myId;
+      }
+      return false;
+    });
+  }
+
+  function normalizeCalStatus(itemOrStatus, todayIso) {
+    var raw = typeof itemOrStatus === 'string'
+      ? itemOrStatus
+      : (itemOrStatus && itemOrStatus.status) || '';
+    var upper = String(raw || '').trim().toUpperCase();
+    if (upper === 'GREEN' || upper === 'TAYANG' || upper === 'VERIFIED' || upper === 'COMPLETED' || upper === 'SELESAI') {
+      return 'GREEN';
+    }
+    if (upper === 'RED' || upper === 'DIBATALKAN' || upper === 'CANCELLED' || upper === 'CANCELED' || upper === 'BATAL' || upper === 'TIDAK TAYANG') {
+      return 'RED';
+    }
+    if (upper === 'YELLOW' || upper === 'TERTUNDA' || upper === 'TERJADWAL' || upper === 'DELAYED' || upper === 'OVERDUE' || upper === 'DRAFT' || upper === 'SCHEDULED') {
+      return 'YELLOW';
+    }
+    if (itemOrStatus && typeof itemOrStatus === 'object' && itemOrStatus.date && todayIso && String(itemOrStatus.date) < String(todayIso)) {
+      return 'YELLOW';
+    }
+    return 'YELLOW';
+  }
+
+  function calStatusMeta(itemOrStatus, todayIso) {
+    var code = normalizeCalStatus(itemOrStatus, todayIso);
+    var base = CAL_STATUS_META[code] || CAL_STATUS_META.YELLOW;
+    if (code === 'YELLOW' && itemOrStatus && typeof itemOrStatus === 'object' && itemOrStatus.date && todayIso && String(itemOrStatus.date) < String(todayIso)) {
+      return {
+        code: 'YELLOW',
+        color: base.color,
+        label: 'Terlambat / Overdue',
+        shortLabel: 'Terlambat',
+        chipClass: base.chipClass,
+        dotClass: base.dotClass,
+        itemClass: base.itemClass
+      };
+    }
+    return base;
+  }
+
+  function paginateFeed(items, shownCount) {
+    var list = Array.isArray(items) ? items : [];
+    var limit = Math.max(5, Number(shownCount) || 5);
+    var visible = list.slice(0, limit);
+    var remaining = Math.max(0, list.length - visible.length);
+    return {
+      visible: visible,
+      total: list.length,
+      limit: limit,
+      remaining: remaining,
+      hasMore: remaining > 0
+    };
+  }
+
+  function resolveDynamicNav(baseIds, systemConfigs, userRecord, sess) {
+    var list = Array.isArray(baseIds) ? baseIds.slice() : [];
+    var cfg = systemConfigs && typeof systemConfigs === 'object' ? systemConfigs : {};
+    var customSubs = Array.isArray(cfg.customSubmenus) ? cfg.customSubmenus : [];
+    var navOverrides = cfg.navOverrides && typeof cfg.navOverrides === 'object' ? cfg.navOverrides : {};
+    var navOrder = Array.isArray(cfg.navOrder) ? cfg.navOrder : [];
+
+    customSubs.forEach(function (sub) {
+      if (!sub || !sub.id || sub.enabled === false) return;
+      var roles = Array.isArray(sub.roles) ? sub.roles : [];
+      var pRole = portalRoleOf(sess);
+      if (roles.length && roles.indexOf(pRole) === -1 && !isSuperAdmin(sess)) return;
+      if (list.indexOf(sub.id) === -1) list.push(sub.id);
+    });
+
+    list = list.filter(function (id) {
+      var ov = navOverrides[id];
+      var isHidden = !!(ov && (ov.visible === false || ov.hidden === true));
+      if (isHidden && id !== 'admin' && id !== 'home' && id !== 'ringkasan' && id !== 'pengaturan') return false;
+      return true;
+    });
+
+    if (userRecord && Array.isArray(userRecord.allowed_submenus) && userRecord.allowed_submenus.length > 0 && !isSuperAdmin(sess)) {
+      var allowed = userRecord.allowed_submenus.map(String);
+      list = list.filter(function (id) {
+        return id === 'home' || id === 'ringkasan' || id === 'kalender' || id === 'pengaturan' || allowed.indexOf(id) !== -1;
+      });
+    }
+
+    if (navOrder.length) {
+      var orderMap = {};
+      navOrder.forEach(function (id, idx) { orderMap[id] = idx; });
+      list.sort(function (a, b) {
+        var ia = Object.prototype.hasOwnProperty.call(orderMap, a) ? orderMap[a] : 9999;
+        var ib = Object.prototype.hasOwnProperty.call(orderMap, b) ? orderMap[b] : 9999;
+        return ia - ib;
+      });
+    }
+
+    if (isSuperAdmin(sess) && list.indexOf('admin') === -1) {
+      list.push('admin');
+    }
+
+    return list;
+  }
+
+  function findExpiredAnnualAssets(assets, nowMs) {
+    var list = Array.isArray(assets) ? assets : [];
+    var refMs = typeof nowMs === 'number' ? nowMs : Date.now();
+    return list.filter(function (asset) {
+      if (!asset || asset.purged_at) return false;
+      var ts = Date.parse(asset.created_at || asset.createdAt || asset.at || '');
+      if (!isFinite(ts)) return false;
+      var ageMs = refMs - ts;
+      return ageMs >= ONE_YEAR_MS;
+    });
+  }
+
+  function approveAndPurgeAnnualAssets(assets, assetIds, approverEmail, nowIso) {
+    var list = Array.isArray(assets) ? assets : [];
+    var idSet = {};
+    (Array.isArray(assetIds) ? assetIds : []).forEach(function (id) { idSet[String(id)] = true; });
+    var ts = nowIso || new Date().toISOString();
+    var purged = [];
+    var remaining = [];
+    list.forEach(function (asset) {
+      if (asset && idSet[String(asset.id)]) {
+        purged.push(Object.assign({}, asset, {
+          annual_refresh_acc: true,
+          annual_refresh_acc_by: approverEmail || 'ariqoh@direktur.id',
+          annual_refresh_acc_at: ts,
+          purged_at: ts
+        }));
+      } else {
+        remaining.push(asset);
+      }
+    });
+    return { remaining: remaining, purged: purged };
+  }
+
+  var CLIENT_SCOPES = ['Konten Saja', 'KOL Saja', 'Live Saja', 'Integrasi Penuh'];
+
+  function cleanDashValue(val, fallback) {
+    var s = val == null ? '' : String(val).trim();
+    if (!s || s === '-' || s === '—' || s === '–' || s === '--' || /^--\s*.*\s*--$/.test(s)) {
+      return fallback !== undefined ? fallback : '';
+    }
+    return s;
+  }
+
+  function normalizeClientName(name) {
+    var s = cleanDashValue(name, '');
+    if (!s) return '';
+    var compact = s.toLowerCase().replace(/\s+/g, '');
+    if (compact === 'neabeauty') return 'Nea Beauty';
+    if (compact === 'alto') return 'Alto';
+    if (compact === 'milkypedia') return 'Milkypedia';
+    if (compact === 'trily') return 'Trily';
+    return s;
+  }
+
+  function isNeaBeautyClient(name) {
+    return String(name || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '') === 'neabeauty';
+  }
+
+  function isRiskModuleActive(sess, selectedBrand) {
+    var role = portalRoleOf(sess);
+    if (role === 'Client') {
+      return isNeaBeautyClient(sess && sess.brand);
+    }
+    if (!selectedBrand || selectedBrand === 'ALL') return true;
+    return isNeaBeautyClient(selectedBrand);
+  }
+
+  function normalizeClientScope(input) {
+    var raw = Array.isArray(input) ? (input[0] || '') : String(input || '');
+    var low = raw.trim().toLowerCase();
+    if (!low || low.indexOf('integrasi') !== -1 || low.indexOf('penuh') !== -1 || low === 'all' || low === 'semua') {
+      return 'Integrasi Penuh';
+    }
+    if (low.indexOf('konten') !== -1) return 'Konten Saja';
+    if (low.indexOf('kol') !== -1) return 'KOL Saja';
+    if (low.indexOf('live') !== -1) return 'Live Saja';
+    return 'Integrasi Penuh';
+  }
+
+  function isClientFeatureEnabled(scopeOrClient, feature) {
+    var rawScope = scopeOrClient && typeof scopeOrClient === 'object' && !Array.isArray(scopeOrClient)
+      ? (scopeOrClient.service_scopes || scopeOrClient.scope || 'Integrasi Penuh')
+      : scopeOrClient;
+    var scope = normalizeClientScope(rawScope);
+    if (scope === 'Integrasi Penuh') return true;
+    var feat = String(feature || '').trim().toLowerCase();
+    if (feat === 'konten' || feat === 'content' || feat === 'video' || feat === 'aset') return scope === 'Konten Saja';
+    if (feat === 'kol') return scope === 'KOL Saja';
+    if (feat === 'live' || feat === 'livetalent' || feat === 'risiko') return scope === 'Live Saja';
+    return true;
+  }
+
+  function safeProfileImageUrl(url) {
+    var s = String(url || '').trim();
+    if (!s) return '';
+    if (s.indexOf('/uploads/') === 0) return s;
+    if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
+    return '';
+  }
+
+  function formatCuratedHeaderHighlights(userRecord, sess) {
+    var u = userRecord && typeof userRecord === 'object' ? userRecord : {};
+    var s = sess && typeof sess === 'object' ? sess : {};
+    var rawName = cleanDashValue(u.full_name, '') || cleanDashValue(u.name, '') || cleanDashValue(s.name, '') || (isSuperAdmin(s) ? 'Ariqoh' : 'Pengguna');
+    var roleTitle = cleanDashValue(u.position_title, '') || (isSuperAdmin(s) ? 'Direktur Utama' : (portalRoleOf(s) === 'Client' ? 'Klien' : 'PIC'));
+    var nik = cleanDashValue(u.employee_id, '');
+    var roleOrNik = nik ? (roleTitle + ' · NIK ' + nik) : roleTitle;
+    return {
+      avatarUrl: safeProfileImageUrl(u.avatar_url),
+      name: rawName,
+      roleOrNik: roleOrNik,
+      nik: nik
+    };
+  }
+
+  function splitCsvLine(line, delimiter) {
+    var out = [];
+    var cur = '';
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function parseProspectCsvText(text) {
+    var raw = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+    if (!raw) return { prospects: [], errors: ['Data CSV masih kosong.'] };
+    var lines = raw.split('\n').filter(function (l) { return l.trim().length > 0; });
+    if (lines.length < 2) return { prospects: [], errors: ['Minimal harus ada 1 baris judul kolom dan 1 baris data calon klien.'] };
+    var first = lines[0];
+    var delimiter = (first.split(';').length > first.split(',').length) ? ';' : ',';
+    var headers = splitCsvLine(first, delimiter).map(function (h) {
+      return h.toLowerCase().replace(/[^a-z0-9]/g, '');
+    });
+
+    var aliasMap = {
+      name: ['name', 'nama', 'namaklien', 'klien', 'client', 'brand', 'namabrand', 'perusahaan'],
+      email: ['email', 'surel', 'mail'],
+      phone: ['phone', 'telepon', 'telp', 'hp', 'nohp', 'whatsapp', 'wa', 'nowa'],
+      address: ['address', 'alamat', 'kota', 'lokasi'],
+      pic_contact: ['piccontact', 'pic', 'kontakpic', 'kontak', 'cp'],
+      brand_notes: ['brandnotes', 'notes', 'catatan', 'keterangan', 'kebutuhan'],
+      operational_details: ['operationaldetails', 'operasional', 'paket', 'detail'],
+      service_scopes: ['servicescopes', 'servicescope', 'scope', 'layanan', 'integrasi']
+    };
+
+    var colIndex = {};
+    Object.keys(aliasMap).forEach(function (field) {
+      for (var i = 0; i < headers.length; i++) {
+        if (aliasMap[field].indexOf(headers[i]) !== -1) {
+          colIndex[field] = i;
+          break;
+        }
+      }
+    });
+
+    if (colIndex.name === undefined) {
+      return { prospects: [], errors: ['Kolom nama klien (name / nama / klien) wajib ada di baris header CSV.'] };
+    }
+
+    var prospects = [];
+    var errors = [];
+    for (var r = 1; r < lines.length; r++) {
+      var cells = splitCsvLine(lines[r], delimiter);
+      var rawName = cleanDashValue(cells[colIndex.name], '');
+      if (!rawName) {
+        errors.push('Baris ' + (r + 1) + ': nama klien kosong.');
+        continue;
+      }
+      var clientName = normalizeClientName(rawName);
+      var idSlug = clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('prospect-' + r);
+      var phone = colIndex.phone !== undefined ? cleanDashValue(cells[colIndex.phone], '') : '';
+      var pic = colIndex.pic_contact !== undefined ? cleanDashValue(cells[colIndex.pic_contact], '') : '';
+      prospects.push({
+        id: 'prospect-' + idSlug,
+        name: clientName,
+        email: colIndex.email !== undefined ? cleanDashValue(cells[colIndex.email], '') : '',
+        phone: phone,
+        address: colIndex.address !== undefined ? cleanDashValue(cells[colIndex.address], '') : '',
+        pic_contact: pic || phone,
+        brand_notes: colIndex.brand_notes !== undefined ? cleanDashValue(cells[colIndex.brand_notes], '') : '',
+        operational_details: colIndex.operational_details !== undefined ? cleanDashValue(cells[colIndex.operational_details], 'Calon Klien (Prospect)') : 'Calon Klien (Prospect)',
+        service_scopes: [normalizeClientScope(colIndex.service_scopes !== undefined ? cells[colIndex.service_scopes] : '')],
+        status: 'PROSPECT',
+        payroll_budget: 0,
+        payroll_acc_status: false
+      });
+    }
+    return { prospects: prospects, errors: errors };
+  }
+
+  function validatePlannerFeedback(input) {
+    var body = input && typeof input === 'object' ? input : {};
+    var postId = String(body.postId || body.id || '').trim().slice(0, 120);
+    var email = String(body.email || '').trim().toLowerCase().slice(0, 160);
+    var clientBrand = normalizeClientName(body.clientBrand || body.brand || '');
+    var revisionNote = String(body.revisionNote || body.note || '').trim().slice(0, 1000);
+    if (!postId) return { ok: false, error: 'Postingan kalender tidak ditemukan.' };
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { ok: false, error: 'Masukkan alamat email klien yang valid.' };
+    }
+    if (!clientBrand) return { ok: false, error: 'Nama Klien wajib diisi atau dipilih.' };
+    if (!revisionNote) return { ok: false, error: 'Catatan revisi wajib diisi sebelum menyimpan.' };
+    return {
+      ok: true,
+      normalized: {
+        postId: postId,
+        email: email,
+        clientBrand: clientBrand,
+        revisionNote: revisionNote,
+        updatedAt: new Date().toISOString()
+      }
+    };
+  }
+
+  return {
+    ONE_YEAR_MS: ONE_YEAR_MS,
+    CAL_STATUS_META: CAL_STATUS_META,
+    CLIENT_SCOPES: CLIENT_SCOPES,
+    normEmail: normEmail,
+    cleanDashValue: cleanDashValue,
+    normalizeClientName: normalizeClientName,
+    isNeaBeautyClient: isNeaBeautyClient,
+    isRiskModuleActive: isRiskModuleActive,
+    normalizeClientScope: normalizeClientScope,
+    isClientFeatureEnabled: isClientFeatureEnabled,
+    formatCuratedHeaderHighlights: formatCuratedHeaderHighlights,
+    parseProspectCsvText: parseProspectCsvText,
+    validatePlannerFeedback: validatePlannerFeedback,
+    isSuperAdmin: isSuperAdmin,
+    portalRoleOf: portalRoleOf,
+    isDirectorCalendarBlocked: isDirectorCalendarBlocked,
+    filterByPicEmail: filterByPicEmail,
+    normalizeCalStatus: normalizeCalStatus,
+    calStatusMeta: calStatusMeta,
+    paginateFeed: paginateFeed,
+    resolveDynamicNav: resolveDynamicNav,
+    findExpiredAnnualAssets: findExpiredAnnualAssets,
+    approveAndPurgeAnnualAssets: approveAndPurgeAnnualAssets
+  };
+});

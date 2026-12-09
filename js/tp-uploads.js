@@ -1,7 +1,7 @@
 /* =========================================================
    PORTAL TRANSPARANSI — Unggah Media & Berkas PIC
    Mendukung upload Video, Poster/Foto Desain, Bukti Live/KOL, dan PDF
-   ke endpoint Express /api/uploads serta sinkronisasi metadata ke Firestore.
+   ke Supabase Storage (content-media) / Express /api/uploads & tabel media_assets.
    ========================================================= */
 
 const TP_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
@@ -69,7 +69,7 @@ function tpDetectMimeFromFile(file) {
   if (name.endsWith('.webm')) return 'video/webm'
   if (name.endsWith('.mov')) return 'video/quicktime'
   if (name.endsWith('.pdf')) return 'application/pdf'
-  return ''
+  return `<div class="tp-mat-thumb--none tp-thumb-empty">${ic('Image', 28)}<span>Belum ada media</span></div>`
 }
 
 function tpMediaKind(url, mime) {
@@ -121,14 +121,41 @@ async function tpUploadFileToServer(file) {
     thumb = await tpMakeThumb(file)
   }
 
+  // Prioritaskan unggahan langsung ke Supabase Storage bucket content-media jika client terhubung
+  if (window.SBDB && typeof window.SBDB.hasClient === 'function' && window.SBDB.hasClient() && typeof window.SBDB.uploadMediaToBucket === 'function') {
+    const sbUp = await window.SBDB.uploadMediaToBucket(file, 'uploads')
+    if (sbUp && sbUp.hd_file_url) {
+      return {
+        ok: true,
+        url: sbUp.hd_file_url,
+        hdFileUrl: sbUp.hd_file_url,
+        thumbnailUrl: thumb || sbUp.hd_file_url,
+        storage_path: sbUp.storage_path || '',
+        fileName: file.name,
+        mimeType,
+        size: file.size,
+        durationSec,
+        thumb,
+        createdAt: new Date().toISOString(),
+      }
+    }
+  }
+
   try {
+    const upHeaders = {
+      'Content-Type': mimeType,
+      'X-File-Name': encodeURIComponent(file.name || 'upload'),
+      'X-File-Type': mimeType,
+    }
+    const sbToken = window.SBDB && typeof window.SBDB.getAccessToken === 'function' ? window.SBDB.getAccessToken() : ''
+    if (sbToken) upHeaders.Authorization = 'Bearer ' + sbToken
+    if (typeof TP_SESS !== 'undefined' && TP_SESS) {
+      upHeaders['X-Portal-User'] = String(TP_SESS.email || TP_SESS.id || '')
+      upHeaders['X-Portal-Role'] = String(TP_SESS.rbacRole || TP_SESS.id || '')
+    }
     const res = await fetch('/api/uploads', {
       method: 'POST',
-      headers: {
-        'Content-Type': mimeType,
-        'X-File-Name': encodeURIComponent(file.name || 'upload'),
-        'X-File-Type': mimeType,
-      },
+      headers: upHeaders,
       body: file,
     })
     const data = await res.json().catch(() => ({}))
@@ -138,11 +165,15 @@ async function tpUploadFileToServer(file) {
     return {
       ok: true,
       url: data.url,
+      hdFileUrl: data.hdFileUrl || data.url,
+      thumbnailUrl: thumb || data.thumbnailUrl || data.url,
+      storage_path: data.storagePath || '',
       fileName: data.fileName || file.name,
       mimeType: data.mimeType || mimeType,
       size: data.size || file.size,
       durationSec,
       thumb,
+      createdAt: data.createdAt || new Date().toISOString(),
     }
   } catch {
     return {
@@ -164,10 +195,13 @@ function tpRegisterUploadedRecord({
   if (!uploadRes || !uploadRes.url) return null
   const arr = tpEnsureUploads()
   const roleId = TP_SESS ? TP_SESS.id : 'manajer'
+  const picEmail = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
+  const createdIso = uploadRes.createdAt || new Date().toISOString()
   const rec = {
     id: 'up-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
     owner: roleId,
     ownerRole: roleId,
+    pic_email: picEmail,
     uploaderName: (typeof TP_PREFS !== 'undefined' && TP_PREFS.nama) || tpJobLabel() || roleId,
     brand: brand || (tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0]),
     category: category || TP_UPLOAD_DEFAULT_CAT[roleId] || 'lainnya',
@@ -177,10 +211,15 @@ function tpRegisterUploadedRecord({
     fileSize: Number(uploadRes.size) || 0,
     durationSec: Number(uploadRes.durationSec) || 0,
     mediaUrl: uploadRes.url,
+    thumbnail_url: uploadRes.thumbnailUrl || uploadRes.thumb || uploadRes.url,
+    hd_file_url: uploadRes.hdFileUrl || uploadRes.url,
+    storage_path: uploadRes.storage_path || '',
     notes: String(notes || '').trim().slice(0, 1000),
     targetModule: String(targetModule || '').slice(0, 40),
     targetId: String(targetId || '').slice(0, 128),
-    uploadedAt: typeof tpNowStr === 'function' ? tpNowStr() : new Date().toISOString(),
+    uploadedAt: typeof tpNowStr === 'function' ? tpNowStr() : createdIso,
+    created_at: createdIso,
+    annual_refresh_acc: false,
     isDeleted: false,
   }
   arr.unshift(rec)
@@ -206,14 +245,23 @@ function tpOpenMediaPreview(url, mime, title) {
     <h2 id="tp-ov-title">${safeTitle}</h2>
     <div style="margin-top:.8rem">${body}</div>
     <div class="tp-form-actions" style="margin-top:1rem">
-      <a class="tp-btn tp-btn--ghost" href="${esc(safe)}" download target="_blank" rel="noopener noreferrer">${ic('Download', 18)} Unduh Berkas</a>
-      <button type="button" class="tp-btn tp-btn--primary" data-tp-act="close">Tutup</button>
+      <a class="tp-btn tp-btn--primary" href="${esc(safe)}" download target="_blank" rel="noopener noreferrer">${ic('Download', 18)} Download HD</a>
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Tutup</button>
     </div>`)
+}
+
+function tpRenderDownloadHdBtn(item) {
+  if (!item) return ''
+  const rawHd = item.hd_file_url || item.mediaUrl || (item.material && item.material.url) || ''
+  const safeHd = tpSafeMediaHref(rawHd)
+  if (!safeHd) return ''
+  const fname = item.fileName || item.mediaName || (item.material && item.material.name) || item.title || 'media-hd'
+  return `<a class="tp-ib tp-ib--ok" href="${esc(safeHd)}" download="${esc(fname)}" target="_blank" rel="noopener noreferrer">${ic('Download', 15)}<span>Download HD</span></a>`
 }
 
 function tpRenderMediaChip(item) {
   if (!item) return ''
-  const rawUrl = item.mediaUrl || (item.material && item.material.url) || ''
+  const rawUrl = item.hd_file_url || item.mediaUrl || (item.material && item.material.url) || ''
   const safe = tpSafeMediaHref(rawUrl)
   if (!safe) {
     if (item.file && item.file.name) {
@@ -225,22 +273,23 @@ function tpRenderMediaChip(item) {
   const name = item.mediaName || item.fileName || (item.material && item.material.name) || item.title || 'Media'
   const kind = tpMediaKind(safe, mime)
   const iconName = kind === 'video' ? 'Video' : kind === 'pdf' ? 'FileText' : 'Image'
-  const label = kind === 'video' ? 'Putar Video' : kind === 'pdf' ? 'Buka PDF' : 'Lihat Foto/Poster'
-  return `<button type="button" class="tp-ib tp-ib--ghost" data-tp-act="media-preview" data-url="${esc(safe)}" data-mime="${esc(mime)}" data-title="${esc(name)}">${ic(iconName, 15)}<span>${label}</span></button>`
+  const label = kind === 'video' ? 'Putar Video' : kind === 'pdf' ? 'Buka PDF' : 'Pratinjau'
+  return `<button type="button" class="tp-ib tp-ib--ghost" data-tp-act="media-preview" data-url="${esc(safe)}" data-mime="${esc(mime)}" data-title="${esc(name)}">${ic(iconName, 15)}<span>${label}</span></button>${tpRenderDownloadHdBtn(item)}`
 }
 
 function tpMediaCardThumbHtml(item) {
-  const url = tpSafeMediaHref(item.mediaUrl || '')
+  const hdUrl = tpSafeMediaHref(item.hd_file_url || item.mediaUrl || '')
+  const thumbUrl = tpSafeMediaHref(item.thumbnail_url || (item.material && item.material.thumb) || item.mediaUrl || '')
   const mime = item.mediaType || item.mimeType || ''
-  const kind = tpMediaKind(url, mime)
-  if (url && kind === 'video') {
-    return `<video class="tp-thumb-img" src="${esc(url)}" controls preload="metadata" playsinline></video>`
+  const kind = tpMediaKind(hdUrl || thumbUrl, mime)
+  if (hdUrl && kind === 'video') {
+    return `<video class="tp-thumb-img" src="${esc(hdUrl)}" controls preload="metadata" playsinline></video>`
   }
-  if (url && kind === 'image') {
-    return `<img class="tp-thumb-img" src="${esc(url)}" alt="${esc(item.title || 'Media')}" loading="lazy">`
+  if ((thumbUrl || hdUrl) && kind === 'image') {
+    return `<img class="tp-thumb-img" src="${esc(thumbUrl || hdUrl)}" alt="${esc(item.title || 'Media')}" loading="lazy">`
   }
-  if (url && kind === 'pdf') {
-    return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="tp-mat-thumb--none" style="width:100%;height:100%;text-decoration:none;flex-direction:column;gap:.4rem;color:#0F4C81">
+  if (hdUrl && kind === 'pdf') {
+    return `<a href="${esc(hdUrl)}" target="_blank" rel="noopener noreferrer" class="tp-mat-thumb--none" style="width:100%;height:100%;text-decoration:none;flex-direction:column;gap:.4rem;color:#0F4C81">
       ${ic('FileText', 36)}
       <span style="font-size:.82rem;font-weight:700">Dokumen PDF</span>
     </a>`
@@ -253,14 +302,18 @@ function tpPanelUploads() {
   if (!tpCan('uploads') || tpIsKlien()) {
     return tpEmpty('Menu Unggah Media hanya tersedia untuk tim internal Muda Group.')
   }
-  const uploads = tpEnsureUploads().filter((u) => !u.isDeleted && tpBrandOk(u))
+  const uploads = tpEnsureUploads().filter((u) => !u.isDeleted && !u.purged_at && tpBrandOk(u) && tpMayView(u))
   TP_UI.upCat = TP_UI.upCat || 'ALL'
   TP_UI.upQ = TP_UI.upQ || ''
   const q = TP_UI.upQ.trim().toLowerCase()
   const list = uploads
     .filter((u) => TP_UI.upCat === 'ALL' || u.category === TP_UI.upCat)
     .filter((u) => !q || [u.title, u.fileName, u.brand, u.notes, u.uploaderName].some((x) => String(x || '').toLowerCase().includes(q)))
-    .sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')))
+    .sort((a, b) => String(b.created_at || b.uploadedAt || '').localeCompare(String(a.created_at || a.uploadedAt || '')))
+
+  const feed = window.PortalSchema
+    ? window.PortalSchema.paginateFeed(list, (TP_UI.feedLimits && TP_UI.feedLimits.uploads) || 5)
+    : { visible: list.slice(0, 5), remaining: Math.max(0, list.length - 5), hasMore: list.length > 5 }
 
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
   const roleId = TP_SESS ? TP_SESS.id : 'manajer'
@@ -272,10 +325,10 @@ function tpPanelUploads() {
   const pdfCount = uploads.filter((u) => tpMediaKind(u.mediaUrl, u.mimeType) === 'pdf').length
 
   const catLabel = (c) => (TP_UPLOAD_CATEGORIES.find(([k]) => k === c) || [c, c])[1]
-  const cards = list.map((u) => {
-    const safeUrl = tpSafeMediaHref(u.mediaUrl)
-    const kind = tpMediaKind(safeUrl, u.mimeType)
-    const canDel = !subLocked && (roleId === 'direktur' || roleId === 'manajer' || u.ownerRole === roleId || u.owner === roleId)
+  const cards = feed.visible.map((u) => {
+    const hdUrl = tpSafeMediaHref(u.hd_file_url || u.mediaUrl)
+    const kind = tpMediaKind(hdUrl, u.mimeType)
+    const canDel = !subLocked && ((typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()) || roleId === 'manajer' || u.ownerRole === roleId || u.owner === roleId)
     const thumb = tpMediaCardThumbHtml(u) || `<div class="tp-mat-thumb--none" style="width:100%;height:100%">${ic('FileUp', 32)}</div>`
     const roleLbl = (typeof TP_JOB_LABEL !== 'undefined' && TP_JOB_LABEL[u.ownerRole]) || u.uploaderName || u.ownerRole
     return `
@@ -290,30 +343,34 @@ function tpPanelUploads() {
         <p class="tp-hint" style="margin:0">${esc(u.fileName)} · ${typeof tpBytes === 'function' ? tpBytes(u.fileSize) : u.fileSize + ' B'}${u.durationSec ? ` · ${u.durationSec} dtk` : ''}</p>
         ${u.notes ? `<p class="tp-hint" style="margin:.15rem 0">${esc(u.notes)}</p>` : ''}
         <div class="tp-row-actions" style="margin-top:.35rem">
-          ${safeUrl ? `<button type="button" class="tp-ib tp-ib--view" data-tp-act="media-preview" data-url="${esc(safeUrl)}" data-mime="${esc(u.mimeType)}" data-title="${esc(u.title)}">${ic(kind === 'video' ? 'Play' : kind === 'pdf' ? 'FileText' : 'Eye', 15)}<span>Pratinjau</span></button>` : ''}
-          ${safeUrl ? `<a class="tp-ib tp-ib--ghost" href="${esc(safeUrl)}" download="${esc(u.fileName)}" target="_blank" rel="noopener noreferrer">${ic('Download', 15)}<span>Unduh</span></a>` : ''}
+          ${hdUrl ? `<button type="button" class="tp-ib tp-ib--view" data-tp-act="media-preview" data-url="${esc(hdUrl)}" data-mime="${esc(u.mimeType)}" data-title="${esc(u.title)}">${ic(kind === 'video' ? 'Play' : kind === 'pdf' ? 'FileText' : 'Eye', 15)}<span>Pratinjau</span></button>` : ''}
+          ${hdUrl ? tpRenderDownloadHdBtn(u) : ''}
           ${canDel ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="upload-del" data-id="${esc(u.id)}">${ic('Trash2', 15)}<span>Hapus</span></button>` : ''}
         </div>
       </div>
     </article>`
   }).join('')
 
+  const loadMoreHtml = feed.hasMore
+    ? `<div class="tp-load-more-wrap"><button type="button" class="tp-btn tp-btn--ghost tp-load-more" data-tp-act="feed-more" data-id="uploads">↓ Muat 5 Lainnya (${feed.remaining} tersisa)</button></div>`
+    : ''
+
   const formHtml = subLocked
     ? ''
     : `
     <section class="tp-card" aria-labelledby="up-gal-h" style="margin-bottom:1.2rem">
       <h2 id="up-gal-h" class="tp-h2" style="font-size:1.05rem">Unggah Berkas Media Baru (Video, Poster, Desain, PDF)</h2>
-      <p class="tp-hint">Unggah video konten, poster promosi, foto produk, bukti sesi live/KOL, atau dokumen PDF (maksimal 25 MB per berkas).</p>
+      <p class="tp-hint">Unggah video konten, poster promosi, foto produk, bukti sesi live/KOL, atau dokumen PDF ke bucket Supabase <code>content-media</code> (maksimal 25 MB per berkas).</p>
       <form data-tp-form="portal-upload" style="display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:.85rem">
         <label style="grid-column:1/-1">Judul / keterangan berkas <span class="tp-req">(wajib)</span>
-          <input name="title" class="tp-input" required maxlength="160" placeholder="Contoh: Poster Promo Payday Neabeauty / Video Reels Demo Produk">
+          <input name="title" class="tp-input" required maxlength="160" placeholder="Contoh: Poster Promo Payday Nea Beauty / Video Reels Demo Produk">
         </label>
         <label>Kategori media
           <select name="category" class="tp-input">
             ${TP_UPLOAD_CATEGORIES.map(([k, l]) => `<option value="${esc(k)}" ${k === defCat ? 'selected' : ''}>${esc(l)}</option>`).join('')}
           </select>
         </label>
-        <label>Brand
+        <label>Klien
           <select name="brand" class="tp-input">
             ${TP_BRANDS.map((b) => `<option value="${esc(b)}" ${b === defBrand ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>
@@ -336,7 +393,7 @@ function tpPanelUploads() {
   <div class="tp-head">
     <div>
       <h2 class="tp-h2">Unggah Media &amp; Berkas PIC</h2>
-      <p class="tp-sub">Pusat unggahan video, foto poster, aset desain, bukti kampanye live/KOL, dan dokumen PDF lintas divisi.</p>
+      <p class="tp-sub">Pratinjau thumbnail ringan dengan unduhan file resolusi penuh (Download HD) dari penyimpanan terpusat.</p>
     </div>
   </div>
   ${formHtml}
@@ -357,7 +414,7 @@ function tpPanelUploads() {
       <input id="tp-search-up" type="search" class="tp-input" data-tp-search="upQ" value="${esc(TP_UI.upQ)}" placeholder="Cari judul, berkas, atau catatan..." autocomplete="off">
     </label>
   </div>
-  ${list.length ? `<div class="tp-grid">${cards}</div>` : tpEmpty('Belum ada berkas media pada filter ini. Unggah video, poster, foto, atau PDF melalui formulir di atas.')}`
+  ${list.length ? `<div class="tp-grid">${cards}</div>${loadMoreHtml}` : tpEmpty('Belum ada berkas media pada filter ini. Unggah video, poster, foto, atau PDF melalui formulir di atas.')}`
 }
 
 async function tpPortalUploadSubmit(form) {
@@ -385,6 +442,8 @@ async function tpPortalUploadSubmit(form) {
       TP.designAssets.unshift({
         id: 'ds-' + Date.now().toString(36),
         owner: 'pic_desain',
+        pic_email: rec.pic_email,
+        created_at: rec.created_at,
         date: typeof tpTodayWib === 'function' ? tpTodayWib() : tpIso(new Date()),
         brand,
         type: category === 'poster' ? 'Poster' : 'Post Feed',
@@ -399,6 +458,8 @@ async function tpPortalUploadSubmit(form) {
         picNote: notes || 'Diunggah via Galeri Media PIC.',
         clientFeedback: '',
         mediaUrl: up.url,
+        thumbnail_url: up.thumbnailUrl || up.thumb || up.url,
+        hd_file_url: up.hdFileUrl || up.url,
         mediaName: up.fileName,
         mediaType: up.mimeType,
         mediaSize: up.size,
@@ -439,6 +500,8 @@ async function tpDesignAssetSubmit(form) {
     const item = {
       id: 'ds-' + Date.now().toString(36),
       owner: 'pic_desain',
+      pic_email: typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : '',
+      created_at: up.createdAt || new Date().toISOString(),
       date,
       brand,
       type,
@@ -453,6 +516,8 @@ async function tpDesignAssetSubmit(form) {
       picNote: notes,
       clientFeedback: '',
       mediaUrl: up.url,
+      thumbnail_url: up.thumbnailUrl || up.thumb || up.url,
+      hd_file_url: up.hdFileUrl || up.url,
       mediaName: up.fileName,
       mediaType: up.mimeType,
       mediaSize: up.size,
@@ -519,6 +584,9 @@ if (typeof TP_ACTS !== 'undefined') {
       }
       tpConfirm('Hapus berkas media ini?', `Media <strong>"${esc(it.title)}"</strong> akan dihapus dari galeri portal.`, 'Ya, hapus', () => {
         it.isDeleted = true
+        if (window.SBDB && typeof window.SBDB.deleteContentMedia === 'function') {
+          window.SBDB.deleteContentMedia([it]).catch(() => {})
+        }
         tpLog('PIC', 'HAPUS MEDIA', `Menghapus media "${it.title}" (${tpJobLabel()}).`)
         tpSave()
         tpRefresh()

@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const PortalSchema = require('../js/portal-schema.js');
+
+test('role classification and director calendar restriction', () => {
+  const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const pic = { id: 'konten', rbacRole: 'PIC', email: 'samudra@konten.id' };
+  const client = { id: 'klien', rbacRole: 'Client', email: 'klien.alto@demo.test', brand: 'Alto' };
+
+  assert.equal(PortalSchema.isSuperAdmin(director), true);
+  assert.equal(PortalSchema.portalRoleOf(director), 'SUPER_ADMIN');
+  assert.equal(PortalSchema.isDirectorCalendarBlocked(director), true);
+
+  assert.equal(PortalSchema.isSuperAdmin(pic), false);
+  assert.equal(PortalSchema.portalRoleOf(pic), 'PIC');
+  assert.equal(PortalSchema.isDirectorCalendarBlocked(pic), false);
+
+  assert.equal(PortalSchema.isSuperAdmin(client), false);
+  assert.equal(PortalSchema.portalRoleOf(client), 'Client');
+  assert.equal(PortalSchema.isDirectorCalendarBlocked(client), false);
+});
+
+test('filterByPicEmail enforces strict PIC isolation, Client brand filter, universal calendar, and SUPER_ADMIN bypass', () => {
+  const records = [
+    { id: 'r1', brand: 'Alto', pic_email: 'samudra@konten.id', owner: 'konten' },
+    { id: 'r2', brand: 'Alto', pic_email: 'other@desain.id', owner: 'desain' },
+    { id: 'r3', brand: 'Bima', pic_email: 'samudra@konten.id', owner: 'konten' },
+    { id: 'r4', brand: 'Bima', owner: 'video' }
+  ];
+
+  const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const pic = { id: 'konten', rbacRole: 'PIC', email: 'SAMUDRA@konten.id' };
+  const client = { id: 'klien', rbacRole: 'Client', email: 'klien.alto@demo.test', brand: 'Alto' };
+
+  assert.deepEqual(
+    PortalSchema.filterByPicEmail(records, director).map((r) => r.id),
+    ['r1', 'r2', 'r3', 'r4']
+  );
+
+  assert.deepEqual(
+    PortalSchema.filterByPicEmail(records, pic).map((r) => r.id),
+    ['r1', 'r3']
+  );
+
+  assert.deepEqual(
+    PortalSchema.filterByPicEmail(records, pic, { universalCalendar: true }).map((r) => r.id),
+    ['r1', 'r2', 'r3', 'r4']
+  );
+
+  assert.deepEqual(
+    PortalSchema.filterByPicEmail(records, client).map((r) => r.id),
+    ['r1', 'r2']
+  );
+
+  assert.deepEqual(
+    PortalSchema.filterByPicEmail(records, client, { universalCalendar: true }).map((r) => r.id),
+    ['r1', 'r2']
+  );
+});
+
+test('normalizeCalStatus and calStatusMeta map GREEN, YELLOW, RED and overdue state', () => {
+  assert.equal(PortalSchema.normalizeCalStatus('tayang'), 'GREEN');
+  assert.equal(PortalSchema.normalizeCalStatus('Completed'), 'GREEN');
+  assert.equal(PortalSchema.calStatusMeta('GREEN').color, '#10B981');
+
+  assert.equal(PortalSchema.normalizeCalStatus('tertunda'), 'YELLOW');
+  assert.equal(PortalSchema.normalizeCalStatus('draft'), 'YELLOW');
+  assert.equal(PortalSchema.calStatusMeta('YELLOW').color, '#F59E0B');
+
+  assert.equal(PortalSchema.normalizeCalStatus('dibatalkan'), 'RED');
+  assert.equal(PortalSchema.normalizeCalStatus('Cancelled'), 'RED');
+  assert.equal(PortalSchema.calStatusMeta('RED').color, '#EF4444');
+
+  const overdueMeta = PortalSchema.calStatusMeta({ status: 'YELLOW', date: '2025-01-01' }, '2026-12-09');
+  assert.equal(overdueMeta.code, 'YELLOW');
+  assert.equal(overdueMeta.color, '#F59E0B');
+  assert.match(overdueMeta.label, /Overdue/i);
+});
+
+test('paginateFeed caps initial render at 5 items and advances in batches', () => {
+  const items = Array.from({ length: 12 }, (_, idx) => ({ id: `item-${idx + 1}` }));
+
+  const page1 = PortalSchema.paginateFeed(items, 5);
+  assert.equal(page1.visible.length, 5);
+  assert.equal(page1.remaining, 7);
+  assert.equal(page1.hasMore, true);
+
+  const page2 = PortalSchema.paginateFeed(items, 10);
+  assert.equal(page2.visible.length, 10);
+  assert.equal(page2.remaining, 2);
+  assert.equal(page2.hasMore, true);
+
+  const page3 = PortalSchema.paginateFeed(items, 15);
+  assert.equal(page3.visible.length, 12);
+  assert.equal(page3.remaining, 0);
+  assert.equal(page3.hasMore, false);
+});
+
+test('resolveDynamicNav respects customSubmenus, navOverrides, navOrder, allowed_submenus, and keeps admin for SUPER_ADMIN', () => {
+  const baseIds = ['home', 'konten', 'kalender', 'uploads', 'pengaturan'];
+  const systemConfigs = {
+    customSubmenus: [
+      { id: 'custom-sop', label: 'SOP', enabled: true, roles: ['PIC'] },
+      { id: 'custom-off', label: 'Off', enabled: false, roles: ['PIC'] }
+    ],
+    navOverrides: {
+      uploads: { visible: false },
+      konten: { hidden: true }
+    },
+    navOrder: ['kalender', 'custom-sop', 'home', 'pengaturan']
+  };
+
+  const picSess = { id: 'konten', rbacRole: 'PIC', email: 'samudra@konten.id' };
+  const picUser = { allowed_submenus: ['kalender', 'custom-sop'] };
+  assert.deepEqual(
+    PortalSchema.resolveDynamicNav(baseIds, systemConfigs, picUser, picSess),
+    ['kalender', 'custom-sop', 'home', 'pengaturan']
+  );
+
+  const dirSess = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const dirNav = PortalSchema.resolveDynamicNav(baseIds, systemConfigs, null, dirSess);
+  assert.ok(dirNav.includes('admin'));
+  assert.ok(!dirNav.includes('uploads'));
+});
+
+test('findExpiredAnnualAssets and approveAndPurgeAnnualAssets enforce 1-year retention and Director approval', () => {
+  const nowMs = Date.parse('2026-12-09T00:00:00.000Z');
+  const assets = [
+    { id: 'old-1', created_at: '2025-01-10T08:00:00.000Z', file_name: 'archive-2025.mp4' },
+    { id: 'old-2', created_at: '2025-11-01T00:00:00.000Z', file_name: 'archive-nov.png' },
+    { id: 'fresh-1', created_at: '2026-10-01T00:00:00.000Z', file_name: 'recent.png' },
+    { id: 'already-purged', created_at: '2024-01-01T00:00:00.000Z', purged_at: '2026-01-01T00:00:00.000Z' }
+  ];
+
+  const expired = PortalSchema.findExpiredAnnualAssets(assets, nowMs);
+  assert.deepEqual(expired.map((a) => a.id), ['old-1', 'old-2']);
+
+  const res = PortalSchema.approveAndPurgeAnnualAssets(assets, ['old-1'], 'ariqoh@direktur.id', '2026-12-09T00:00:00.000Z');
+  assert.equal(res.purged.length, 1);
+  assert.equal(res.purged[0].id, 'old-1');
+  assert.equal(res.purged[0].annual_refresh_acc, true);
+  assert.equal(res.purged[0].annual_refresh_acc_by, 'ariqoh@direktur.id');
+  assert.deepEqual(res.remaining.map((a) => a.id), ['old-2', 'fresh-1', 'already-purged']);
+});
+
+test('cleanDashValue, normalizeClientName, and isRiskModuleActive enforce Nea Beauty exclusivity and clean placeholders', () => {
+  assert.equal(PortalSchema.cleanDashValue('-', 'Belum ada'), 'Belum ada');
+  assert.equal(PortalSchema.cleanDashValue('—', ''), '');
+  assert.equal(PortalSchema.cleanDashValue('  Alto  ', ''), 'Alto');
+
+  assert.equal(PortalSchema.normalizeClientName('Neabeauty'), 'Nea Beauty');
+  assert.equal(PortalSchema.isNeaBeautyClient('Nea Beauty'), true);
+  assert.equal(PortalSchema.isNeaBeautyClient('Alto'), false);
+
+  const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const clientAlto = { id: 'klien', rbacRole: 'Client', brand: 'Alto' };
+  const clientNea = { id: 'klien', rbacRole: 'Client', brand: 'Neabeauty' };
+
+  assert.equal(PortalSchema.isRiskModuleActive(director, 'Alto'), false);
+  assert.equal(PortalSchema.isRiskModuleActive(director, 'Nea Beauty'), true);
+  assert.equal(PortalSchema.isRiskModuleActive(director, 'ALL'), true);
+  assert.equal(PortalSchema.isRiskModuleActive(clientAlto, 'Alto'), false);
+  assert.equal(PortalSchema.isRiskModuleActive(clientNea, 'Neabeauty'), true);
+});
+
+test('normalizeClientScope, isClientFeatureEnabled, formatCuratedHeaderHighlights, parseProspectCsvText, and validatePlannerFeedback', () => {
+  assert.equal(PortalSchema.normalizeClientScope(['Konten Saja']), 'Konten Saja');
+  assert.equal(PortalSchema.isClientFeatureEnabled('Konten Saja', 'konten'), true);
+  assert.equal(PortalSchema.isClientFeatureEnabled('Konten Saja', 'live'), false);
+  assert.equal(PortalSchema.isClientFeatureEnabled('Integrasi Penuh', 'kol'), true);
+
+  const curated = PortalSchema.formatCuratedHeaderHighlights(
+    { full_name: 'Ariqoh Pratama', employee_id: 'DIR-001', avatar_url: '/uploads/ava.png', bio: 'Rahasia bio tidak tampil di header', email: 'ariqoh@direktur.id' },
+    { id: 'direktur', rbacRole: 'SUPER_ADMIN' }
+  );
+  assert.equal(curated.name, 'Ariqoh Pratama');
+  assert.equal(curated.avatarUrl, '/uploads/ava.png');
+  assert.equal(curated.roleOrNik, 'Direktur Utama · NIK DIR-001');
+  assert.equal(Object.prototype.hasOwnProperty.call(curated, 'bio'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(curated, 'email'), false);
+
+  const csvRes = PortalSchema.parseProspectCsvText('name,email,phone,service_scopes\nKlien Baru,hi@baru.id,08123,KOL Saja\n');
+  assert.equal(csvRes.errors.length, 0);
+  assert.equal(csvRes.prospects.length, 1);
+  assert.equal(csvRes.prospects[0].status, 'PROSPECT');
+  assert.deepEqual(csvRes.prospects[0].service_scopes, ['KOL Saja']);
+
+  const badFb = PortalSchema.validatePlannerFeedback({ postId: 'sp1', email: 'invalid', clientBrand: 'Nea Beauty', revisionNote: 'Ok' });
+  assert.equal(badFb.ok, false);
+  const goodFb = PortalSchema.validatePlannerFeedback({ postId: 'sp1', email: 'client@nea.id', clientBrand: 'Neabeauty', revisionNote: 'Ganti CTA' });
+  assert.equal(goodFb.ok, true);
+  assert.equal(goodFb.normalized.clientBrand, 'Nea Beauty');
+});
+

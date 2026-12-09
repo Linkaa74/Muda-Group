@@ -5,12 +5,92 @@ const express = require('express');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
 
+const { createClient } = require('@supabase/supabase-js');
+const PortalSchema = require('./js/portal-schema.js');
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const MODEL_ID = 'gemini-4-hydrogen';
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
+const DATA_DIR = path.resolve(__dirname, '.data');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function getSupabaseUrl() {
+  const raw = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://xgvdmiirghasqkpbvwmk.supabase.co').trim();
+  try {
+    const parsed = new URL(raw);
+    return parsed.origin;
+  } catch {
+    return raw.replace(/\/(rest|auth|storage|realtime)\/v1\/?.*$/i, '').replace(/\/+$/, '') || 'https://xgvdmiirghasqkpbvwmk.supabase.co';
+  }
+}
+
+function getSupabaseAnonKey() {
+  return String(
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+}
+
+function isSupabaseConfigured() {
+  const k = getSupabaseAnonKey();
+  return Boolean(k && !k.includes('TEMPEL_') && k.length > 20);
+}
+
+function getServerSupabase(accessToken) {
+  if (!isSupabaseConfigured()) return null;
+  const opts = accessToken
+    ? { global: { headers: { Authorization: `Bearer ${accessToken}` } }, auth: { persistSession: false } }
+    : { auth: { persistSession: false } };
+  return createClient(getSupabaseUrl(), getSupabaseAnonKey(), opts);
+}
+
+function getServiceRoleSupabase() {
+  const srvKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!srvKey) return null;
+  return createClient(getSupabaseUrl(), srvKey, { auth: { persistSession: false } });
+}
+
+async function authorizePortalMutation(req, { requireAdmin = false } = {}) {
+  const authHdr = String(req.headers.authorization || '');
+  const bearer = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+  if (bearer && isSupabaseConfigured()) {
+    try {
+      const sb = getServerSupabase(bearer);
+      const userRes = await sb.auth.getUser(bearer);
+      const email = String((userRes && userRes.data && userRes.data.user && userRes.data.user.email) || '').toLowerCase();
+      if (!email) return { ok: false, status: 401, error: 'Sesi Supabase tidak valid.' };
+      const roleRes = await sb.from('app_users').select('role, portal_role_id, active').ilike('email', email).maybeSingle();
+      const row = roleRes && roleRes.data;
+      if (row && row.active === false) return { ok: false, status: 403, error: 'Akun dinonaktifkan.' };
+      const role = row ? String(row.role || '') : 'PIC';
+      if (role === 'Client') return { ok: false, status: 403, error: 'Klien tidak memiliki izin operasi ini.' };
+      if (requireAdmin && role !== 'SUPER_ADMIN') {
+        return { ok: false, status: 403, error: 'Penghapusan memerlukan otorisasi Direktur.' };
+      }
+      return { ok: true, email, role };
+    } catch {
+      return { ok: false, status: 401, error: 'Verifikasi token Supabase gagal.' };
+    }
+  }
+
+  const portalUser = String(req.headers['x-portal-user'] || '').trim();
+  const portalRole = String(req.headers['x-portal-role'] || '').trim().toLowerCase();
+  if (!portalUser || !portalRole) {
+    return { ok: false, status: 401, error: 'Autentikasi portal diperlukan.' };
+  }
+  if (portalRole === 'klien' || portalRole === 'client') {
+    return { ok: false, status: 403, error: 'Klien tidak diperbolehkan mengunggah atau menghapus berkas.' };
+  }
+  if (requireAdmin && !['direktur', 'super_admin', 'manajer'].includes(portalRole)) {
+    return { ok: false, status: 403, error: 'Penghapusan berkas memerlukan akses Direktur atau Manajer.' };
+  }
+  return { ok: true, email: portalUser, role: portalRole };
+}
 
 const ALLOWED_UPLOAD_MIMES = {
   'image/jpeg': '.jpg',
@@ -42,14 +122,108 @@ app.use('/uploads', express.static(UPLOADS_DIR, {
   },
 }));
 
+app.get('/vendor/supabase-js.js', (req, res) => {
+  const umdPath = path.join(__dirname, 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js');
+  if (!fs.existsSync(umdPath)) {
+    return res.status(404).type('application/javascript').send('/* supabase-js UMD bundle unavailable */');
+  }
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.sendFile(umdPath);
+});
+
+app.get('/api/supabase-config', (req, res) => {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey() || '<TEMPEL_PUBLISHABLE_ANON_KEY_DISINI>';
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    url,
+    anonKey,
+    bucket: 'content-media',
+    configured: isSupabaseConfigured(),
+  });
+});
+
+app.get('/api/health', async (req, res) => {
+  const configured = isSupabaseConfigured();
+  const url = getSupabaseUrl();
+  let reachable = false;
+  let schemaReady = false;
+  const missingTables = [];
+  const columnMismatches = [];
+  let dbMessage = configured ? 'Menguji koneksi...' : 'Mode penyimpanan lokal aktif (SUPABASE_ANON_KEY belum diisi).';
+
+  if (configured) {
+    try {
+      const sb = getServiceRoleSupabase() || getServerSupabase();
+      const checks = [
+        { table: 'app_users', cols: 'email' },
+        { table: 'clients', cols: 'id' },
+        { table: 'system_configs', cols: 'key,value' },
+        { table: 'content_calendar', cols: 'id' },
+        { table: 'media_assets', cols: 'id' },
+        { table: 'portal_records', cols: 'id' },
+        { table: 'contact_inquiries', cols: 'id' },
+      ];
+      const results = await Promise.race([
+        Promise.all(checks.map((c) => sb.from(c.table).select(c.cols).limit(1).then((r) => ({ ...c, r })))),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+      ]);
+      reachable = true;
+      results.forEach(({ table, cols, r }) => {
+        if (!r || !r.error) return;
+        const code = String(r.error.code || '');
+        const msg = String(r.error.message || '');
+        if (code === 'PGRST205' || /could not find the table/i.test(msg)) {
+          missingTables.push(table);
+        } else if (code === '42703' || /column .* does not exist/i.test(msg)) {
+          columnMismatches.push(`${table} (${cols})`);
+        }
+      });
+      schemaReady = missingTables.length === 0 && columnMismatches.length === 0;
+      if (schemaReady) {
+        dbMessage = 'Terhubung ke Supabase PostgreSQL & seluruh 7 tabel skema SQL siap.';
+      } else {
+        const parts = [];
+        if (missingTables.length) parts.push(`tabel belum dibuat: ${missingTables.join(', ')}`);
+        if (columnMismatches.length) parts.push(`kolom perlu diperbarui: ${columnMismatches.join(', ')}`);
+        dbMessage = `Terhubung ke Supabase, namun skema SQL perlu dijalankan/diperbarui (${parts.join('; ')}).`;
+      }
+    } catch (err) {
+      dbMessage = `Gagal menjangkau Supabase: ${(err && err.message) || 'network error'}`;
+    }
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    ok: true,
+    supabase: {
+      url,
+      bucket: 'content-media',
+      configured,
+      reachable,
+      schemaReady,
+      missingTables,
+      columnMismatches,
+      message: dbMessage,
+    },
+    uploadsDirReady: fs.existsSync(UPLOADS_DIR),
+    aiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.post(
   '/api/uploads',
   express.raw({
     type: ['image/*', 'video/*', 'application/pdf', 'application/octet-stream'],
     limit: '25mb',
   }),
-  (req, res) => {
+  async (req, res) => {
     try {
+      const auth = await authorizePortalMutation(req, { requireAdmin: false });
+      if (!auth.ok) {
+        return res.status(auth.status).json({ error: auth.error });
+      }
       const buf = req.body;
       if (!Buffer.isBuffer(buf) || buf.length === 0) {
         return res.status(400).json({ error: 'Berkas kosong atau tidak terbaca.' });
@@ -80,16 +254,23 @@ app.post(
 
       const ext = ALLOWED_UPLOAD_MIMES[mimeType];
       const storedName = `up-${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${ext}`;
-      const targetPath = path.join(UPLOADS_DIR, storedName);
+      const targetPath = path.resolve(UPLOADS_DIR, storedName);
+      if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Lokasi penyimpanan tidak valid.' });
+      }
       fs.writeFileSync(targetPath, buf);
 
+      const url = `/uploads/${storedName}`;
       return res.status(201).json({
         ok: true,
         id: storedName,
-        url: `/uploads/${storedName}`,
+        url,
+        hdFileUrl: url,
+        thumbnailUrl: mimeType.startsWith('image/') ? url : '',
         fileName: safeName,
         mimeType,
         size: buf.length,
+        createdAt: new Date().toISOString(),
       });
     } catch (err) {
       console.warn('[Upload]', err && err.message);
@@ -97,6 +278,31 @@ app.post(
     }
   }
 );
+
+app.delete('/api/uploads/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: true });
+    if (!auth.ok) {
+      return res.status(auth.status).json({ error: auth.error });
+    }
+    const rawId = String(req.params.id || '');
+    const safeId = path.basename(rawId);
+    if (!/^up-[a-z0-9\-]+\.[a-z0-9]+$/i.test(safeId)) {
+      return res.status(400).json({ error: 'ID berkas tidak valid.' });
+    }
+    const targetPath = path.resolve(UPLOADS_DIR, safeId);
+    if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+      return res.status(400).json({ error: 'Lokasi berkas tidak valid.' });
+    }
+    if (fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+    return res.json({ ok: true, id: safeId });
+  } catch (err) {
+    console.warn('[Upload Delete]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus berkas dari penyimpanan.' });
+  }
+});
 
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.too.large') {
@@ -106,6 +312,120 @@ app.use((err, req, res, next) => {
 });
 
 app.use(express.json({ limit: '1mb' }));
+
+app.post('/api/inquiries', async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const name = String(body.name || '').trim().slice(0, 120);
+    const email = String(body.email || '').trim().slice(0, 160);
+    const service = String(body.service || '').trim().slice(0, 120);
+    const message = String(body.message || '').trim().slice(0, 2000);
+    if (!name || !email || !message) {
+      return res.status(400).json({ error: 'Nama, email, dan pesan wajib diisi.' });
+    }
+    const record = { id: `inq-${Date.now().toString(36)}`, name, email, service, message, created_at: new Date().toISOString() };
+    let mode = 'backend-file';
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const ins = await sb.from('contact_inquiries').insert({ name, email, service, message });
+      if (!ins.error) mode = 'supabase';
+    }
+    const inqPath = path.resolve(DATA_DIR, 'inquiries.json');
+    if (inqPath.startsWith(DATA_DIR + path.sep)) {
+      let existing = [];
+      try { existing = JSON.parse(fs.readFileSync(inqPath, 'utf8')); } catch { existing = []; }
+      if (!Array.isArray(existing)) existing = [];
+      existing.unshift(record);
+      fs.writeFileSync(inqPath, JSON.stringify(existing.slice(0, 200), null, 2));
+    }
+    return res.status(201).json({ ok: true, id: record.id, mode });
+  } catch (err) {
+    console.warn('[Inquiry]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan pertanyaan kontak.' });
+  }
+});
+
+app.get('/api/planner-feedback', async (req, res) => {
+  try {
+    const fbPath = path.resolve(DATA_DIR, 'planner-feedback.json');
+    let list = [];
+    if (fbPath.startsWith(DATA_DIR + path.sep) && fs.existsSync(fbPath)) {
+      try { list = JSON.parse(fs.readFileSync(fbPath, 'utf8')); } catch { list = []; }
+    }
+    if (!Array.isArray(list)) list = [];
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb
+        .from('content_calendar')
+        .select('id, brand, client_feedback_email, client_feedback_brand, client_revision_note, client_feedback_at')
+        .not('client_revision_note', 'is', null)
+        .limit(200);
+      if (!r.error && Array.isArray(r.data)) {
+        const byId = new Map(list.map((x) => [x.postId, x]));
+        r.data.forEach((row) => {
+          if (row && row.id && row.client_revision_note) {
+            byId.set(row.id, {
+              postId: row.id,
+              email: row.client_feedback_email || '',
+              clientBrand: row.client_feedback_brand || row.brand || '',
+              revisionNote: row.client_revision_note || '',
+              updatedAt: row.client_feedback_at || new Date().toISOString(),
+            });
+          }
+        });
+        list = [...byId.values()];
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: list });
+  } catch (err) {
+    console.warn('[Planner Feedback GET]', err && err.message);
+    return res.status(500).json({ error: 'Gagal memuat catatan revisi klien.' });
+  }
+});
+
+app.post('/api/planner-feedback', async (req, res) => {
+  try {
+    const val = PortalSchema.validatePlannerFeedback(req.body);
+    if (!val.ok) return res.status(400).json({ error: val.error });
+    const rec = val.normalized;
+    let mode = 'backend-file';
+
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const up = await sb
+        .from('content_calendar')
+        .update({
+          client_feedback_email: rec.email,
+          client_feedback_brand: rec.clientBrand,
+          client_revision_note: rec.revisionNote,
+          client_feedback_at: rec.updatedAt,
+          updated_at: rec.updatedAt,
+        })
+        .eq('id', rec.postId)
+        .select('id');
+      if (!up.error && Array.isArray(up.data) && up.data.length) {
+        mode = 'supabase';
+      }
+    }
+
+    const fbPath = path.resolve(DATA_DIR, 'planner-feedback.json');
+    if (fbPath.startsWith(DATA_DIR + path.sep)) {
+      let existing = [];
+      try { existing = JSON.parse(fs.readFileSync(fbPath, 'utf8')); } catch { existing = []; }
+      if (!Array.isArray(existing)) existing = [];
+      const idx = existing.findIndex((x) => x && x.postId === rec.postId);
+      if (idx >= 0) existing[idx] = rec;
+      else existing.unshift(rec);
+      fs.writeFileSync(fbPath, JSON.stringify(existing.slice(0, 500), null, 2));
+    }
+
+    return res.status(200).json({ ok: true, mode, record: rec });
+  } catch (err) {
+    console.warn('[Planner Feedback POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan catatan revisi klien.' });
+  }
+});
 
 let aiClientPromise = null;
 let cachedApiKey = '';
@@ -190,7 +510,7 @@ Informasi resmi Muda Group:
 - Anak perusahaan & ekosistem:
   - UPSociety (#/upsociety): spesialis media sosial untuk UMKM, korporasi, dan kreator. Tersedia Gratis Trial 1 bulan pertama (tanpa syarat) dan paket flat bulanan.
   - Econ (http://miduconnect.rf.gd/), Beerdy (http://beerdy.my.id/), dan Alto Indonesia Official Store Shopee (https://shopee.co.id/altoofficialstore).
-- Portofolio: Milkypedia, Neabeauty, Trily, Intowncell, Kominfo, dan Alto.
+- Portofolio: Milkypedia, Nea Beauty, Trily, Intowncell, Kominfo, dan Alto.
 - Daftar Akun Klien (#/daftar): formulir pendaftaran khusus untuk akun klien baru (pendaftaran PIC/Pimpinan tidak dibuka untuk umum; akun PIC dikelola internal oleh Direktur).
 - Portal & Pilih Peran (#/peran): halaman pemilihan anak perusahaan (UPSociety, Econ, Beerdy) serta pilihan peran untuk masuk ke dashboard Klien atau login PIC/Pimpinan (#/masuk/pic).
 - Kontak resmi: Email hallomuda@gmail.com, WhatsApp/Telepon 088991783835 (tersedia tombol Chat WhatsApp & Scan QR di halaman kontak), atau Formulir Klien di #kontak (respons dalam 1x24 jam kerja).
@@ -443,7 +763,7 @@ function drawPdfTable(doc, head, rows) {
   (Array.isArray(rows) ? rows : []).slice(0, 120).forEach((row, rIdx) => {
     const cells = Array.isArray(row) ? row : [];
     const heights = cols.map((_, i) => {
-      const txt = safePdfTxt(cells[i] ?? '-', 180);
+      const txt = safePdfTxt(cells[i] ?? '', 180);
       return doc.font('Helvetica').fontSize(7.5).heightOfString(txt, { width: Math.max(20, colWidths[i] - 8) });
     });
     const rowH = Math.max(18, Math.min(84, Math.max(...heights) + 8));
@@ -458,7 +778,7 @@ function drawPdfTable(doc, head, rows) {
     doc.strokeColor('#E2E8F0').lineWidth(0.5).rect(x0, ry, pageW, rowH).stroke();
     let cx = x0;
     cols.forEach((_, i) => {
-      const txt = safePdfTxt(cells[i] ?? '-', 180);
+      const txt = safePdfTxt(cells[i] ?? '', 180);
       doc.fillColor('#0F172A').font('Helvetica').fontSize(7.5).text(txt, cx + 4, ry + 4, {
         width: Math.max(18, colWidths[i] - 8),
         height: rowH - 6,
@@ -560,10 +880,10 @@ app.post('/api/report-pdf', (req, res) => {
       doc.moveDown(0.6);
 
       drawPdfTable(doc, ['Keterangan', 'Rincian'], [
-        ['Unit / Pelapor', safePdfTxt(body.from || '-', 120)],
-        ['Ditujukan Kepada', safePdfTxt(body.recipient || '-', 120)],
-        ['Periode Data', safePdfTxt(body.period || '-', 120)],
-        ['Cakupan Seksi', safePdfTxt(body.scopeCount || '-', 80)],
+        ['Unit / Pelapor', safePdfTxt(body.from || '', 120)],
+        ['Ditujukan Kepada', safePdfTxt(body.recipient || '', 120)],
+        ['Periode Data', safePdfTxt(body.period || '', 120)],
+        ['Cakupan Seksi', safePdfTxt(body.scopeCount || '', 80)],
       ]);
 
       if (body.summaryText) {
