@@ -306,7 +306,7 @@ function analyzePortofolio(rows, st) {
   const f = series[0]
   const l = series[series.length - 1]
   const two = series.length > 1
-  const kpi = (k) => ({ total: pSum(series, k), first: f[k], last: l[k], pct: two ? pPct(l[k], f[k]) : null })
+  const kpi = (k) => ({ total: pSum(series, k), first: f ? f[k] : 0, last: l ? l[k] : 0, pct: two && f && l ? pPct(l[k], f[k]) : null })
   const totalViews = pSum(inWin, 'views')
   const table = [...groupBy(inWin, (r) => r.brand)].map(([name, g]) => {
     const byPp = groupBy(g, (r) => r.period)

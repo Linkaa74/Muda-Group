@@ -28,20 +28,27 @@ function heroSection() {
       </li>`
   }).join('')
   const groupHtml = `${renderLogoItems(false)}${renderLogoItems(true)}`
+  const fc = typeof mgFrontConfig === 'function' ? mgFrontConfig() : {
+    heroKicker: 'Agensi Pemasaran Digital & Teknologi',
+    heroHeadline: 'Klien yang Kuat Dibangun dengan Strategi Terukur',
+    heroSubtitle: 'Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.',
+    ctaPrimary: 'Mulai Booking Jasa',
+    ctaSecondary: 'Lihat Portofolio',
+  }
   return `
   <section id="beranda" class="hero-surface overflow-hidden text-white">
     <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-6 pt-10 sm:pt-14 lg:grid-cols-12 lg:gap-10 lg:pt-16">
       <div class="hero-in flex flex-col justify-center pb-2 lg:col-span-6 lg:self-center lg:pb-16">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">Agensi Pemasaran Digital &amp; Teknologi</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">${esc(fc.heroKicker)}</p>
         <h1 class="mt-4 font-display text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.35rem]">
-          Klien yang Kuat Dibangun dengan Strategi Terukur
+          ${esc(fc.heroHeadline)}
         </h1>
         <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.
+          ${esc(fc.heroSubtitle)}
         </p>
         <div class="mt-7 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
-          ${heroPrimaryBtn('#kontak', 'Mulai Booking Jasa')}
-          <a href="#portofolio" class="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50 hover:bg-white/10">Lihat Portofolio ${ic('ArrowRight', 16)}</a>
+          ${heroPrimaryBtn('#kontak', fc.ctaPrimary || 'Mulai Booking Jasa')}
+          <a href="#portofolio" class="inline-flex min-h-[46px] items-center gap-2 whitespace-nowrap rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50 hover:bg-white/10">${esc(fc.ctaSecondary || 'Lihat Portofolio')} ${ic('ArrowRight', 16)}</a>
         </div>
       </div>
       <div class="hero-in-delay relative flex items-end justify-center lg:col-span-6">
@@ -94,18 +101,22 @@ function reviewGrid() {
 }
 
 function aboutSection() {
-  const subCards = subsidiaries.map((s) => {
-    const isUps = s.name === 'Upsociety'
+  const fc = typeof mgFrontConfig === 'function' ? mgFrontConfig() : { aboutTitle: 'Tentang Muda Group', aboutSubtitle: 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.', visi: VISI }
+  const subsList = (typeof mgSubsidiaries === 'function' ? mgSubsidiaries() : subsidiaries).filter((s) => s && s.is_active !== false)
+  const subCards = subsList.map((s) => {
+    const isUps = String(s.name || '').toLowerCase() === 'upsociety' || s.id === 'upsociety'
     const href = isUps ? '#/upsociety' : s.href
-    const linkLabel = isUps ? 'Lihat portofolio' : s.linkLabel
-    const logoSrc = s.logo ? (s.logo.startsWith('/') ? s.logo : A(s.logo)) : ''
-    const mark = s.logo
+    const linkLabel = isUps ? 'Lihat portofolio' : (s.linkLabel || (href ? 'Kunjungi situs' : ''))
+    const rawLogo = s.logo || s.logo_url || ''
+    const logoSrc = rawLogo ? (/^https?:\/\/|^data:image\//i.test(rawLogo) || rawLogo.startsWith('/') ? rawLogo : A(rawLogo)) : ''
+    const mark = logoSrc
       ? (s.darkBadge
-          ? `<span class="beerdy-badge"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${logoSrc}" alt="Logo ${esc(s.name)}" /></span>`
-          : `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${logoSrc}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-6'} w-auto max-w-full object-contain" />`)
-      : `<span class="sub-text font-display font-bold text-[#0B1F3A]">${esc(s.text)}</span>`
-    const link = href
-      ? `<a href="${href}" ${s.ext ? 'target="_blank" rel="noopener noreferrer"' : ''} class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(linkLabel)} ${ic('ArrowRight', 12)}</a>`
+          ? `<span class="beerdy-badge"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoSrc)}" alt="Logo ${esc(s.name)}" /></span>`
+          : `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoSrc)}" alt="Logo ${esc(s.name)}" class="sub-logo ${s.logoH || 'h-6'} w-auto max-w-full object-contain" />`)
+      : `<span class="sub-text font-display font-bold text-[#0B1F3A]">${esc(s.mark || s.text || (s.name || 'M').slice(0, 2).toUpperCase())}</span>`
+    const safeHref = href && (href.startsWith('#') || /^https?:\/\//i.test(href)) ? href : ''
+    const link = safeHref
+      ? `<a href="${esc(safeHref)}" ${s.ext ? 'target="_blank" rel="noopener noreferrer"' : ''} class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(linkLabel)} ${ic('ArrowRight', 12)}</a>`
       : ''
     return `
       <li class="sub-card flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-slate-300">
@@ -118,7 +129,7 @@ function aboutSection() {
   return `
   <section id="tentang" class="bg-white py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
-      ${sectionTitle('Tentang Muda Group', 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.', 'Profil Perusahaan')}
+      ${sectionTitle(fc.aboutTitle || 'Tentang Muda Group', fc.aboutSubtitle || 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.', 'Profil Perusahaan')}
       <div class="grid items-start gap-12 lg:grid-cols-12">
         <div class="lg:col-span-5">
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
@@ -126,7 +137,7 @@ function aboutSection() {
           </div>
           <div class="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-6">
             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#0284C7]">Visi Perusahaan</p>
-            <p class="mt-2 text-sm leading-relaxed text-slate-700">${VISI}</p>
+            <p class="mt-2 text-sm leading-relaxed text-slate-700">${esc(fc.visi || VISI)}</p>
           </div>
         </div>
         <div class="lg:col-span-7">

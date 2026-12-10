@@ -55,7 +55,7 @@ function getServiceRoleSupabase() {
   return createClient(getSupabaseUrl(), srvKey, { auth: { persistSession: false } });
 }
 
-async function authorizePortalMutation(req, { requireAdmin = false } = {}) {
+async function authorizePortalMutation(req, { requireAdmin = false, requireSuperAdmin = false } = {}) {
   const authHdr = String(req.headers.authorization || '');
   const bearer = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
   if (bearer && isSupabaseConfigured()) {
@@ -69,8 +69,8 @@ async function authorizePortalMutation(req, { requireAdmin = false } = {}) {
       if (row && row.active === false) return { ok: false, status: 403, error: 'Akun dinonaktifkan.' };
       const role = row ? String(row.role || '') : 'PIC';
       if (role === 'Client') return { ok: false, status: 403, error: 'Klien tidak memiliki izin operasi ini.' };
-      if (requireAdmin && role !== 'SUPER_ADMIN') {
-        return { ok: false, status: 403, error: 'Penghapusan memerlukan otorisasi Direktur.' };
+      if ((requireSuperAdmin || requireAdmin) && role !== 'SUPER_ADMIN') {
+        return { ok: false, status: 403, error: 'Operasi ini memerlukan otorisasi Direktur Utama (SUPER_ADMIN).' };
       }
       return { ok: true, email, role };
     } catch {
@@ -84,7 +84,10 @@ async function authorizePortalMutation(req, { requireAdmin = false } = {}) {
     return { ok: false, status: 401, error: 'Autentikasi portal diperlukan.' };
   }
   if (portalRole === 'klien' || portalRole === 'client') {
-    return { ok: false, status: 403, error: 'Klien tidak diperbolehkan mengunggah atau menghapus berkas.' };
+    return { ok: false, status: 403, error: 'Klien tidak diperbolehkan melakukan operasi ini.' };
+  }
+  if (requireSuperAdmin && !['direktur', 'super_admin'].includes(portalRole)) {
+    return { ok: false, status: 403, error: 'Pengaturan ini hanya dapat diakses oleh Direktur Utama (SUPER_ADMIN).' };
   }
   if (requireAdmin && !['direktur', 'super_admin', 'manajer'].includes(portalRole)) {
     return { ok: false, status: 403, error: 'Penghapusan berkas memerlukan akses Direktur atau Manajer.' };
@@ -163,6 +166,8 @@ app.get('/api/health', async (req, res) => {
         { table: 'media_assets', cols: 'id' },
         { table: 'portal_records', cols: 'id' },
         { table: 'contact_inquiries', cols: 'id' },
+        { table: 'subsidiaries', cols: 'id' },
+        { table: 'client_incidents', cols: 'id' },
       ];
       const results = await Promise.race([
         Promise.all(checks.map((c) => sb.from(c.table).select(c.cols).limit(1).then((r) => ({ ...c, r })))),
@@ -181,7 +186,7 @@ app.get('/api/health', async (req, res) => {
       });
       schemaReady = missingTables.length === 0 && columnMismatches.length === 0;
       if (schemaReady) {
-        dbMessage = 'Terhubung ke Supabase PostgreSQL & seluruh 7 tabel skema SQL siap.';
+        dbMessage = 'Terhubung ke Supabase PostgreSQL & seluruh 9 tabel skema SQL siap.';
       } else {
         const parts = [];
         if (missingTables.length) parts.push(`tabel belum dibuat: ${missingTables.join(', ')}`);
@@ -357,18 +362,18 @@ app.get('/api/planner-feedback', async (req, res) => {
     if (sb) {
       const r = await sb
         .from('content_calendar')
-        .select('id, brand, client_feedback_email, client_feedback_brand, client_revision_note, client_feedback_at')
-        .not('client_revision_note', 'is', null)
+        .select('id, brand, client_feedback_email, client_feedback_brand, client_revision_note, client_feedback_note, client_feedback_at')
         .limit(200);
       if (!r.error && Array.isArray(r.data)) {
         const byId = new Map(list.map((x) => [x.postId, x]));
         r.data.forEach((row) => {
-          if (row && row.id && row.client_revision_note) {
+          const note = (row && (row.client_feedback_note || row.client_revision_note)) || '';
+          if (row && row.id && note) {
             byId.set(row.id, {
               postId: row.id,
               email: row.client_feedback_email || '',
               clientBrand: row.client_feedback_brand || row.brand || '',
-              revisionNote: row.client_revision_note || '',
+              revisionNote: note,
               updatedAt: row.client_feedback_at || new Date().toISOString(),
             });
           }
@@ -399,6 +404,7 @@ app.post('/api/planner-feedback', async (req, res) => {
           client_feedback_email: rec.email,
           client_feedback_brand: rec.clientBrand,
           client_revision_note: rec.revisionNote,
+          client_feedback_note: rec.revisionNote,
           client_feedback_at: rec.updatedAt,
           updated_at: rec.updatedAt,
         })
@@ -424,6 +430,439 @@ app.post('/api/planner-feedback', async (req, res) => {
   } catch (err) {
     console.warn('[Planner Feedback POST]', err && err.message);
     return res.status(500).json({ error: 'Gagal menyimpan catatan revisi klien.' });
+  }
+});
+
+/* ---------- Front Dashboard CMS & Anak Perusahaan (Subsidiaries) ---------- */
+function readJsonData(fileName, fallback) {
+  const filePath = path.resolve(DATA_DIR, fileName);
+  if (!filePath.startsWith(DATA_DIR + path.sep) || !fs.existsSync(filePath)) return fallback;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return parsed == null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonData(fileName, data) {
+  const filePath = path.resolve(DATA_DIR, fileName);
+  if (!filePath.startsWith(DATA_DIR + path.sep)) return false;
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+  return true;
+}
+
+const DEFAULT_FRONT_DASHBOARD = {
+  heroKicker: 'Agensi Pemasaran Digital & Teknologi',
+  heroHeadline: 'Klien yang Kuat Dibangun dengan Strategi Terukur',
+  heroSubtitle: 'Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.',
+  ctaPrimary: 'Mulai Booking Jasa',
+  ctaSecondary: 'Lihat Portofolio',
+  aboutTitle: 'Tentang Muda Group',
+  aboutSubtitle: 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.',
+  visi: 'Menjadi perusahaan teknologi adidaya global yang unggul, inovatif, dan berlandaskan nilai-nilai keimanan serta kemanusiaan, untuk menghadirkan kemajuan dan kebermanfaatan bagi mitra, masyarakat, dan lingkungan.',
+};
+
+const DEFAULT_SUBSIDIARIES = [
+  { id: 'upsociety', name: 'Upsociety', mark: 'U', logo_url: 'brand/logo-upsociety.png', dark_badge: false, description: 'Social media specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', href: '#/upsociety', link_label: 'Lihat portofolio', is_external: false, is_active: true, sort_order: 1 },
+  { id: 'beerdy', name: 'Beerdy', mark: 'B', logo_url: '/public/assets/aistudio/20261130_011638_9df387d6.png', dark_badge: true, description: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', link_label: 'Kunjungi situs', is_external: true, is_active: true, sort_order: 2 },
+  { id: 'alto-indonesia', name: 'Alto Indonesia', mark: 'A', logo_url: 'logos/alto.png', dark_badge: false, description: 'Distributor resmi produk Alto Indonesia.', href: 'https://shopee.co.id/altoofficialstore', link_label: 'Kunjungi Shopee Store', is_external: true, is_active: true, sort_order: 3 },
+  { id: 'econ', name: 'Econ', mark: 'E', logo_url: 'logos/sub-econ-navy.png', dark_badge: false, description: '', href: 'http://miduconnect.rf.gd/', link_label: 'Kunjungi situs', is_external: true, is_active: true, sort_order: 4 },
+  { id: 'mipo', name: 'Mipo', mark: 'M', logo_url: 'logos/sub-mipo-navy.png', dark_badge: false, description: '', href: '', link_label: '', is_external: false, is_active: true, sort_order: 5 },
+];
+
+app.get('/api/front-config', async (req, res) => {
+  try {
+    let config = { ...DEFAULT_FRONT_DASHBOARD, ...readJsonData('front-config.json', {}) };
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('system_configs').select('value').eq('key', 'front_dashboard').maybeSingle();
+      if (!r.error && r.data && r.data.value && typeof r.data.value === 'object') {
+        config = { ...config, ...r.data.value };
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, config });
+  } catch (err) {
+    console.warn('[Front Config GET]', err && err.message);
+    return res.json({ ok: true, config: DEFAULT_FRONT_DASHBOARD });
+  }
+});
+
+app.post('/api/front-config', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const clean = (k, max = 500) => String(b[k] != null ? b[k] : DEFAULT_FRONT_DASHBOARD[k] || '').trim().slice(0, max);
+    const next = {
+      heroKicker: clean('heroKicker', 120),
+      heroHeadline: clean('heroHeadline', 200),
+      heroSubtitle: clean('heroSubtitle', 500),
+      ctaPrimary: clean('ctaPrimary', 60),
+      ctaSecondary: clean('ctaSecondary', 60),
+      aboutTitle: clean('aboutTitle', 120),
+      aboutSubtitle: clean('aboutSubtitle', 300),
+      visi: clean('visi', 700),
+      updatedAt: new Date().toISOString(),
+    };
+    writeJsonData('front-config.json', next);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      await sb.from('system_configs').upsert({ key: 'front_dashboard', value: next, updated_by: auth.email, updated_at: next.updatedAt });
+    }
+    return res.json({ ok: true, config: next });
+  } catch (err) {
+    console.warn('[Front Config POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan konfigurasi halaman depan.' });
+  }
+});
+
+app.get('/api/subsidiaries', async (req, res) => {
+  try {
+    let items = readJsonData('subsidiaries.json', null);
+    if (!Array.isArray(items) || !items.length) items = DEFAULT_SUBSIDIARIES;
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('subsidiaries').select('*').order('sort_order', { ascending: true });
+      if (!r.error && Array.isArray(r.data) && r.data.length) {
+        items = r.data;
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items });
+  } catch {
+    return res.json({ ok: true, items: DEFAULT_SUBSIDIARIES });
+  }
+});
+
+app.post('/api/subsidiaries', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const name = String(b.name || '').trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: 'Nama anak perusahaan wajib diisi.' });
+    const slugId = String(b.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('sub-' + Date.now().toString(36))).slice(0, 64);
+    const safeHref = String(b.href || '').trim();
+    const validHref = !safeHref || safeHref.startsWith('#/') || /^https?:\/\/[^\s]+$/i.test(safeHref) ? safeHref.slice(0, 400) : '';
+    const record = {
+      id: slugId,
+      name,
+      mark: String(b.mark || name.slice(0, 1)).trim().toUpperCase().slice(0, 3),
+      logo_url: String(b.logo_url || b.logo || '').trim().slice(0, 400),
+      dark_badge: Boolean(b.dark_badge ?? b.darkBadge),
+      description: String(b.description ?? b.desc ?? '').trim().slice(0, 500),
+      href: validHref,
+      link_label: String(b.link_label ?? b.linkLabel ?? (validHref ? 'Kunjungi situs' : '')).trim().slice(0, 80),
+      is_external: Boolean(b.is_external ?? b.ext ?? /^https?:\/\//i.test(validHref)),
+      is_active: b.is_active !== false && b.active !== false,
+      sort_order: Math.max(0, Number(b.sort_order) || 0),
+      updated_at: new Date().toISOString(),
+    };
+    const current = readJsonData('subsidiaries.json', DEFAULT_SUBSIDIARIES);
+    const arr = Array.isArray(current) ? current.slice() : DEFAULT_SUBSIDIARIES.slice();
+    const idx = arr.findIndex((x) => x && x.id === record.id);
+    if (idx >= 0) arr[idx] = { ...arr[idx], ...record };
+    else arr.push(record);
+    arr.sort((a, b2) => (Number(a.sort_order) || 999) - (Number(b2.sort_order) || 999));
+    writeJsonData('subsidiaries.json', arr);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      await sb.from('subsidiaries').upsert(record, { onConflict: 'id' });
+    }
+    return res.json({ ok: true, item: record, items: arr });
+  } catch (err) {
+    console.warn('[Subsidiaries POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan data anak perusahaan.' });
+  }
+});
+
+app.delete('/api/subsidiaries/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'ID anak perusahaan tidak valid.' });
+    const current = readJsonData('subsidiaries.json', DEFAULT_SUBSIDIARIES);
+    const next = (Array.isArray(current) ? current : DEFAULT_SUBSIDIARIES).filter((x) => x && x.id !== id);
+    writeJsonData('subsidiaries.json', next);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      await sb.from('subsidiaries').delete().eq('id', id);
+    }
+    return res.json({ ok: true, id, items: next });
+  } catch (err) {
+    console.warn('[Subsidiaries DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus anak perusahaan.' });
+  }
+});
+
+/* ---------- Fonnte WhatsApp Gateway & Invoice PDF ---------- */
+function readFonnteStore() {
+  const stored = readJsonData('fonnte-config.json', {});
+  const envToken = String(process.env.FONNTE_TOKEN || '').trim();
+  const token = String(stored.token || envToken || '').trim();
+  const waPayrollTemplate = PortalSchema.cleanDashValue(stored.waPayrollTemplate, '') || PortalSchema.DEFAULT_WA_PAYROLL_TEMPLATE;
+  return { token, waPayrollTemplate };
+}
+
+function maskSecretToken(tok) {
+  const s = String(tok || '').trim();
+  if (!s) return '';
+  if (s.length <= 6) return '••••••';
+  return s.slice(0, 3) + '••••••••' + s.slice(-3);
+}
+
+async function sendViaFonnteApi(targetPhone, message, explicitToken) {
+  const target = PortalSchema.normalizeWaNumber(targetPhone);
+  const text = String(message || '').trim().slice(0, 4000);
+  if (!target) return { ok: false, status: 400, error: 'Nomor WhatsApp tidak valid (gunakan awalan 08 atau 62).' };
+  if (!text) return { ok: false, status: 400, error: 'Pesan WhatsApp tidak boleh kosong.' };
+  const token = String(explicitToken || readFonnteStore().token || '').trim();
+  if (!token) {
+    return { ok: false, status: 503, error: 'Token API Fonnte belum diatur di Pengaturan Admin.' };
+  }
+  const body = new URLSearchParams({ target, message: text, countryCode: '62' });
+  const resp = await fetch('https://api.fonnte.com/send', {
+    method: 'POST',
+    headers: {
+      Authorization: token,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: body.toString(),
+  });
+  const payload = await resp.json().catch(() => ({}));
+  const ok = resp.ok && payload && payload.status !== false;
+  return {
+    ok,
+    status: resp.status || (ok ? 200 : 502),
+    target,
+    detail: payload,
+    error: ok ? '' : String((payload && (payload.reason || payload.detail || payload.message)) || 'Gagal mengirim pesan via Fonnte.'),
+  };
+}
+
+app.get('/api/fonnte/config', async (req, res) => {
+  const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+  const store = readFonnteStore();
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    ok: true,
+    configured: Boolean(store.token),
+    masked: maskSecretToken(store.token),
+    waPayrollTemplate: store.waPayrollTemplate,
+  });
+});
+
+app.post('/api/fonnte/config', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const current = readJsonData('fonnte-config.json', {});
+    const incomingToken = String(b.token || '').trim();
+    const nextToken = b.clearToken ? '' : (incomingToken || String(current.token || '').trim());
+    const waPayrollTemplate = PortalSchema.cleanDashValue(b.waPayrollTemplate, '') || PortalSchema.cleanDashValue(current.waPayrollTemplate, '') || PortalSchema.DEFAULT_WA_PAYROLL_TEMPLATE;
+    writeJsonData('fonnte-config.json', {
+      token: nextToken,
+      waPayrollTemplate: waPayrollTemplate.slice(0, 2000),
+      updatedAt: new Date().toISOString(),
+      updatedBy: auth.email,
+    });
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      await sb.from('system_configs').upsert({
+        key: 'wa_payroll_template',
+        value: waPayrollTemplate.slice(0, 2000),
+        updated_by: auth.email,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    return res.json({
+      ok: true,
+      configured: Boolean(nextToken || process.env.FONNTE_TOKEN),
+      masked: maskSecretToken(nextToken || process.env.FONNTE_TOKEN || ''),
+      waPayrollTemplate,
+    });
+  } catch (err) {
+    console.warn('[Fonnte Config POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan konfigurasi Fonnte.' });
+  }
+});
+
+app.post('/api/fonnte/send', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const out = await sendViaFonnteApi(b.target || b.wa_number || b.phone, b.message);
+    if (!out.ok) return res.status(out.status || 400).json({ error: out.error, target: out.target || '', detail: out.detail || null });
+    return res.json({ ok: true, target: out.target, detail: out.detail });
+  } catch (err) {
+    console.warn('[Fonnte Send]', err && err.message);
+    return res.status(502).json({ error: 'Koneksi ke gateway Fonnte gagal.' });
+  }
+});
+
+app.post('/api/fonnte/blast', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawList = Array.isArray(b.recipients) ? b.recipients : [];
+    const recipients = rawList.slice(0, 50);
+    if (!recipients.length) return res.status(400).json({ error: 'Pilih minimal 1 penerima WhatsApp.' });
+    const token = readFonnteStore().token;
+    if (!token) return res.status(503).json({ error: 'Token API Fonnte belum diatur di Pengaturan Admin.' });
+
+    const results = [];
+    for (const r of recipients) {
+      const targetRaw = (r && (r.wa_number || r.target || r.phone)) || '';
+      const msg = (r && r.message) || b.defaultMessage || '';
+      const personalized = String(msg).replace(/\{nama\}/gi, String((r && r.name) || 'Klien'));
+      try {
+        const one = await sendViaFonnteApi(targetRaw, personalized, token);
+        results.push({ name: String((r && r.name) || ''), target: one.target || targetRaw, ok: one.ok, error: one.error || '' });
+      } catch {
+        results.push({ name: String((r && r.name) || ''), target: targetRaw, ok: false, error: 'Timeout gateway' });
+      }
+    }
+    const sentCount = results.filter((x) => x.ok).length;
+    return res.json({
+      ok: sentCount > 0,
+      sentCount,
+      failedCount: results.length - sentCount,
+      results,
+    });
+  } catch (err) {
+    console.warn('[Fonnte Blast]', err && err.message);
+    return res.status(502).json({ error: 'Gagal memproses pengiriman WA massal.' });
+  }
+});
+
+app.post('/api/invoices', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const clientName = PortalSchema.normalizeClientName(b.clientName || b.brand || '');
+    if (!clientName) return res.status(400).json({ error: 'Nama klien wajib diisi.' });
+    const items = Array.isArray(b.items) ? b.items.slice(0, 30).map((it) => ({
+      desc: String((it && it.desc) || 'Layanan Agensi Digital').trim().slice(0, 140),
+      qty: Math.max(1, Number(it && it.qty) || 1),
+      price: Math.max(0, Number(it && it.price) || 0),
+    })) : [];
+    const computedTotal = items.reduce((sum, it) => sum + it.qty * it.price, 0);
+    const total = Math.max(0, Number(b.total) || computedTotal);
+    const id = 'inv-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
+    const invoiceNo = String(b.invoiceNo || ('INV/MG/' + new Date().toISOString().slice(0, 7).replace('-', '') + '/' + id.slice(-4).toUpperCase())).trim().slice(0, 60);
+    const invoice = {
+      id,
+      invoiceNo,
+      clientName,
+      clientAddress: String(b.clientAddress || '').trim().slice(0, 240),
+      waNumber: PortalSchema.normalizeWaNumber(b.waNumber || ''),
+      period: String(b.period || '').trim().slice(0, 80),
+      dueDate: String(b.dueDate || '').trim().slice(0, 40),
+      notes: String(b.notes || '').trim().slice(0, 500),
+      items: items.length ? items : [{ desc: String(b.serviceLabel || 'Jasa Pengelolaan Digital & Konten').slice(0, 140), qty: 1, price: total }],
+      total,
+      createdBy: auth.email,
+      createdAt: new Date().toISOString(),
+    };
+    const list = readJsonData('invoices.json', []);
+    const arr = Array.isArray(list) ? list : [];
+    arr.unshift(invoice);
+    writeJsonData('invoices.json', arr.slice(0, 500));
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+    const baseUrl = String(process.env.APP_PUBLIC_URL || (host ? `${proto}://${host}` : '')).replace(/\/+$/, '');
+    const pdfPath = `/api/invoices/${id}/pdf`;
+    return res.status(201).json({
+      ok: true,
+      invoice,
+      pdfPath,
+      pdfUrl: baseUrl ? `${baseUrl}${pdfPath}` : pdfPath,
+    });
+  } catch (err) {
+    console.warn('[Invoice POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal membuat invoice PDF.' });
+  }
+});
+
+app.get('/api/invoices/:id/pdf', (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!/^inv-[a-z0-9-]+$/i.test(id)) {
+      return res.status(400).json({ error: 'ID invoice tidak valid.' });
+    }
+    const list = readJsonData('invoices.json', []);
+    const inv = Array.isArray(list) ? list.find((x) => x && x.id === id) : null;
+    if (!inv) return res.status(404).json({ error: 'Invoice tidak ditemukan.' });
+
+    const filename = safePdfFilename(`invoice-${inv.clientName}-${inv.invoiceNo}`, 'invoice-muda-group.pdf');
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 42, bottom: 44, left: 42, right: 42 },
+      info: { Title: `Invoice ${inv.invoiceNo}`, Author: 'PT Muda Utama Teknologi (Muda Group)' },
+    });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => {
+      const pdfBuf = Buffer.concat(chunks);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.setHeader('Content-Length', String(pdfBuf.length));
+      res.send(pdfBuf);
+    });
+
+    const x0 = doc.page.margins.left;
+    const pageW = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const issued = String(inv.createdAt || '').slice(0, 10);
+    drawPdfHeader(doc, inv.invoiceNo, issued);
+
+    doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(15).text('INVOICE RESMI PENAGIHAN', x0, doc.y);
+    doc.moveDown(0.35);
+    drawPdfTable(doc, ['Keterangan', 'Rincian'], [
+      ['Ditagihkan Kepada', safePdfTxt(inv.clientName, 120)],
+      ['Nomor Invoice', safePdfTxt(inv.invoiceNo, 60)],
+      ['Periode Layanan', safePdfTxt(inv.period || 'Periode Berjalan', 80)],
+      ['Jatuh Tempo', safePdfTxt(inv.dueDate || 'Sesuai Kesepakatan', 60)],
+      ['Alamat / Kontak', safePdfTxt(inv.clientAddress || inv.waNumber || 'Terdaftar di Muda Group', 160)],
+    ]);
+
+    const fmtRp = (v) => 'Rp ' + Math.round(Number(v) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const itemRows = (inv.items || []).map((it, idx) => [
+      String(idx + 1),
+      safePdfTxt(it.desc, 120),
+      String(it.qty || 1),
+      fmtRp(it.price || 0),
+      fmtRp((it.qty || 1) * (it.price || 0)),
+    ]);
+    drawPdfTable(doc, ['No', 'Deskripsi Layanan', 'Qty', 'Harga Satuan', 'Subtotal'], itemRows);
+
+    ensurePdfSpace(doc, 90);
+    doc.save();
+    doc.roundedRect(x0, doc.y, pageW, 38, 6).fillAndStroke('#EFF6FF', '#93C5FD');
+    doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(11).text(`TOTAL TAGIHAN: ${fmtRp(inv.total)}`, x0 + 12, doc.y + 12, { width: pageW - 24, align: 'right' });
+    doc.restore();
+    doc.y += 50;
+
+    if (inv.notes) {
+      doc.fillColor('#334155').font('Helvetica').fontSize(9.2).text(`Catatan Pembayaran: ${safePdfTxt(inv.notes, 450)}`, x0, doc.y, { width: pageW });
+      doc.moveDown(0.8);
+    }
+
+    ensurePdfSpace(doc, 80);
+    const sy = doc.y;
+    doc.fillColor('#475569').font('Helvetica').fontSize(9).text('Diterbitkan secara resmi oleh,', x0 + pageW - 200, sy, { width: 200, align: 'right' });
+    doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(9.5).text('Direktur Utama · PT Muda Utama Teknologi', x0 + pageW - 220, sy + 44, { width: 220, align: 'right' });
+    doc.end();
+  } catch (err) {
+    console.warn('[Invoice PDF]', err && err.message);
+    if (!res.headersSent) res.status(500).json({ error: 'Gagal membuat dokumen PDF invoice.' });
   }
 });
 
@@ -469,7 +908,7 @@ Pengguna saat ini sedang login di dalam Dashboard Portal sebagai:
 Panduan lengkap Portal Transparansi Muda Group:
 1. Hak & Cakupan Jabatan:
    - direktur (Direktur Utama): melihat semua brand & laporan (Konten, Live, KOL, Kalender yang terintegrasi dengan Laporan Live, Laporan Konten, Google Calendar, dan jadwal seluruh PIC beserta Catatan PIC bersama Manajer Operasional, Performa Brand, Pemantauan Konten, Data Klien beserta Rincian Gaji per Klien untuk tiap posisi, Data Karyawan & Rekap Gaji Otomatis, PPh 21 & Keuangan untuk verifikasi, Surat & Spreadsheet, Risiko & Insiden, Riwayat), mengelola nama karyawan yang bertugas (handle) di setiap posisi, mengatur rincian alokasi gaji per klien & input data gaji karyawan, mengatur tautan dokumen (Doc/PDF) Content Planner serta rentang tanggal aktif/batas waktu (deadline) pengisian beserta penguncian sistem otomatis untuk PIC, membagikan tautan Content Planner khusus klien (jadwal kalender brand terkait saja), mencetak & mengunduh PDF Report Kinerja Perusahaan, dan menetapkan jabatan PIC.
-   - manajer (Manajer Operasional): mengelola Kalender yang terintegrasi dengan Laporan Live, Laporan Konten, Google Calendar, dan jadwal gabungan keseluruhan PIC (membaca Catatan PIC, tambah jadwal minggu ini, pindah jadwal tanggal, ubah status draf/terjadwal/tayang, bukti materi), mengelola Data PIC / Karyawan (memperbarui nama karyawan yang handle di setiap posisi), mengatur Rincian Alokasi Gaji per Klien di Data Klien yang otomatis terakumulasi ke menu Gaji di Data Karyawan serta menginput/membuat data gaji karyawan, mengatur tautan dokumen (Doc/PDF) Content Planner serta rentang tanggal aktif/batas waktu (deadline) pengisian beserta penguncian sistem otomatis untuk PIC, membagikan tautan Content Planner khusus klien (jadwal kalender brand terkait saja), Laporan Konten/Live/KOL, Template Dokumen (cetak & unduh PDF), Pemantauan Konten, Pembayaran (setujui/tolak/tandai dibayar), konfigurasi PPh 21 & Keuangan, Surat & Spreadsheet, Risiko & Insiden, Performa Brand, dan mencetak/mengunduh PDF Report Kinerja Perusahaan.
+   - manajer (Manajer Operasional): mengelola Kalender yang terintegrasi dengan Laporan Live, Laporan Konten, Google Calendar, dan jadwal gabungan keseluruhan PIC (membaca Catatan PIC, tambah jadwal minggu ini, pindah jadwal tanggal, ubah status draf/terjadwal/tayang, bukti materi), mengelola tautan Content Planner serta rentang tanggal aktif/batas waktu pengisian untuk PIC, membagikan tautan Content Planner khusus klien, Laporan Konten/Live/KOL, Pemantauan Konten, Risiko & Insiden per klien, Performa Brand, dan mencetak/mengunduh PDF Report Kinerja Perusahaan. Catatan: Menu PPh 21, Pembayaran / SDM Keuangan, Suratan, dan Dokumen/Template Dokumen khusus hanya diakses oleh Direktur Utama (SUPER_ADMIN).
    - pic_konten (PIC Konten / Marketing Communication): menambah & mengimpor Excel atau Google Sheets Laporan Konten, mencatat followers bulanan, Analisis Video, serta menambah/mengelola Laporan Konten, jadwal & Catatan di Kalender selama pengisian belum dikunci otomatis melewati batas waktu dari Direktur/Manajer Operasional.
    - pic_live (PIC Live): menambah & mengimpor Excel atau Google Sheets Laporan Live, melihat corong penjualan & Analisis Live Talent, mencatat insiden platform beserta bukti & mengajukan jeda platform di Risiko & Insiden, mengajukan Pembayaran, serta menambah/mengelola Laporan Live, jadwal & Catatan di Kalender selama pengisian belum dikunci otomatis melewati batas waktu.
    - talent_video (Talent Video): melengkapi posisi Talent Live untuk produksi video, melihat jadwal syuting/posting di Kalender, serta memantau analisis Video & Performa Brand.

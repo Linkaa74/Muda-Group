@@ -23,12 +23,13 @@ Object.assign(TP_TIPS, {
 })
 
 /* ---------- Navigasi final per jabatan (menimpa susunan lama) ---------- */
+const TP_DIRECTOR_ONLY_MENUS = ['pph', 'karyawan', 'bayar', 'surat', 'template']
 Object.assign(TP_NAV_BY_ROLE, {
-  manajer: [...new Set([...(TP_NAV_BY_ROLE.manajer || []), 'uploads'])],
+  manajer: [...new Set([...(TP_NAV_BY_ROLE.manajer || []), 'uploads'])].filter((id) => !TP_DIRECTOR_ONLY_MENUS.includes(id)),
   pic_konten: ['ringkasan', 'video', 'uploads', 'kalender'],
-  pic_live: ['ringkasan', 'live', 'uploads', 'kalender', 'risiko', 'livetalent', 'performa', 'riwayat', 'bayar'],
+  pic_live: ['ringkasan', 'live', 'uploads', 'kalender', 'risiko', 'livetalent', 'performa', 'riwayat'],
   pic_desain: ['ringkasan', 'materi', 'aset', 'uploads', 'kalender', 'performa', 'riwayat'],
-  pic_kol: [...new Set([...(TP_NAV_BY_ROLE.pic_kol || []), 'uploads'])],
+  pic_kol: [...new Set([...(TP_NAV_BY_ROLE.pic_kol || []), 'uploads'])].filter((id) => !TP_DIRECTOR_ONLY_MENUS.includes(id)),
   pic_mc: ['ringkasan', 'kalender', 'uploads', 'dataklien', 'performa', 'riwayat'],
   talent_video: ['ringkasan', 'kalender', 'video', 'uploads', 'performa', 'riwayat'],
 })

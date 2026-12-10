@@ -69,7 +69,7 @@ function tpDetectMimeFromFile(file) {
   if (name.endsWith('.webm')) return 'video/webm'
   if (name.endsWith('.mov')) return 'video/quicktime'
   if (name.endsWith('.pdf')) return 'application/pdf'
-  return `<div class="tp-mat-thumb--none tp-thumb-empty">${ic('Image', 28)}<span>Belum ada media</span></div>`
+  return ''
 }
 
 function tpMediaKind(url, mime) {

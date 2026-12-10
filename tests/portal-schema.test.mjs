@@ -195,3 +195,52 @@ test('normalizeClientScope, isClientFeatureEnabled, formatCuratedHeaderHighlight
   assert.equal(goodFb.normalized.clientBrand, 'Nea Beauty');
 });
 
+test('restricted director-only menus, client_id isolation, incidents per client, pillars, safeExternalUrl, and Fonnte WA helpers', () => {
+  const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const manajer = { id: 'manajer', rbacRole: 'PIC', email: 'okta@manajemen.id' };
+  const clientAlto = { id: 'klien', rbacRole: 'Client', client_id: 'alto', brand: 'Alto' };
+
+  ['pph', 'bayar', 'surat', 'template', 'karyawan'].forEach((m) => {
+    assert.equal(PortalSchema.canRoleAccessMenu(director, m), true);
+    assert.equal(PortalSchema.canRoleAccessMenu(manajer, m), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(clientAlto, m), false);
+  });
+
+  const manajerResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'kalender', 'pph', 'bayar', 'surat', 'template', 'karyawan'], {}, null, manajer);
+  assert.deepEqual(manajerResolved, ['ringkasan', 'kalender']);
+
+  const clientScoped = PortalSchema.filterByPicEmail([
+    { id: 'c1', client_id: 'alto', brand: 'Alto' },
+    { id: 'c2', client_id: 'other-id', brand: 'Alto' },
+    { id: 'c3', client_id: 'neabeauty', brand: 'Nea Beauty' }
+  ], clientAlto);
+  assert.deepEqual(clientScoped.map((x) => x.id), ['c1']);
+
+  const incidents = [
+    { id: 'inc1', client_id: 'alto', brand: 'Alto', pic_email: 'rizky@live.id' },
+    { id: 'inc2', client_id: 'neabeauty', brand: 'Nea Beauty', pic_email: 'rizky@live.id' }
+  ];
+  assert.deepEqual(PortalSchema.filterIncidentsByClient(incidents, clientAlto, 'ALL').map((x) => x.id), ['inc1']);
+  assert.deepEqual(PortalSchema.filterIncidentsByClient(incidents, director, 'Nea Beauty').map((x) => x.id), ['inc2']);
+  assert.deepEqual(PortalSchema.filterIncidentsByClient(incidents, director, 'ALL').map((x) => x.id), ['inc1', 'inc2']);
+
+  assert.deepEqual(PortalSchema.CONTENT_PILLARS, ['Awareness', 'Promotion', 'Engagement', 'Branding', 'Education']);
+  assert.equal(PortalSchema.normalizeContentPillar('education'), 'Education');
+  assert.equal(PortalSchema.safeExternalUrl('javascript:alert(1)'), '');
+  assert.equal(PortalSchema.safeExternalUrl('https://instagram.com/p/123'), 'https://instagram.com/p/123');
+  assert.equal(PortalSchema.normalizeWaNumber('0812-3456-7890'), '6281234567890');
+  assert.equal(PortalSchema.normalizeWaNumber('+62 889 9178 3835'), '6288991783835');
+
+  const waMsg = PortalSchema.formatPayrollWaMessage('', {
+    nama: 'Samudra',
+    posisi: 'PIC Konten',
+    gajiPokok: 3000000,
+    clientPays: [{ client: 'Alto', amount: 750000 }],
+    total: 3750000
+  });
+  assert.match(waMsg, /Samudra/);
+  assert.match(waMsg, /Klien Alto: Rp 750\.000/);
+  assert.match(waMsg, /Rp 3\.750\.000/);
+});
+
+

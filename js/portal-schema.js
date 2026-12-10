@@ -9,6 +9,9 @@
   'use strict';
 
   var ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+  var CONTENT_PILLARS = ['Awareness', 'Promotion', 'Engagement', 'Branding', 'Education'];
+  var RESTRICTED_DIRECTOR_ONLY_MENUS = ['pph', 'bayar', 'surat', 'template', 'karyawan'];
+  var DEFAULT_WA_PAYROLL_TEMPLATE = 'Halo {nama} ({posisi}),\n\nBerikut rincian gaji Anda bulan ini:\n{rincian}\nTotal Gaji Diterima: {total}\n\nTerima kasih,\nMuda Group';
 
   var CAL_STATUS_META = {
     GREEN: {
@@ -69,10 +72,16 @@
 
     var role = portalRoleOf(sess);
     if (role === 'Client') {
-      var brand = String(sess.brand || '').trim().toLowerCase();
+      var sessClientId = String(sess.client_id || '').trim().toLowerCase();
+      var brand = normalizeClientName(sess.brand || '').toLowerCase();
       return list.filter(function (it) {
-        if (!it || !brand) return false;
-        return String(it.brand || '').trim().toLowerCase() === brand;
+        if (!it) return false;
+        var recClientId = String(it.client_id || '').trim().toLowerCase();
+        if (sessClientId && recClientId) {
+          return recClientId === sessClientId;
+        }
+        if (!brand) return false;
+        return normalizeClientName(it.brand || '').toLowerCase() === brand;
       });
     }
 
@@ -187,6 +196,12 @@
 
     if (isSuperAdmin(sess) && list.indexOf('admin') === -1) {
       list.push('admin');
+    }
+
+    if (!isSuperAdmin(sess)) {
+      list = list.filter(function (id) {
+        return RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) === -1;
+      });
     }
 
     return list;
@@ -346,7 +361,8 @@
     var aliasMap = {
       name: ['name', 'nama', 'namaklien', 'klien', 'client', 'brand', 'namabrand', 'perusahaan'],
       email: ['email', 'surel', 'mail'],
-      phone: ['phone', 'telepon', 'telp', 'hp', 'nohp', 'whatsapp', 'wa', 'nowa'],
+      phone: ['phone', 'telepon', 'telp', 'hp', 'nohp'],
+      wa_number: ['wanumber', 'whatsapp', 'wa', 'nowa'],
       address: ['address', 'alamat', 'kota', 'lokasi'],
       pic_contact: ['piccontact', 'pic', 'kontakpic', 'kontak', 'cp'],
       brand_notes: ['brandnotes', 'notes', 'catatan', 'keterangan', 'kebutuhan'],
@@ -380,12 +396,15 @@
       var clientName = normalizeClientName(rawName);
       var idSlug = clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('prospect-' + r);
       var phone = colIndex.phone !== undefined ? cleanDashValue(cells[colIndex.phone], '') : '';
+      var waRaw = colIndex.wa_number !== undefined ? cleanDashValue(cells[colIndex.wa_number], '') : phone;
+      var waNormalized = normalizeWaNumber(waRaw);
       var pic = colIndex.pic_contact !== undefined ? cleanDashValue(cells[colIndex.pic_contact], '') : '';
       prospects.push({
         id: 'prospect-' + idSlug,
         name: clientName,
         email: colIndex.email !== undefined ? cleanDashValue(cells[colIndex.email], '') : '',
         phone: phone,
+        wa_number: waNormalized,
         address: colIndex.address !== undefined ? cleanDashValue(cells[colIndex.address], '') : '',
         pic_contact: pic || phone,
         brand_notes: colIndex.brand_notes !== undefined ? cleanDashValue(cells[colIndex.brand_notes], '') : '',
@@ -397,6 +416,98 @@
       });
     }
     return { prospects: prospects, errors: errors };
+  }
+
+  function normalizeContentPillar(val) {
+    var s = String(val || '').trim().toLowerCase();
+    for (var i = 0; i < CONTENT_PILLARS.length; i++) {
+      if (CONTENT_PILLARS[i].toLowerCase() === s) return CONTENT_PILLARS[i];
+    }
+    if (s.indexOf('promo') !== -1) return 'Promotion';
+    if (s.indexOf('engag') !== -1 || s.indexOf('interak') !== -1) return 'Engagement';
+    if (s.indexOf('brand') !== -1 || s.indexOf('bts') !== -1 || s.indexOf('behind') !== -1) return 'Branding';
+    if (s.indexOf('educ') !== -1 || s.indexOf('eduk') !== -1) return 'Education';
+    return 'Awareness';
+  }
+
+  function canRoleAccessMenu(sess, menuId) {
+    var id = String(menuId || '').trim();
+    if (!id) return false;
+    if (RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) !== -1) {
+      return isSuperAdmin(sess);
+    }
+    if (id === 'admin') {
+      return isSuperAdmin(sess);
+    }
+    return true;
+  }
+
+  function filterIncidentsByClient(incidents, sess, selectedBrand) {
+    var list = Array.isArray(incidents) ? incidents.filter(function (x) { return x && !x.isDeleted; }) : [];
+    if (!sess) return [];
+    var scoped = filterByPicEmail(list, sess);
+    var role = portalRoleOf(sess);
+    if (role === 'Client') {
+      return scoped;
+    }
+    var target = selectedBrand && selectedBrand !== 'ALL' ? normalizeClientName(selectedBrand).toLowerCase() : '';
+    if (!target) return scoped;
+    return scoped.filter(function (it) {
+      return normalizeClientName(it.brand || '').toLowerCase() === target;
+    });
+  }
+
+  function safeExternalUrl(url) {
+    var s = String(url || '').trim();
+    if (!s || /\s/.test(s)) return '';
+    if (s.indexOf('/uploads/') === 0 && /^\/uploads\/[a-zA-Z0-9._\-]+$/.test(s)) return s;
+    if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
+    return '';
+  }
+
+  function normalizeWaNumber(phone) {
+    var digits = String(phone || '').replace(/[^\d+]/g, '');
+    if (!digits) return '';
+    if (digits.charAt(0) === '+') digits = digits.slice(1);
+    digits = digits.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.indexOf('00') === 0) digits = digits.slice(2);
+    if (digits.charAt(0) === '0') digits = '62' + digits.slice(1);
+    else if (digits.charAt(0) === '8') digits = '62' + digits;
+    if (digits.length < 9 || digits.length > 15) return '';
+    return digits;
+  }
+
+  function formatIdrPlain(num) {
+    var n = Math.round(Number(num) || 0);
+    return 'Rp ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function formatPayrollWaMessage(template, emp) {
+    var tpl = cleanDashValue(template, '') || DEFAULT_WA_PAYROLL_TEMPLATE;
+    var row = emp && typeof emp === 'object' ? emp : {};
+    var nama = cleanDashValue(row.nama, 'Karyawan');
+    var posisi = cleanDashValue(row.posisi, 'Tim Muda Group');
+    var gajiPokok = Number(row.gajiPokok) || 0;
+    var clientPays = Array.isArray(row.clientPays) ? row.clientPays : [];
+    var subtotalKlien = Number(row.subtotalKlien) || clientPays.reduce(function (sum, x) { return sum + (Number(x && x.amount) || 0); }, 0);
+    var total = Number(row.total) || (gajiPokok + subtotalKlien);
+    var lines = [];
+    if (gajiPokok > 0) lines.push('• Gaji Pokok: ' + formatIdrPlain(gajiPokok));
+    clientPays.forEach(function (cp) {
+      if (cp && (Number(cp.amount) || 0) > 0) {
+        lines.push('• Klien ' + cleanDashValue(cp.client, 'Umum') + ': ' + formatIdrPlain(cp.amount));
+      }
+    });
+    if (!lines.length) lines.push('• Total: ' + formatIdrPlain(total));
+    var rincian = lines.join('\n');
+    return tpl
+      .replace(/\{nama\}/gi, nama)
+      .replace(/\{posisi\}/gi, posisi)
+      .replace(/\{rincian\}/gi, rincian)
+      .replace(/\{gaji_pokok\}/gi, formatIdrPlain(gajiPokok))
+      .replace(/\{subtotal_klien\}/gi, formatIdrPlain(subtotalKlien))
+      .replace(/\{total\}/gi, formatIdrPlain(total));
   }
 
   function validatePlannerFeedback(input) {
@@ -427,6 +538,9 @@
     ONE_YEAR_MS: ONE_YEAR_MS,
     CAL_STATUS_META: CAL_STATUS_META,
     CLIENT_SCOPES: CLIENT_SCOPES,
+    CONTENT_PILLARS: CONTENT_PILLARS,
+    RESTRICTED_DIRECTOR_ONLY_MENUS: RESTRICTED_DIRECTOR_ONLY_MENUS,
+    DEFAULT_WA_PAYROLL_TEMPLATE: DEFAULT_WA_PAYROLL_TEMPLATE,
     normEmail: normEmail,
     cleanDashValue: cleanDashValue,
     normalizeClientName: normalizeClientName,
@@ -437,6 +551,13 @@
     formatCuratedHeaderHighlights: formatCuratedHeaderHighlights,
     parseProspectCsvText: parseProspectCsvText,
     validatePlannerFeedback: validatePlannerFeedback,
+    normalizeContentPillar: normalizeContentPillar,
+    canRoleAccessMenu: canRoleAccessMenu,
+    filterIncidentsByClient: filterIncidentsByClient,
+    safeExternalUrl: safeExternalUrl,
+    safeProfileImageUrl: safeProfileImageUrl,
+    normalizeWaNumber: normalizeWaNumber,
+    formatPayrollWaMessage: formatPayrollWaMessage,
     isSuperAdmin: isSuperAdmin,
     portalRoleOf: portalRoleOf,
     isDirectorCalendarBlocked: isDirectorCalendarBlocked,

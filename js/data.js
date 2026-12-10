@@ -135,13 +135,75 @@ const nf = new Intl.NumberFormat('id-ID')
 const compact = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} M` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} jt` : n >= 1e3 ? `${(n / 1e3).toFixed(1)} rb` : `${n}`).replace('.', ',')
 
 /* Anak perusahaan & entitas. Deskripsi mengikuti layanan yang terkonfirmasi dari materi PDF dan brief proyek. */
+const MG_FRONT_KEY = 'muda_front_v1'
+const MG_SUBS_KEY = 'muda_subs_v1'
+const MG_FRONT_DEFAULT = {
+  heroKicker: 'Agensi Pemasaran Digital & Teknologi',
+  heroHeadline: 'Klien yang Kuat Dibangun dengan Strategi Terukur',
+  heroSubtitle: 'Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.',
+  ctaPrimary: 'Mulai Booking Jasa',
+  ctaSecondary: 'Lihat Portofolio',
+  aboutTitle: 'Tentang Muda Group',
+  aboutSubtitle: 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.',
+  visi: 'Menjadi perusahaan teknologi adidaya global yang unggul, inovatif, dan berlandaskan nilai-nilai keimanan serta kemanusiaan, untuk menghadirkan kemajuan dan kebermanfaatan bagi mitra, masyarakat, dan lingkungan.',
+}
+
 const subsidiaries = [
-  { name: 'Upsociety', logo: 'brand/logo-upsociety.png', logoH: 'h-6', desc: 'Social media specialist: pengelolaan media sosial brand, perusahaan, dan kreator.' },
-  { name: 'Beerdy', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', linkLabel: 'Kunjungi situs', ext: true },
-  { name: 'Alto Indonesia', logo: 'logos/alto.png', logoH: 'h-7', desc: 'Distributor resmi produk Alto Indonesia.', href: 'https://shopee.co.id/altoofficialstore', linkLabel: 'Kunjungi Shopee Store', ext: true },
-  { name: 'Econ', logo: 'logos/sub-econ-navy.png', logoH: 'h-7', href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true },
-  { name: 'Mipo', logo: 'logos/sub-mipo-navy.png', logoH: 'h-7' },
+  { id: 'upsociety', name: 'Upsociety', logo: 'brand/logo-upsociety.png', logoH: 'h-6', desc: 'Social media specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', is_active: true, sort_order: 1 },
+  { id: 'beerdy', name: 'Beerdy', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', linkLabel: 'Kunjungi situs', ext: true, is_active: true, sort_order: 2 },
+  { id: 'alto-indonesia', name: 'Alto Indonesia', logo: 'logos/alto.png', logoH: 'h-7', desc: 'Distributor resmi produk Alto Indonesia.', href: 'https://shopee.co.id/altoofficialstore', linkLabel: 'Kunjungi Shopee Store', ext: true, is_active: true, sort_order: 3 },
+  { id: 'econ', name: 'Econ', logo: 'logos/sub-econ-navy.png', logoH: 'h-7', href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true, is_active: true, sort_order: 4 },
+  { id: 'mipo', name: 'Mipo', logo: 'logos/sub-mipo-navy.png', logoH: 'h-7', is_active: true, sort_order: 5 },
 ]
+
+function mgFrontConfig() {
+  try {
+    const raw = localStorage.getItem(MG_FRONT_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') return Object.assign({}, MG_FRONT_DEFAULT, parsed)
+    }
+  } catch { /* ignore */ }
+  return Object.assign({}, MG_FRONT_DEFAULT)
+}
+
+function mgSaveFrontConfig(cfg) {
+  const next = Object.assign({}, MG_FRONT_DEFAULT, cfg || {}, { updatedAt: new Date().toISOString() })
+  try { localStorage.setItem(MG_FRONT_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+  return next
+}
+
+function mgSubsidiaries() {
+  try {
+    const raw = localStorage.getItem(MG_SUBS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed) && parsed.length) {
+        return parsed.map((s) => ({
+          id: s.id || String(s.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          name: s.name || '',
+          mark: s.mark || String(s.name || 'M').slice(0, 1).toUpperCase(),
+          logo: s.logo_url || s.logo || '',
+          logoH: s.logoH || 'h-6',
+          darkBadge: Boolean(s.dark_badge ?? s.darkBadge),
+          desc: s.description ?? s.desc ?? '',
+          href: s.href || '',
+          linkLabel: s.link_label ?? s.linkLabel ?? '',
+          ext: Boolean(s.is_external ?? s.ext ?? /^https?:\/\//i.test(String(s.href || ''))),
+          is_active: s.is_active !== false,
+          sort_order: Number(s.sort_order) || 0,
+        }))
+      }
+    }
+  } catch { /* ignore */ }
+  return subsidiaries.map((s) => Object.assign({}, s))
+}
+
+function mgSaveSubsidiaries(list) {
+  const arr = Array.isArray(list) ? list : []
+  try { localStorage.setItem(MG_SUBS_KEY, JSON.stringify(arr)) } catch { /* ignore */ }
+  return arr
+}
 
 /* Slot portofolio UPSociety. Portofolio akan diganti kemudian: jangan isi dengan karya baru yang belum disetujui.
    Isi src (path relatif, mis. portfolio/upsociety-foto-1.jpg) saat aset resmi tersedia. Slot kosong tampil "Segera hadir". */
@@ -320,6 +382,7 @@ function sessionFor(user) {
     const email = String(user.email || '').trim().toLowerCase()
     const rawBrand = user.brand || CLIENT_BRANDS[email] || ''
     const normBrand = typeof window !== 'undefined' && window.PortalSchema ? window.PortalSchema.normalizeClientName(rawBrand) : rawBrand
+    const clientId = String(user.client_id || (normBrand ? normBrand.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : ''))
     return {
       id: 'klien',
       name: user.full_name || user.name,
@@ -327,8 +390,10 @@ function sessionFor(user) {
       avatar_url: user.avatar_url || '',
       employee_id: user.employee_id || '',
       bio: user.bio || '',
+      wa_number: user.wa_number || '',
       email,
       brand: normBrand,
+      client_id: clientId,
       rbacRole: 'Client',
       allowed_submenus: Array.isArray(user.allowed_submenus) ? user.allowed_submenus : null,
     }
@@ -343,6 +408,7 @@ function sessionFor(user) {
     avatar_url: user.avatar_url || '',
     employee_id: user.employee_id || '',
     bio: user.bio || '',
+    wa_number: user.wa_number || '',
     username: user.username || email,
     email,
     pic_email: email,

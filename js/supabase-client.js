@@ -27,6 +27,8 @@
   };
 
   var _syncTimer = null;
+  var _realtimeChannel = null;
+  var _realtimeTimer = null;
   var _isApplyingRemote = false;
 
   function emit() {
@@ -71,7 +73,56 @@
     try {
       if (typeof window.tpReloadFromStorage === 'function') window.tpReloadFromStorage();
       if (typeof window.extReloadFromStorage === 'function') window.extReloadFromStorage();
+      if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData();
       if (typeof window.tpRefresh === 'function') window.tpRefresh();
+    } catch (e) { /* ignore */ }
+  }
+
+  function queueRealtimeReload() {
+    if (_isApplyingRemote) return;
+    clearTimeout(_realtimeTimer);
+    _realtimeTimer = setTimeout(function () {
+      if (state.client && state.user) {
+        syncFromCloud().catch(function () {});
+      } else {
+        fetchFrontCms().catch(function () {});
+      }
+    }, 350);
+  }
+
+  function subscribeRealtime() {
+    if (!state.client || typeof state.client.channel !== 'function' || _realtimeChannel) return;
+    try {
+      var tables = ['content_calendar', 'app_users', 'clients', 'subsidiaries', 'client_incidents', 'system_configs'];
+      var ch = state.client.channel('muda-portal-sync');
+      tables.forEach(function (tbl) {
+        ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, function () {
+          queueRealtimeReload();
+        });
+      });
+      ch.subscribe();
+      _realtimeChannel = ch;
+    } catch (e) { /* ignore realtime setup failures */ }
+  }
+
+  async function fetchFrontCms() {
+    try {
+      var [fcRes, subRes] = await Promise.all([
+        fetch('/api/front-config', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+        fetch('/api/subsidiaries', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      ]);
+      var changed = false;
+      if (fcRes && fcRes.config) {
+        localStorage.setItem('muda_front_v1', JSON.stringify(fcRes.config));
+        changed = true;
+      }
+      if (subRes && Array.isArray(subRes.items)) {
+        localStorage.setItem('muda_subs_v1', JSON.stringify(subRes.items));
+        changed = true;
+      }
+      if (changed && typeof window.mgReloadFrontData === 'function') {
+        window.mgReloadFrontData();
+      }
     } catch (e) { /* ignore */ }
   }
 
@@ -131,6 +182,7 @@
         } else {
           state.syncState = 'local';
         }
+        subscribeRealtime();
       } catch (err) {
         state.lastError = err && err.message ? err.message : 'Gagal inisialisasi Supabase';
         state.syncState = 'error';
@@ -141,6 +193,7 @@
     }
 
     await checkBackendHealth();
+    await fetchFrontCms();
     await fetchPlannerFeedback();
     state.ready = true;
     emit();
@@ -278,12 +331,15 @@
       var usersRes = await state.client.from('app_users').select('*');
       if (!usersRes.error && Array.isArray(usersRes.data) && usersRes.data.length) {
         tpLocal.appUsers = usersRes.data.map(function (u) {
+          var normBrand = u.brand && window.PortalSchema ? window.PortalSchema.normalizeClientName(u.brand) : (u.brand || null);
           return Object.assign({}, u, {
             full_name: u.full_name || u.name || '',
             avatar_url: u.avatar_url || '',
             employee_id: u.employee_id || '',
             bio: u.bio || '',
-            brand: u.brand && window.PortalSchema ? window.PortalSchema.normalizeClientName(u.brand) : (u.brand || null)
+            wa_number: u.wa_number || '',
+            client_id: u.client_id || (normBrand ? String(normBrand).toLowerCase().replace(/[^a-z0-9]+/g, '') : ''),
+            brand: normBrand
           });
         });
         changedTp = true;
@@ -294,6 +350,9 @@
         tpLocal.systemConfigs = tpLocal.systemConfigs || {};
         cfgRes.data.forEach(function (row) {
           tpLocal.systemConfigs[row.key] = row.value;
+          if (row.key === 'front_dashboard' && row.value && typeof row.value === 'object') {
+            try { localStorage.setItem('muda_front_v1', JSON.stringify(row.value)); } catch (e) { /* ignore */ }
+          }
         });
         changedTp = true;
       }
@@ -301,6 +360,7 @@
       var calRes = await state.client.from('content_calendar').select('*');
       if (!calRes.error && Array.isArray(calRes.data) && calRes.data.length) {
         tpLocal.scheduledPosts = calRes.data.map(function (c) {
+          var fbNote = c.client_feedback_note || c.client_revision_note || '';
           return {
             id: c.id,
             brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(c.brand) : c.brand,
@@ -308,17 +368,26 @@
             deadline: c.deadline ? String(c.deadline).slice(0, 10) : '',
             time: c.time || '12:00',
             platform: c.platform || 'Instagram',
+            content_pillar: c.content_pillar || 'Awareness',
+            content_type: c.content_type || 'Video',
+            format: c.content_type || 'Video',
             title: c.title,
+            concept: c.concept || '',
             status: c.status || 'YELLOW',
             note: c.caption || '',
             caption: c.caption || '',
+            hashtags: c.hashtags || '',
+            reference_link: c.reference_link || '',
+            reference_media_url: c.reference_media_url || c.hd_file_url || '',
+            mediaUrl: c.reference_media_url || c.hd_file_url || '',
             pic_email: c.pic_email,
             owner: c.owner_id || 'pic_konten',
             thumbnail_url: c.thumbnail_url || '',
-            hd_file_url: c.hd_file_url || '',
+            hd_file_url: c.hd_file_url || c.reference_media_url || '',
             client_feedback_email: c.client_feedback_email || '',
             client_feedback_brand: c.client_feedback_brand || '',
-            client_revision_note: c.client_revision_note || '',
+            client_revision_note: fbNote,
+            client_feedback_note: fbNote,
             client_feedback_at: c.client_feedback_at || '',
             created_at: c.created_at
           };
@@ -353,6 +422,39 @@
         changedTp = true;
       }
 
+      var subRes = await state.client.from('subsidiaries').select('*').order('sort_order', { ascending: true });
+      if (!subRes.error && Array.isArray(subRes.data) && subRes.data.length) {
+        tpLocal.subsidiaries = subRes.data;
+        try { localStorage.setItem('muda_subs_v1', JSON.stringify(subRes.data)); } catch (e) { /* ignore */ }
+        changedTp = true;
+      }
+
+      var incRes = await state.client.from('client_incidents').select('*');
+      if (!incRes.error && Array.isArray(incRes.data) && incRes.data.length) {
+        tpLocal.incidentTickets = incRes.data.map(function (inc) {
+          return {
+            id: inc.id,
+            client_id: inc.client_id || '',
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(inc.brand) : inc.brand,
+            pic_email: inc.pic_email || '',
+            sessionId: inc.session_id || '',
+            category: inc.category || 'human_error',
+            platform: inc.platform || '',
+            sessionDate: inc.session_date ? String(inc.session_date).slice(0, 10) : '',
+            analysis: inc.analysis || '',
+            evidence_url: inc.evidence_url || '',
+            severity: inc.severity || 'medium',
+            status: inc.status || 'open',
+            handoverRequested: Boolean(inc.handover_requested),
+            handoverApprovedByClient: Boolean(inc.handover_approved_by_client),
+            clientHandoverFeedback: inc.client_handover_feedback || '',
+            created_at: inc.created_at || '',
+            isDeleted: false
+          };
+        });
+        changedTp = true;
+      }
+
       var clientsRes = await state.client.from('clients').select('*');
       if (!clientsRes.error && Array.isArray(clientsRes.data) && clientsRes.data.length) {
         extLocal.clientProfiles = extLocal.clientProfiles || {};
@@ -363,6 +465,7 @@
             name: cName,
             email: cl.email || '',
             phone: cl.phone || '',
+            wa_number: cl.wa_number || '',
             status: cl.status === 'PROSPECT' ? 'PROSPECT' : 'ACTIVE',
             service_scopes: Array.isArray(cl.service_scopes) && cl.service_scopes.length ? cl.service_scopes : ['Integrasi Penuh'],
             address: cl.address || '',
@@ -427,6 +530,8 @@
                 avatar_url: u.avatar_url || '',
                 employee_id: u.employee_id || '',
                 bio: u.bio || '',
+                wa_number: u.wa_number || '',
+                client_id: u.client_id || '',
                 role: u.role || 'PIC',
                 portal_role_id: u.portal_role_id || 'pic_konten',
                 brand: u.brand || null,
@@ -445,10 +550,56 @@
             if (cfgRows.length) await state.client.from('system_configs').upsert(cfgRows, { onConflict: 'key' });
           }
 
+          if (Array.isArray(tp.subsidiaries) && tp.subsidiaries.length) {
+            await state.client.from('subsidiaries').upsert(tp.subsidiaries.map(function (s, idx) {
+              return {
+                id: String(s.id),
+                name: String(s.name || 'Entitas'),
+                mark: String(s.mark || ''),
+                logo_url: String(s.logo_url || s.logo || ''),
+                dark_badge: Boolean(s.dark_badge ?? s.darkBadge),
+                description: String(s.description ?? s.desc ?? ''),
+                href: String(s.href || ''),
+                link_label: String(s.link_label ?? s.linkLabel ?? ''),
+                is_external: Boolean(s.is_external ?? s.ext),
+                is_active: s.is_active !== false && s.active !== false,
+                sort_order: Number(s.sort_order ?? idx),
+                updated_at: now
+              };
+            }), { onConflict: 'id' });
+          }
+
+          if (Array.isArray(tp.incidentTickets)) {
+            var activeInc = tp.incidentTickets.filter(function (x) { return x && !x.isDeleted; });
+            if (activeInc.length) {
+              await state.client.from('client_incidents').upsert(activeInc.map(function (inc) {
+                return {
+                  id: String(inc.id),
+                  client_id: String(inc.client_id || String(inc.brand || '').toLowerCase().replace(/[^a-z0-9]+/g, '')),
+                  brand: inc.brand || 'Alto',
+                  pic_email: inc.pic_email || who,
+                  session_id: String(inc.sessionId || ''),
+                  category: inc.category || 'human_error',
+                  platform: inc.platform || '',
+                  session_date: inc.sessionDate ? String(inc.sessionDate).slice(0, 10) : null,
+                  analysis: inc.analysis || '',
+                  evidence_url: inc.evidence_url || '',
+                  severity: inc.severity || 'medium',
+                  status: inc.status || 'open',
+                  handover_requested: Boolean(inc.handoverRequested),
+                  handover_approved_by_client: Boolean(inc.handoverApprovedByClient),
+                  client_handover_feedback: inc.clientHandoverFeedback || '',
+                  updated_at: now
+                };
+              }), { onConflict: 'id' });
+            }
+          }
+
           if (Array.isArray(tp.scheduledPosts)) {
             var activeCal = tp.scheduledPosts.filter(function (c) { return c && !c.isDeleted; });
             if (activeCal.length) {
               await state.client.from('content_calendar').upsert(activeCal.map(function (c) {
+                var fbNote = c.client_feedback_note || c.client_revision_note || null;
                 return {
                   id: String(c.id),
                   brand: c.brand || 'Alto',
@@ -456,16 +607,23 @@
                   deadline: c.deadline ? String(c.deadline).slice(0, 10) : null,
                   time: c.time || '12:00',
                   platform: c.platform || 'Instagram',
+                  content_pillar: c.content_pillar || 'Awareness',
+                  content_type: c.content_type || c.format || 'Video',
                   title: c.title || 'Agenda Konten',
+                  concept: c.concept || '',
                   status: window.PortalSchema ? window.PortalSchema.normalizeCalStatus(c) : 'YELLOW',
                   caption: c.caption || c.note || '',
+                  hashtags: c.hashtags || '',
+                  reference_link: c.reference_link || '',
+                  reference_media_url: c.reference_media_url || c.mediaUrl || c.hd_file_url || '',
                   pic_email: c.pic_email || who,
                   owner_id: c.owner || 'pic_konten',
                   thumbnail_url: c.thumbnail_url || null,
-                  hd_file_url: c.hd_file_url || null,
+                  hd_file_url: c.hd_file_url || c.reference_media_url || c.mediaUrl || null,
                   client_feedback_email: c.client_feedback_email || null,
                   client_feedback_brand: c.client_feedback_brand || null,
-                  client_revision_note: c.client_revision_note || null,
+                  client_revision_note: fbNote,
+                  client_feedback_note: fbNote,
                   client_feedback_at: c.client_feedback_at || null,
                   updated_at: now
                 };
@@ -528,6 +686,7 @@
                 name: cl.name || clientName,
                 email: cl.email || '',
                 phone: cl.phone || '',
+                wa_number: cl.wa_number || '',
                 status: cl.status === 'PROSPECT' ? 'PROSPECT' : 'ACTIVE',
                 service_scopes: Array.isArray(cl.service_scopes) && cl.service_scopes.length ? cl.service_scopes : ['Integrasi Penuh'],
                 address: cl.address || '',
@@ -602,9 +761,19 @@
     var hdrs = {};
     if (state.accessToken) hdrs.Authorization = 'Bearer ' + state.accessToken;
     try {
-      if (window.TP_SESS) {
-        hdrs['X-Portal-User'] = String(window.TP_SESS.email || window.TP_SESS.id || '');
-        hdrs['X-Portal-Role'] = String(window.TP_SESS.rbacRole || window.TP_SESS.id || '');
+      var sess = window.TP_SESS || (typeof TP_SESS !== 'undefined' ? TP_SESS : null);
+      if (!sess && typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem('mg_tp_user_v1');
+        if (raw) sess = JSON.parse(raw);
+      }
+      if (sess && sess.id) {
+        hdrs['X-Portal-User'] = String(sess.email || sess.username || sess.id || '');
+        var effectiveRole = sess.id === 'klien'
+          ? 'klien'
+          : (sess.rbacRole === 'SUPER_ADMIN' || sess.id === 'direktur'
+            ? 'direktur'
+            : (sess.id || sess.rbacRole || 'pic'));
+        hdrs['X-Portal-Role'] = String(effectiveRole);
       }
     } catch (e) { /* ignore */ }
     return hdrs;
@@ -748,6 +917,31 @@
     }
   }
 
+  async function deleteStorageUrl(url) {
+    var s = String(url || '').trim();
+    if (!s) return true;
+    var marker = '/storage/v1/object/public/' + state.bucket + '/';
+    var idx = s.indexOf(marker);
+    if (state.client && idx >= 0) {
+      var objPath = decodeURIComponent(s.slice(idx + marker.length).split('?')[0]);
+      if (objPath) {
+        try { await state.client.storage.from(state.bucket).remove([objPath]); } catch (e) { /* ignore */ }
+      }
+    }
+    if (s.indexOf('/uploads/') === 0) {
+      var fileId = s.slice('/uploads/'.length).split('?')[0];
+      if (fileId) {
+        try {
+          await fetch('/api/uploads/' + encodeURIComponent(fileId), {
+            method: 'DELETE',
+            headers: buildAuthHeaders()
+          });
+        } catch (e) { /* ignore */ }
+      }
+    }
+    return true;
+  }
+
   function onChange(fn) {
     state.listeners.push(fn);
     return function () {
@@ -757,6 +951,12 @@
 
   function bootstrap() {
     init();
+    window.addEventListener('storage', function (ev) {
+      if (!ev || !ev.key) return;
+      if (['muda_tp_v5', 'muda_ext_v1', 'muda_front_v1', 'muda_subs_v1'].indexOf(ev.key) >= 0) {
+        notifyWorkspaceReload();
+      }
+    });
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootstrap);
@@ -769,6 +969,8 @@
     onChange: onChange,
     checkBackendHealth: checkBackendHealth,
     fetchAppUserByEmail: fetchAppUserByEmail,
+    fetchFrontCms: fetchFrontCms,
+    buildAuthHeaders: buildAuthHeaders,
     signInWithEmail: signInWithEmail,
     signUpClient: signUpClient,
     signInWithGoogleWorkspace: signInWithGoogleWorkspace,
@@ -779,6 +981,7 @@
     queueSync: queueSync,
     uploadMediaToBucket: uploadMediaToBucket,
     deleteContentMedia: deleteContentMedia,
+    deleteStorageUrl: deleteStorageUrl,
     saveContactInquiry: saveContactInquiry,
     fetchPlannerFeedback: fetchPlannerFeedback,
     submitPlannerFeedback: submitPlannerFeedback,

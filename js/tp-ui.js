@@ -161,7 +161,10 @@ const tpFileBtn = (kind, label) => `<label class="tp-btn tp-btn--ghost tp-file">
 
 /* ---------- Kerangka: sidebar + konten ---------- */
 function tpShell() {
-  const ids = tpNavIds()
+  const rawIds = tpNavIds()
+  const ids = window.PortalSchema && typeof window.PortalSchema.canRoleAccessMenu === 'function'
+    ? rawIds.filter((id) => window.PortalSchema.canRoleAccessMenu(TP_SESS, id))
+    : rawIds
   if (!ids.includes(TP_UI.tab)) TP_UI.tab = 'ringkasan'
   const klien = tpIsKlien()
   const who = TP_PREFS.nama || (klien ? (TP_SESS.brand || 'Klien') : tpJobLabel())
@@ -192,7 +195,8 @@ function tpShell() {
   }).join('')
   const h = TP_HIST[TP_SESS.id] || { undo: [], redo: [] }
   const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), riwayat: tpPanelLog, admin: tpPanelAdmin, pengaturan: tpPanelPengaturan }
-  const activePanelFn = panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))
+  const menuAllowed = !window.PortalSchema || typeof window.PortalSchema.canRoleAccessMenu !== 'function' || window.PortalSchema.canRoleAccessMenu(TP_SESS, TP_UI.tab)
+  const activePanelFn = menuAllowed ? (panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))) : tpPanelHome
   const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'template', 'admin']
   const curTitle = tpTitleOf(TP_UI.tab)
   return `
@@ -341,8 +345,11 @@ function tpPanelHome() {
     const allCal = tpCalItems(tpIso(new Date()).slice(0, 7), 'ALL')
     cards.push(tpStatCard('blue2', 'Kalender', tpNum(allCal.length), tpIsKlien() ? 'jadwal kalender bulan ini' : 'live, konten & jadwal bulan ini', 'Calendar', 'kalender'))
   }
-  const riskAllowed = !window.PortalSchema || window.PortalSchema.isRiskModuleActive(TP_SESS, TP_UI.brand)
-  if (showRisk && riskAllowed) cards.push(tpStatCard('blue3', 'Status akun', TP_RISK[TP.accountRisk.level].label, 'kesehatan akun Nea Beauty', 'ShieldCheck', 'risiko'))
+  const filteredInc = window.PortalSchema && typeof window.PortalSchema.filterIncidentsByClient === 'function'
+    ? window.PortalSchema.filterIncidentsByClient(TP.incidentTickets, TP_SESS, TP_UI.brand, { liveSessions: TP.liveSessions })
+    : TP.incidentTickets.filter((x) => !x.isDeleted && tpBrandOk(x) && tpMayView(x))
+  const riskScopeLabel = tpIsKlien() ? (TP_SESS.brand || 'Klien Anda') : (TP_UI.brand && TP_UI.brand !== 'ALL' ? TP_UI.brand : 'Semua Klien')
+  if (showRisk) cards.push(tpStatCard('blue3', 'Risiko & Insiden', TP_RISK[TP.accountRisk.level].label, `${tpNum(filteredInc.length)} tiket · ${riskScopeLabel}`, 'ShieldCheck', 'risiko'))
   if (!showCal && (showKonten || showLive || showKol)) cards.push(tpStatCard('blue1', 'Menunggu persetujuan', tpNum(pending), tpIsKlien() ? 'laporan perlu Anda tinjau' : 'laporan belum dikunci klien', 'Clock', showRisk ? 'risiko' : 'konten'))
 
   const widgetDefs = {
@@ -374,9 +381,11 @@ function tpAlertList() {
   const items = []
   const u = tpUnresolved().length
   if (u) items.push(`<li><button type="button" class="tp-alert-row" data-tp-act="open-unresolved">${ic('MessageSquare', 18)} ${u} diskusi belum selesai</button></li>`)
-  const riskAllowed = !window.PortalSchema || window.PortalSchema.isRiskModuleActive(TP_SESS, TP_UI.brand)
-  const j = TP.incidentTickets.filter((x) => tpMayView(x) && x.handoverRequested && !x.handoverApprovedByClient && (!window.PortalSchema || !x.brand || window.PortalSchema.isNeaBeautyClient(x.brand))).length
-  if (j && tpNavVisible('risiko') && riskAllowed) items.push(`<li><button type="button" class="tp-alert-row tp-alert-row--bad" data-tp-act="tab" data-id="risiko">${ic('ShieldCheck', 18)} ${j} pengajuan jeda platform ${tpIsKlien() ? 'menunggu Anda' : 'menunggu klien'}</button></li>`)
+  const incList = window.PortalSchema && typeof window.PortalSchema.filterIncidentsByClient === 'function'
+    ? window.PortalSchema.filterIncidentsByClient(TP.incidentTickets, TP_SESS, TP_UI.brand, { liveSessions: TP.liveSessions })
+    : TP.incidentTickets.filter((x) => tpMayView(x) && tpBrandOk(x))
+  const j = incList.filter((x) => x.handoverRequested && !x.handoverApprovedByClient).length
+  if (j && tpNavVisible('risiko')) items.push(`<li><button type="button" class="tp-alert-row tp-alert-row--bad" data-tp-act="tab" data-id="risiko">${ic('ShieldCheck', 18)} ${j} pengajuan jeda platform ${tpIsKlien() ? 'menunggu Anda' : 'menunggu klien'}</button></li>`)
   if (!items.length) return ''
   return `<section class="tp-card tp-alerts" aria-label="Perlu perhatian"><h2 class="tp-h3">Perlu perhatian</h2><ul>${items.join('')}</ul></section>`
 }
@@ -463,6 +472,31 @@ function tpPanelLive() {
   </details>`
 }
 
+function tpCalPostDetailHtml(s) {
+  const rawPillar = s.content_pillar || s.contentPillar || ''
+  const pillar = rawPillar && window.PortalSchema && typeof window.PortalSchema.normalizeContentPillar === 'function'
+    ? window.PortalSchema.normalizeContentPillar(rawPillar)
+    : rawPillar
+  const ctype = s.content_type || (s.title && s.format && s.format !== s.title ? s.format : '')
+  const refUrl = window.PortalSchema && typeof window.PortalSchema.safeExternalUrl === 'function'
+    ? window.PortalSchema.safeExternalUrl(s.reference_link)
+    : (/^https?:\/\//i.test(s.reference_link || '') ? s.reference_link : '')
+  const refMedia = s.reference_media_url || s.hd_file_url || (s.material && s.material.url) || s.mediaUrl || ''
+  const safeMedia = /^https?:\/\/|^\/uploads\//i.test(refMedia) ? refMedia : ''
+  const badges = [
+    pillar ? `<span class="tp-cal-pillar-badge">${esc(pillar)}</span>` : '',
+    ctype ? `<span class="tp-cal-type-badge">${esc(ctype)}</span>` : '',
+  ].filter(Boolean).join('')
+  const blocks = [
+    s.concept ? `<p><strong>Konsep:</strong> ${esc(s.concept)}</p>` : '',
+    s.caption ? `<p><strong>Caption:</strong> ${esc(s.caption)}</p>` : '',
+    s.hashtags ? `<p class="tp-cal-hashtags">${esc(s.hashtags)}</p>` : '',
+    refUrl ? `<p><a class="tp-cal-ref-link" href="${esc(refUrl)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 13)} Lihat Referensi</a></p>` : '',
+    !s.mediaUrl && safeMedia ? `<p><a class="tp-cal-ref-link" href="${esc(safeMedia)}" target="_blank" rel="noopener noreferrer" download>${ic('Download', 13)} Unduh Media / HD</a></p>` : '',
+  ].filter(Boolean).join('')
+  return `${badges ? `<div class="tp-cal-badges">${badges}</div>` : ''}${blocks ? `<div class="tp-cal-meta-block">${blocks}</div>` : ''}`
+}
+
 /* ---------- Tampilan Kalender Khusus Klien (hanya jadwal kalender & catatan revisi) ---------- */
 function tpClientCalendarBody(brandName, opts = {}) {
   const m = TP_UI.calMonth
@@ -493,15 +527,16 @@ function tpClientCalendarBody(brandName, opts = {}) {
   const dayItems = byDay[sel] || []
   const detail = dayItems.map((s, idx) => {
     const itemTitle = s.title || s.format || 'Jadwal Unggahan'
-    const itemMeta = [s.brand, s.title && s.title !== s.format ? s.format : '', s.platform].filter(Boolean).join(' · ')
+    const itemMeta = [s.brand, s.platform].filter(Boolean).join(' · ')
     const timeLabel = s.time || s._typeLabel || 'Jadwal'
     const meta = window.PortalSchema ? window.PortalSchema.calStatusMeta(s, todayIso) : { code: 'YELLOW', color: '#F59E0B', label: 'Tertunda / Terjadwal', chipClass: 'tp-chip--cal-yellow', itemClass: 'tp-cal-item--YELLOW' }
     const deadlineBadge = s.deadline ? `<span class="tp-cal-deadline">${ic('Clock', 13)} Batas Waktu: ${tpDayLong(s.deadline)}</span>` : ''
-    const savedFeedback = s.client_revision_note
+    const noteText = s.client_revision_note || s.client_feedback_note || ''
+    const savedFeedback = noteText
       ? `<div class="tp-client-feedback-box">
-          <strong>${ic('MessageSquare', 14)} Catatan Revisi Tersimpan</strong>
-          <p>${esc(s.client_revision_note)}</p>
-          <small>Dari: ${esc(s.client_feedback_brand || s.brand || brandName)} (${esc(s.client_feedback_email || 'Klien')})</small>
+          <strong>${ic('MessageSquare', 14)} Catatan Klien Sebelumnya</strong>
+          <p>${esc(noteText)}</p>
+          <small>Dari: ${esc(s.client_feedback_brand || s.brand || brandName)}${s.client_feedback_email ? ' (' + esc(s.client_feedback_email) + ')' : ''}</small>
         </div>`
       : ''
     return `
@@ -515,6 +550,7 @@ function tpClientCalendarBody(brandName, opts = {}) {
       </div>
       <p class="tp-cal-item-t">${esc(itemTitle)}</p>
       ${itemMeta ? `<p class="tp-hint">${esc(itemMeta)}</p>` : ''}
+      ${tpCalPostDetailHtml(s)}
       ${s.note ? `<div class="tp-cal-note"><strong>Catatan produksi:</strong> ${esc(s.note)}</div>` : ''}
       ${savedFeedback}
     </li>`
@@ -820,12 +856,13 @@ function tpPanelKalender() {
     const itemTitle = s.title || s.format || 'Jadwal Unggahan'
     const itemMeta = isGcal
       ? [s.location, s.endTime && !s.allDay ? `s.d. ${s.endTime} WIB` : ''].filter(Boolean).join(' · ')
-      : [s.brand, s.title && s.title !== s.format ? s.format : '', s.platform, s.contentPillar || ''].filter(Boolean).join(' · ')
+      : [s.brand, s.platform].filter(Boolean).join(' · ')
     const clientMsg = isLive ? s.clientTargetPromo : isKonten ? s.clientFeedback : ''
-    const plannerRevisionMsg = s.client_revision_note
+    const mergedClientNote = s.client_revision_note || s.client_feedback_note || (!isLive && !isKonten ? clientMsg : '')
+    const plannerRevisionMsg = mergedClientNote
       ? `<div class="tp-client-feedback-box">
-          <strong>${ic('MessageSquare', 14)} Catatan Revisi Klien (${esc(s.client_feedback_brand || s.brand || 'Klien')})</strong>
-          <p>${esc(s.client_revision_note)}</p>
+          <strong>${ic('MessageSquare', 14)} Catatan Klien Sebelumnya (${esc(s.client_feedback_brand || s.brand || 'Klien')})</strong>
+          <p>${esc(mergedClientNote)}</p>
           ${s.client_feedback_email ? `<small>Dikirim oleh ${esc(s.client_feedback_email)}</small>` : ''}
         </div>`
       : ''
@@ -842,9 +879,10 @@ function tpPanelKalender() {
       </div>
       <p class="tp-cal-item-t">${esc(itemTitle)}</p>
       ${itemMeta ? `<p class="tp-hint">${esc(itemMeta)}</p>` : ''}
+      ${isGcal ? '' : tpCalPostDetailHtml(s)}
       ${metricsHtml}
       ${s.note ? `<div class="tp-cal-note"><strong>${isGcal ? 'Deskripsi Google Calendar:' : `Catatan (${esc(s._picLabel)}):`}</strong> ${esc(s.note)}</div>` : ''}
-      ${clientMsg ? `<div class="tp-cal-note"><strong>${isLive ? 'Target & promo klien' : 'Arahan klien'}:</strong> ${esc(clientMsg)}</div>` : ''}
+      ${(isLive || isKonten) && clientMsg ? `<div class="tp-cal-note"><strong>${isLive ? 'Target & promo klien' : 'Arahan klien'}:</strong> ${esc(clientMsg)}</div>` : ''}
       ${plannerRevisionMsg}
       ${matChip ? `<div style="margin:.3rem 0">${matChip}</div>` : ''}
       ${typeof tpRenderMediaChip === 'function' && matUrl ? `<div style="margin:.3rem 0">${tpRenderMediaChip(s)}</div>` : ''}
@@ -917,7 +955,27 @@ function tpPanelKalender() {
       <p class="tp-hint" style="margin:.2rem 0 .8rem">${dayItems.length ? tpNum(dayItems.length) + ' aktivitas &amp; laporan' : 'Belum ada data di tanggal ini'}</p>
       ${dayItems.length ? `<ul class="tp-cal-list">${detail}</ul>` : ''}
       ${dayAddButtons.length ? `<div class="tp-row-actions" style="margin-top:.8rem">${dayAddButtons.join('')}</div>` : ''}
-      ${tpHelp([['Kalender & Google Calendar', 'Menampilkan Laporan Live, Laporan Konten, jadwal semua PIC, serta acara Google Calendar setelah Anda Sign in with Google.'], ['Tambah jadwal minggu ini', 'Isi Tanggal, Jam, Jenis unggahan, Status, dan Catatan agar mudah dan cepat dikoordinasikan.']])}
+      ${(() => {
+        const calMsgs = (typeof TP !== 'undefined' && Array.isArray(TP.commentThreads))
+          ? TP.commentThreads.filter((c) => c.targetModule === 'calDay' && c.targetId === sel)
+          : []
+        const listHtml = calMsgs.length
+          ? (typeof tpMsgHtml === 'function' ? calMsgs.map(tpMsgHtml).join('') : calMsgs.map((m) => `<p class="tp-hint"><strong>${esc(m.senderName || 'Tim')}:</strong> ${esc(m.message)}</p>`).join(''))
+          : '<p class="tp-hint">Belum ada diskusi koordinasi pada tanggal ini.</p>'
+        return `
+        <section class="tp-cal-inline-chat" aria-label="Diskusi jadwal tanggal ini">
+          <h3 class="tp-h3">${ic('MessageSquare', 16)} Diskusi Jadwal (${tpDayShort(sel)})</h3>
+          <div class="tp-cal-inline-list">${listHtml}</div>
+          <form class="tp-reply tp-cal-inline-form" data-tp-form="cal-discuss" data-mod="calDay" data-id="${esc(sel)}">
+            <label for="cal-discuss-msg" class="tp-sr">Tulis pesan diskusi jadwal</label>
+            <textarea id="cal-discuss-msg" name="msg" class="tp-input" rows="2" required placeholder="Tulis koordinasi atau catatan produksi untuk tanggal ini..."></textarea>
+            <div class="tp-form-actions" style="justify-content:flex-end;margin-top:.45rem">
+              <button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">${ic('Send', 15)} Kirim Pesan</button>
+            </div>
+          </form>
+        </section>`
+      })()}
+      ${tpHelp([['Kalender & Google Calendar', 'Menampilkan Laporan Live, Laporan Konten, jadwal semua PIC, serta acara Google Calendar setelah Anda Sign in with Google.'], ['Tambah jadwal minggu ini', 'Isi Tanggal, Jam, Pilar Konten, Konsep, Caption, Hashtag, dan Link Referensi agar terkoordinasi rapi.']])}
     </aside>
   </div>`
 }
@@ -944,19 +1002,20 @@ function tpPanelPengaturan() {
   const navAll = tpNavIds().filter((id) => id !== 'pengaturan')
   const isSA = typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()
   const em = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
-  const dirRec = isSA && typeof TP !== 'undefined' && Array.isArray(TP.appUsers)
-    ? (TP.appUsers.find((u) => String(u.email || '').toLowerCase() === em.toLowerCase()) || TP.appUsers.find((u) => String(u.portal_role_id || '') === 'direktur' || String(u.role || '').toUpperCase() === 'SUPER_ADMIN'))
+  const dirRec = typeof TP !== 'undefined' && Array.isArray(TP.appUsers)
+    ? (TP.appUsers.find((u) => String(u.email || '').toLowerCase() === em.toLowerCase()) || (isSA ? TP.appUsers.find((u) => String(u.portal_role_id || '') === 'direktur' || String(u.role || '').toUpperCase() === 'SUPER_ADMIN') : null))
     : null
-  const profileCard = isSA ? (() => {
-    const pName = (dirRec && (dirRec.full_name || dirRec.name)) || TP_PREFS.nama || 'Ariqoh'
-    const pNik = (dirRec && dirRec.employee_id) || 'DIR-001'
-    const pEmail = (dirRec && dirRec.email) || em || 'ariqoh@direktur.id'
-    const pAvatar = (dirRec && dirRec.avatar_url) || ''
-    const pBio = (dirRec && dirRec.bio) || ''
+  const profileCard = (() => {
+    const pName = (dirRec && (dirRec.full_name || dirRec.name)) || (TP_SESS && (TP_SESS.full_name || TP_SESS.name)) || TP_PREFS.nama || (isSA ? 'Ariqoh' : tpJobLabel())
+    const pNik = (dirRec && dirRec.employee_id) || (TP_SESS && TP_SESS.employee_id) || (isSA ? 'DIR-001' : '')
+    const pEmail = (dirRec && dirRec.email) || em || ''
+    const pAvatar = (dirRec && dirRec.avatar_url) || (TP_SESS && TP_SESS.avatar_url) || ''
+    const pWa = (dirRec && dirRec.wa_number) || (TP_SESS && TP_SESS.wa_number) || ''
+    const pBio = (dirRec && dirRec.bio) || (TP_SESS && TP_SESS.bio) || ''
     return `
     <section class="tp-card tp-set-card tp-set-card--full" aria-labelledby="s-dir-prof">
-      <h2 id="s-dir-prof" class="tp-section-t">Profil Direktur Utama (<code>app_users</code>)</h2>
-      <p class="tp-hint">Atur foto profil, NIK, nama lengkap, email, dan bio Anda. Hanya Foto, Nama, dan Peran/NIK yang ditampilkan di bilah atas.</p>
+      <h2 id="s-dir-prof" class="tp-section-t">${isSA ? 'Profil Direktur Utama' : 'Profil Akun &amp; Foto'} (<code>app_users</code>)</h2>
+      <p class="tp-hint">Atur atau hapus foto profil Anda; perubahan langsung tersinkron ke header, sidebar, dan komentar chat secara global.</p>
       <form data-tp-form="director-profile" class="tp-dir-prof-form">
         <div class="tp-dir-prof-avatar">
           ${pAvatar
@@ -964,7 +1023,10 @@ function tpPanelPengaturan() {
             : `<img id="dp-avatar-img" class="tp-avatar tp-avatar--lg tp-avatar-img" src="" alt="" hidden>`}
           <div style="flex:1;min-width:200px">
             <label for="dp-avatar-file" class="tp-label-b">Unggah Foto Profil</label>
-            <input id="dp-avatar-file" type="file" class="tp-input" accept="image/*" data-tp-avatar-file>
+            <div class="tp-row-actions" style="align-items:center">
+              <input id="dp-avatar-file" type="file" class="tp-input" style="flex:1;min-width:180px" accept="image/*" data-tp-avatar-file>
+              <button type="button" id="dp-avatar-del" class="tp-btn tp-btn--bad tp-btn--sm" data-tp-act="profile-avatar-clear" ${pAvatar ? '' : 'hidden'}>${ic('Trash2', 16)} Hapus Foto</button>
+            </div>
             <p id="dp-avatar-status" class="tp-hint" style="margin:.25rem 0 0">Format JPG, PNG, atau WEBP.</p>
           </div>
         </div>
@@ -973,13 +1035,17 @@ function tpPanelPengaturan() {
             <label for="dp-fullname">Nama Lengkap <span class="tp-req">(wajib)</span></label>
             <input id="dp-fullname" name="full_name" class="tp-input" required maxlength="80" value="${esc(pName)}" placeholder="Contoh: Ariqoh">
           </div>
-          <div class="tp-field">
+          ${isSA ? `<div class="tp-field">
             <label for="dp-nik">ID Karyawan / NIK</label>
             <input id="dp-nik" name="employee_id" class="tp-input" maxlength="40" value="${esc(pNik)}" placeholder="Contoh: DIR-001">
-          </div>
+          </div>` : ''}
           <div class="tp-field">
             <label for="dp-email">Email <span class="tp-req">(wajib)</span></label>
-            <input id="dp-email" type="email" name="email" class="tp-input" required maxlength="120" value="${esc(pEmail)}" placeholder="ariqoh@direktur.id">
+            <input id="dp-email" type="email" name="email" class="tp-input" required maxlength="120" value="${esc(pEmail)}" ${isSA ? '' : 'readonly'} placeholder="nama@perusahaan.id">
+          </div>
+          <div class="tp-field">
+            <label for="dp-wa">No. WhatsApp (opsional)</label>
+            <input id="dp-wa" name="wa_number" class="tp-input" maxlength="30" value="${esc(pWa)}" placeholder="Contoh: 62812xxxxxxxx">
           </div>
           <div class="tp-field">
             <label for="dp-avatar">URL Foto Profil (opsional)</label>
@@ -987,7 +1053,7 @@ function tpPanelPengaturan() {
           </div>
           <div class="tp-field" style="grid-column:1 / -1">
             <label for="dp-bio">Bio Singkat</label>
-            <textarea id="dp-bio" name="bio" class="tp-input" rows="2" maxlength="300" placeholder="Deskripsi tugas atau catatan profil Direktur">${esc(pBio)}</textarea>
+            <textarea id="dp-bio" name="bio" class="tp-input" rows="2" maxlength="300" placeholder="Deskripsi tugas atau catatan profil">${esc(pBio)}</textarea>
           </div>
         </div>
         <div class="tp-form-actions" style="justify-content:flex-start;margin-top:.25rem">
@@ -995,7 +1061,7 @@ function tpPanelPengaturan() {
         </div>
       </form>
     </section>`
-  })() : ''
+  })()
   return `
   <div class="tp-set">
     ${profileCard}
@@ -1180,7 +1246,7 @@ const TP_FLOW = {
   talent_video: ['Buka Kalender untuk melihat jadwal syuting/tayang video per klien serta tautan referensi Doc/PDF dan batas waktu pengisian.', 'Buka Analisis Video untuk memantau performa konten video.', 'Gunakan tombol "Tambah jadwal minggu ini" di Kalender untuk mencatat jadwal atau catatan produksi video sebelum pengisian dikunci otomatis.'],
   pic_kol: ['Buka KOL per Produk dan pilih produk.', 'Tekan Tambah data KOL, lalu isi reach, klik tautan, dan skor awareness sebelum batas waktu pengisian berakhir.', 'Isi jadwal minggu ini & Catatan di Kalender bila ada koordinasi dengan Direktur/Manajer.'],
   pic_desain: ['Buka Unggah Materi atau Performa Klien dan perhatikan batas waktu pengisian serta link referensi Doc/PDF.', 'Isi jadwal minggu ini & Catatan kendala/rincian desain di Kalender agar terbaca Direktur dan Manajer.'],
-  klien: ['Buka Dashboard untuk melihat laporan klien Anda (Konten, Live, KOL) serta menu Kalender yang menampilkan jadwal kalender dan jadwal postingan PIC khusus klien Anda saja.', 'Di Laporan Live, Laporan Konten, atau KOL, tekan Arahan untuk menulis masukan lalu Setujui & kunci jika sudah sesuai.', 'Gunakan tautan Content Planner Klien (#/planner-klien) bila ingin meninjau jadwal kalender atau mengirim catatan revisi.', 'Di Risiko & Insiden (khusus Nea Beauty), setujui jeda platform bila diajukan.'],
+  klien: ['Buka Dashboard untuk melihat laporan klien Anda (Konten, Live, KOL) serta menu Kalender yang menampilkan jadwal kalender dan jadwal postingan PIC khusus klien Anda saja.', 'Di Laporan Live, Laporan Konten, atau KOL, tekan Arahan untuk menulis masukan lalu Setujui & kunci jika sudah sesuai.', 'Gunakan tautan Content Planner Klien (#/planner-klien) bila ingin meninjau jadwal kalender atau mengirim catatan revisi.', 'Di Risiko & Insiden, pantau dan setujui jeda platform khusus klien Anda bila diajukan.'],
 }
 const TP_BTN_GUIDE = [
   ['Kartu biru', 'Ketuk untuk membuka halaman laporan terkait.', null],
@@ -1193,25 +1259,25 @@ const TP_BTN_GUIDE = [
   ['Report & Unduh PDF', 'Menyiapkan pratinjau Report perusahaan dan mengunduhnya dalam format file PDF atau mencetaknya.', null],
   ['Atur Batas Waktu & Link Doc/PDF', 'Direktur atau Manajer Operasional menetapkan rentang tanggal aktif pengisian, penguncian otomatis, dan tautan Doc/PDF content planner.', 'plannerConfig'],
   ['Bagikan Planner Klien', 'Membuat tautan Content Planner khusus klien untuk melihat jadwal per postingan dan mengirim catatan revisi.', 'plannerConfig'],
-  ['Tambah jadwal minggu ini', 'Menambahkan jadwal berisi Klien, Tanggal, Jam, Jenis unggahan, Status, dan Catatan agar dibaca Direktur dan Manajer Operasional.', 'kalender'],
+  ['Tambah jadwal minggu ini', 'Menambahkan jadwal berisi Klien, Tanggal, Jam, Pilar Konten, Konsep, Caption, Hashtag, Link Referensi, dan Status.', 'kalender'],
   ['Impor Excel', 'Mengunggah file dari template. Baris yang salah tidak disimpan.', 'konten'],
   ['Unduh Excel', 'Mengunduh laporan dalam format Excel.', 'export'],
   ['Template', 'Mengunduh format kosong untuk diisi sebelum diimpor.', 'konten'],
   ['Catat followers', 'Mencatat jumlah followers klien di akhir bulan.', 'followers'],
-  ['Catat insiden', 'Mencatat peringatan dari platform beserta buktinya (khusus Nea Beauty).', 'incident'],
+  ['Catat insiden', 'Mencatat peringatan dari platform per klien beserta buktinya.', 'incident'],
   ['Pindahkan', 'Memindahkan jadwal atau laporan ke tanggal lain di Kalender.', 'kalender'],
   ['Batalkan / Ulangi', 'Membatalkan atau mengulang aksi terakhir Anda sendiri.', null],
-  ['Pengaturan', 'Mengatur profil Direktur, ukuran dan jenis huruf, warna, kontras, dan jumlah baris.', null],
+  ['Pengaturan', 'Mengatur profil akun, ukuran dan jenis huruf, warna, kontras, dan jumlah baris.', null],
 ]
 const TP_QA = [
   { k: ['impor', 'import', 'excel', 'unggah'], a: 'Tekan Impor Excel di Laporan Konten atau Laporan Live. Pilih file dari template, periksa pratinjau, lalu tekan Simpan. Baris yang salah ditandai dan tidak ikut disimpan.' },
-  { k: ['ekspor', 'unduh', 'download', 'pdf', 'surat', 'report'], a: 'Buka menu Report di kanan atas untuk mengunduh file PDF Laporan Kinerja ("Unduh PDF"). Untuk surat resmi, Manajer dapat mengunduh PDF lewat Template Dokumen ("Unduh Surat (PDF)") atau Surat & Excel ("Unduh Rekap Surat (PDF)").' },
-  { k: ['karyawan', 'gaji', 'upah', 'pic', 'handle', 'rincian', 'rekap'], a: 'Buka menu Data Karyawan untuk memperbarui nama karyawan yang handle tiap posisi (termasuk Talent Live & Talent Video). Di menu Data Klien, klik nama klien untuk melihat dan mengatur rincian gaji per posisi serta alokasi gaji yang otomatis terakumulasi ke sub-tab Gaji di Data Karyawan.' },
+  { k: ['ekspor', 'unduh', 'download', 'pdf', 'surat', 'report'], a: 'Buka menu Report di kanan atas untuk mengunduh file PDF Laporan Kinerja ("Unduh PDF"). Untuk surat resmi, Direktur Utama dapat mengunduh PDF lewat Template Dokumen atau Surat & Spreadsheet.' },
+  { k: ['karyawan', 'gaji', 'upah', 'pic', 'handle', 'rincian', 'rekap'], a: 'Buka menu Data Karyawan untuk memperbarui nama karyawan yang handle tiap posisi serta kirim slip rekap via Fonnte WhatsApp. Di menu Data Klien, klik nama klien untuk mengatur rincian gaji per posisi.' },
   { k: ['talent', 'video'], a: 'Posisi Talent Video tersedia sebagai peran khusus produksi video klien melengkapi Talent Live. Talent Video dapat melihat Analisis Video dan mengisi jadwal serta catatan di Kalender.' },
   { k: ['setujui', 'kunci', 'approve', 'lock'], a: 'Setujui & kunci hanya bisa dilakukan klien. Setelah dikunci, angka tidak bisa diubah dan tidak bisa dibatalkan.' },
   { k: ['deadline', 'batas waktu', 'terkunci otomatis', 'doc', 'pdf', 'menyusul', 'planner'], a: 'Direktur dan Manajer Operasional dapat menambahkan tautan Doc/PDF list content planner dan mengatur rentang tanggal aktif serta tanggal maksimal pengisian di menu Kalender. Jika penguncian otomatis aktif dan melewati batas waktu, input PIC otomatis terkunci.' },
   { k: ['klien', 'akses klien', 'kalender', 'jadwal', 'pindah', 'catatan'], a: 'Untuk Klien, tampilan Content Planner (tab Kalender dan tautan #/planner-klien) menampilkan jadwal per postingan khusus sesuai klien tersebut saja serta form catatan revisi yang langsung tersimpan.' },
-  { k: ['insiden', 'jeda', 'peringatan', 'banned'], a: 'Menu Risiko & Insiden aktif khusus untuk klien Nea Beauty. Catat insiden baru lalu ajukan persetujuan jeda platform kepada klien.' },
+  { k: ['insiden', 'jeda', 'peringatan', 'banned'], a: 'Menu Risiko & Insiden menampilkan tiket insiden secara dinamis per klien. Catat insiden baru lalu ajukan persetujuan jeda platform kepada klien terkait.' },
   { k: ['batalkan', 'undo', 'salah', 'keliru'], a: 'Batalkan membatalkan aksi terakhir Anda sendiri. Aksi yang sudah dikunci tidak bisa dibatalkan.' },
   { k: ['followers', 'follower', 'awareness'], a: 'Followers dicatat di akhir setiap bulan. Grafiknya ada di Laporan Konten, bagian lihat grafik.' },
   { k: ['huruf', 'tulisan', 'font', 'besar', 'warna', 'kontras'], a: 'Buka menu Pengaturan di sebelah kiri bawah. Di sana Anda bisa mengubah ukuran dan jenis huruf, warna, dan kontras.' },
@@ -2057,8 +2123,8 @@ function tpInvoiceOpen() {
 
 /* ---------- Template dokumen (Manajer Operasional) ---------- */
 const TP_TPL = [
-  { id: 'kerjasama', title: 'Surat Perjanjian Kerja Sama', desc: 'Kerja sama pengelolaan media sosial dan live antara Muda Group dan brand.',
-    f: [['nomor', 'Nomor surat', 'text', '001/MG-KS/XII/2026'], ['tanggal', 'Tanggal surat', 'date', '2026-12-02'], ['brand', 'Nama brand (pihak kedua)', 'text', 'Neabeauty'], ['pemilik', 'Nama pemilik brand', 'text', ''], ['ruang', 'Ruang lingkup', 'textarea', 'Pengelolaan konten media sosial, live commerce, dan pelaporan performa bulanan.'], ['mulai', 'Mulai berlaku', 'date', '2026-12-01'], ['selesai', 'Berakhir', 'date', '2027-05-31'], ['nilai', 'Nilai kerja sama (Rp)', 'text', '']],
+  { id: 'kerjasama', title: 'Surat Perjanjian Kerja Sama', desc: 'Kerja sama pengelolaan media sosial dan live antara Muda Group dan klien.',
+    f: [['nomor', 'Nomor surat', 'text', '001/MG-KS/XII/2026'], ['tanggal', 'Tanggal surat', 'date', '2026-12-02'], ['brand', 'Nama klien (pihak kedua)', 'text', 'Nea Beauty'], ['pemilik', 'Nama pemilik klien', 'text', ''], ['ruang', 'Ruang lingkup', 'textarea', 'Pengelolaan konten media sosial, live commerce, dan pelaporan performa bulanan.'], ['mulai', 'Mulai berlaku', 'date', '2026-12-01'], ['selesai', 'Berakhir', 'date', '2027-05-31'], ['nilai', 'Nilai kerja sama (Rp)', 'text', '']],
     doc: (v) => `
       <h1>Surat Perjanjian Kerja Sama</h1><p class="tpl-c">Nomor: ${esc(v.nomor)}</p>
       <p>Pada tanggal ${tpDayLong(v.tanggal)}, yang bertanda tangan di bawah ini:</p>
@@ -2066,13 +2132,13 @@ const TP_TPL = [
       <li><strong>${esc(v.brand)}</strong>, diwakili oleh ${esc(v.pemilik || '…')}, selanjutnya disebut <strong>Pihak Kedua</strong>.</li></ol>
       <p>Pihak Pertama dan Pihak Kedua sepakat mengadakan kerja sama dengan ruang lingkup sebagai berikut:</p>
       <p class="tpl-q">${esc(v.ruang)}</p>
-      <p><strong>Pasal 1 — Jangka waktu.</strong> Kerja sama berlaku mulai ${tpDayLong(v.mulai)} sampai ${tpDayLong(v.selesai)}.</p>
-      <p><strong>Pasal 2 — Nilai.</strong> Nilai kerja sama sebesar Rp ${esc(v.nilai || '…')} sesuai kesepakatan terpisah.</p>
-      <p><strong>Pasal 3 — Pelaporan.</strong> Pihak Pertama menyampaikan laporan performa secara berkala melalui portal transparansi.</p>
-      <p><strong>Pasal 4 — Perizinan.</strong> Setiap konten, klaim produk, dan jadwal tayang wajib disetujui Pihak Kedua sebelum dipublikasikan.</p>`,
+      <p><strong>Pasal 1 · Jangka waktu.</strong> Kerja sama berlaku mulai ${tpDayLong(v.mulai)} sampai ${tpDayLong(v.selesai)}.</p>
+      <p><strong>Pasal 2 · Nilai.</strong> Nilai kerja sama sebesar Rp ${esc(v.nilai || '…')} sesuai kesepakatan terpisah.</p>
+      <p><strong>Pasal 3 · Pelaporan.</strong> Pihak Pertama menyampaikan laporan performa secara berkala melalui portal transparansi.</p>
+      <p><strong>Pasal 4 · Perizinan.</strong> Setiap konten, klaim produk, dan jadwal tayang wajib disetujui Pihak Kedua sebelum dipublikasikan.</p>`,
   },
   { id: 'jeda', title: 'Surat Izin Jeda Platform', desc: 'Permohonan persetujuan klien untuk menjeda aktivitas di satu platform.',
-    f: [['nomor', 'Nomor surat', 'text', '002/MG-JP/XII/2026'], ['tanggal', 'Tanggal surat', 'date', '2026-12-02'], ['brand', 'Nama brand', 'text', 'Alto'], ['platform', 'Platform', 'text', 'TikTok Live'], ['alasan', 'Alasan jeda', 'textarea', 'Terdapat insiden konten yang perlu ditinjau sebelum tayang kembali.'], ['mulai', 'Jeda mulai', 'date', '2026-12-03'], ['selesai', 'Jeda sampai', 'date', '2026-12-07']],
+    f: [['nomor', 'Nomor surat', 'text', '002/MG-JP/XII/2026'], ['tanggal', 'Tanggal surat', 'date', '2026-12-02'], ['brand', 'Nama klien', 'text', 'Alto'], ['platform', 'Platform', 'text', 'TikTok Live'], ['alasan', 'Alasan jeda', 'textarea', 'Terdapat insiden konten yang perlu ditinjau sebelum tayang kembali.'], ['mulai', 'Jeda mulai', 'date', '2026-12-03'], ['selesai', 'Jeda sampai', 'date', '2026-12-07']],
     doc: (v) => `
       <h1>Permohonan Izin Jeda Platform</h1><p class="tpl-c">Nomor: ${esc(v.nomor)}</p>
       <p>Kepada Yth. ${esc(v.brand)}, di tempat.</p>
@@ -2083,23 +2149,23 @@ const TP_TPL = [
       <div class="tpl-sign"><div><div class="tpl-line"></div><p>Menyetujui (${esc(v.brand)})</p></div></div>`,
   },
   { id: 'berita', title: 'Berita Acara Persetujuan Laporan', desc: 'Catatan persetujuan klien atas laporan performa periode tertentu.',
-    f: [['nomor', 'Nomor', 'text', 'BA/MG/XII/2026/01'], ['tanggal', 'Tanggal', 'date', '2026-12-02'], ['brand', 'Brand', 'text', 'Milkypedia'], ['periode', 'Periode laporan', 'text', 'November 2026'], ['catatan', 'Catatan persetujuan', 'textarea', 'Laporan konten dan live periode ini telah ditinjau dan disetujui.']],
+    f: [['nomor', 'Nomor', 'text', 'BA/MG/XII/2026/01'], ['tanggal', 'Tanggal', 'date', '2026-12-02'], ['brand', 'Klien', 'text', 'Milkypedia'], ['periode', 'Periode laporan', 'text', 'November 2026'], ['catatan', 'Catatan persetujuan', 'textarea', 'Laporan konten dan live periode ini telah ditinjau dan disetujui.']],
     doc: (v) => `
       <h1>Berita Acara Persetujuan Laporan</h1><p class="tpl-c">Nomor: ${esc(v.nomor)}</p>
-      <p>Pada hari ini, ${tpDayLong(v.tanggal)}, telah dilakukan peninjauan laporan performa untuk brand <strong>${esc(v.brand)}</strong> periode <strong>${esc(v.periode)}</strong>.</p>
+      <p>Pada hari ini, ${tpDayLong(v.tanggal)}, telah dilakukan peninjauan laporan performa untuk klien <strong>${esc(v.brand)}</strong> periode <strong>${esc(v.periode)}</strong>.</p>
       <p>${esc(v.catatan)}</p>
       <p>Berita acara ini dibuat sebagai dasar persetujuan dan penguncian data laporan pada portal transparansi.</p>
       <div class="tpl-sign"><div><div class="tpl-line"></div><p>Manajer Operasional</p></div><div><div class="tpl-line"></div><p>Perwakilan ${esc(v.brand)}</p></div></div>`,
   },
   { id: 'klaim', title: 'Surat Permohonan Persetujuan Klaim Produk', desc: 'Pengajuan klaim produk untuk ditinjau dan disetujui klien sebelum tayang.',
-    f: [['nomor', 'Nomor surat', 'text', '004/MG-KP/XII/2026'], ['tanggal', 'Tanggal', 'date', '2026-12-02'], ['brand', 'Brand', 'text', 'Trily'], ['produk', 'Nama produk', 'text', 'Trily Teh Daun Kelor'], ['klaim', 'Klaim yang diajukan', 'textarea', 'Membantu menjaga daya tahan tubuh sebagai bagian dari pola hidup sehat.'], ['bukti', 'Dasar atau bukti pendukung', 'textarea', 'Lampirkan hasil uji atau izin edar yang relevan.']],
+    f: [['nomor', 'Nomor surat', 'text', '004/MG-KP/XII/2026'], ['tanggal', 'Tanggal', 'date', '2026-12-02'], ['brand', 'Klien', 'text', 'Trily'], ['produk', 'Nama produk', 'text', 'Trily Teh Daun Kelor'], ['klaim', 'Klaim yang diajukan', 'textarea', 'Membantu menjaga daya tahan tubuh sebagai bagian dari pola hidup sehat.'], ['bukti', 'Dasar atau bukti pendukung', 'textarea', 'Lampirkan hasil uji atau izin edar yang relevan.']],
     doc: (v) => `
       <h1>Permohonan Persetujuan Klaim Produk</h1><p class="tpl-c">Nomor: ${esc(v.nomor)}</p>
       <p>Kepada Yth. Tim ${esc(v.brand)}, di tempat.</p>
       <p>Mohon persetujuan atas klaim produk <strong>${esc(v.produk)}</strong> yang akan digunakan dalam konten:</p>
       <p class="tpl-q">${esc(v.klaim)}</p>
       <p><strong>Dasar/bukti pendukung:</strong> ${esc(v.bukti)}</p>
-      <p>Klaim ini tidak akan dipublikasikan sebelum mendapat persetujuan tertulis dari brand.</p>
+      <p>Klaim ini tidak akan dipublikasikan sebelum mendapat persetujuan tertulis dari klien.</p>
       <p>Hormat kami,<br>Manajer Operasional, Muda Group</p>
       <div class="tpl-sign"><div><div class="tpl-line"></div><p>Disetujui (${esc(v.brand)})</p></div></div>`,
   },
@@ -2144,8 +2210,8 @@ function tpPanelTemplate() {
 Object.assign(TP_TITLES, { aset: 'Aset Desain', video: 'Analisis Video', template: 'Template Dokumen', admin: 'Admin & Akses' })
 Object.assign(TP_NAV_ICON, { aset: 'Image', video: 'Play', template: 'FileText', admin: 'ShieldCheck' })
 Object.assign(TP_NAV_BY_ROLE, {
-  direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat', 'admin'],
-  manajer: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'template', 'performa', 'risiko', 'riwayat'],
+  direktur: ['ringkasan', 'konten', 'live', 'kol', 'template', 'performa', 'risiko', 'riwayat', 'admin'],
+  manajer: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'performa', 'risiko', 'riwayat'],
   pic_konten: ['ringkasan', 'konten', 'video', 'kalender', 'performa', 'riwayat'],
   pic_desain: ['ringkasan', 'aset', 'kalender', 'performa', 'riwayat'],
 })
@@ -2188,7 +2254,13 @@ function tpTodoState() { try { return JSON.parse(localStorage.getItem(tpTodoKey(
 function tpRoleExtraBody(rk) {
   const today = tpIso(new Date())
   const minggu = tpIso(new Date(Date.now() + 7 * 864e5))
-  if (rk === 'direktur') return `<div class="tp-mini"><span>Status kesehatan akun (Nea Beauty)</span><b>${TP_RISK[TP.accountRisk.level].label}</b></div>`
+  if (rk === 'direktur') {
+    const scopeLbl = TP_UI.brand && TP_UI.brand !== 'ALL' ? TP_UI.brand : 'Global Klien'
+    const incCnt = window.PortalSchema && typeof window.PortalSchema.filterIncidentsByClient === 'function'
+      ? window.PortalSchema.filterIncidentsByClient(TP.incidentTickets, TP_SESS, TP_UI.brand, { liveSessions: TP.liveSessions }).length
+      : TP.incidentTickets.length
+    return `<div class="tp-mini"><span>Status kesehatan akun (${esc(scopeLbl)})</span><b>${TP_RISK[TP.accountRisk.level].label} · ${tpNum(incCnt)} insiden</b></div>`
+  }
   if (rk === 'manajer') {
     const n = TP.scheduledPosts.filter((s) => !s.isDeleted && tpMayView(s) && s.status !== 'tayang' && s.date >= today && s.date <= minggu).length
     return `<div class="tp-mini"><span>Jadwal posting 7 hari ke depan</span><b>${tpNum(n)}</b></div>`
@@ -2390,11 +2462,42 @@ function tpPanelAdmin() {
     </div>`
   }).join('')
 
+  if (!TP_UI.fonnteLoaded && !TP_UI.fonnteLoading) {
+    TP_UI.fonnteLoading = true
+    const hdrs = window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {}
+    fetch('/api/fonnte/config', { headers: hdrs })
+      .then((r) => r.json().catch(() => null))
+      .then((d) => {
+        TP_UI.fonnteLoading = false
+        TP_UI.fonnteLoaded = true
+        if (d && !d.error) {
+          TP_UI.fonnteStatus = d
+          if (TP_UI.tab === 'admin') tpRefresh()
+        }
+      })
+      .catch(() => { TP_UI.fonnteLoading = false; TP_UI.fonnteLoaded = true })
+  }
+  const fCfg = typeof mgFrontConfig === 'function' ? mgFrontConfig() : {}
+  const subs = typeof mgSubsidiaries === 'function' ? mgSubsidiaries() : []
+  const fonnteSt = TP_UI.fonnteStatus || { configured: false, masked: '', waPayrollTemplate: (window.PortalSchema && window.PortalSchema.DEFAULT_WA_PAYROLL_TEMPLATE) || '' }
+
+  const subRows = subs.map((s) => `
+    <div class="tp-cfg-row">
+      <div>
+        <strong>${esc(s.mark ? s.mark + ' · ' : '')}${esc(s.name)}</strong> ${s.is_active === false ? tpChip('mute', '', 'Nonaktif') : tpChip('ok', 'Check', 'Aktif')}
+        <p class="tp-hint" style="margin:.15rem 0 0">${esc(s.description || '')}${s.href ? ' · ' + esc(s.href) : ''}</p>
+      </div>
+      <div class="tp-row-actions">
+        <button type="button" class="tp-ib tp-ib--edit" data-tp-act="adm-sub-edit" data-id="${esc(s.id)}">${ic('Pencil', 14)}<span>Ubah</span></button>
+        <button type="button" class="tp-ib tp-ib--bad" data-tp-act="adm-sub-del" data-id="${esc(s.id)}">${ic('Trash2', 14)}<span>Hapus</span></button>
+      </div>
+    </div>`).join('')
+
   return `
   <div class="tp-head">
     <div>
       <h2 class="tp-h2">Admin &amp; Pengaturan Sistem (Direktur / SUPER_ADMIN)</h2>
-      <p class="tp-sub">Kelola whitelist login Supabase (<code>app_users</code>), urutan dashboard &amp; sub-menu dinamis (<code>system_configs</code>), serta persetujuan pemeliharaan tahunan storage.</p>
+      <p class="tp-sub">Kelola whitelist login Supabase (<code>app_users</code>), CMS Beranda &amp; Anak Perusahaan (<code>subsidiaries</code>), urutan dashboard (<code>system_configs</code>), serta Gateway WhatsApp Fonnte.</p>
     </div>
   </div>
   <div class="tp-admin-grid">
@@ -2434,10 +2537,81 @@ function tpPanelAdmin() {
       </div>
     </section>
 
+    <section class="tp-card" aria-labelledby="adm-cms-h">
+      <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
+        <div>
+          <h3 id="adm-cms-h" class="tp-section-t">3. CMS Halaman Depan (Beranda &amp; Tentang Perusahaan)</h3>
+          <p class="tp-hint">Sunting teks hero, tombol aksi, dan visi di halaman depan publik secara langsung.</p>
+        </div>
+      </div>
+      <form data-tp-form="front-config" class="tp-dir-prof-grid">
+        <div class="tp-field"><label for="fc-kicker">Kicker Hero</label><input id="fc-kicker" name="heroKicker" class="tp-input" value="${esc(fCfg.heroKicker || '')}"></div>
+        <div class="tp-field"><label for="fc-headline">Judul Utama Hero</label><input id="fc-headline" name="heroHeadline" class="tp-input" value="${esc(fCfg.heroHeadline || '')}"></div>
+        <div class="tp-field" style="grid-column:1 / -1"><label for="fc-sub">Sub-judul Hero</label><textarea id="fc-sub" name="heroSubtitle" class="tp-input" rows="2">${esc(fCfg.heroSubtitle || '')}</textarea></div>
+        <div class="tp-field"><label for="fc-cta1">Label Tombol Utama</label><input id="fc-cta1" name="ctaPrimary" class="tp-input" value="${esc(fCfg.ctaPrimary || '')}"></div>
+        <div class="tp-field"><label for="fc-cta2">Label Tombol Sekunder</label><input id="fc-cta2" name="ctaSecondary" class="tp-input" value="${esc(fCfg.ctaSecondary || '')}"></div>
+        <div class="tp-field"><label for="fc-abt">Judul Seksi Tentang</label><input id="fc-abt" name="aboutTitle" class="tp-input" value="${esc(fCfg.aboutTitle || '')}"></div>
+        <div class="tp-field"><label for="fc-asub">Sub-judul Tentang</label><input id="fc-asub" name="aboutSubtitle" class="tp-input" value="${esc(fCfg.aboutSubtitle || '')}"></div>
+        <div class="tp-field" style="grid-column:1 / -1"><label for="fc-visi">Visi Perusahaan</label><textarea id="fc-visi" name="visi" class="tp-input" rows="2">${esc(fCfg.visi || '')}</textarea></div>
+        <div class="tp-form-actions" style="grid-column:1 / -1;justify-content:flex-start"><button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">${ic('Check', 16)} Simpan Teks Halaman Depan</button></div>
+      </form>
+    </section>
+
+    <section class="tp-card" aria-labelledby="adm-sub-h">
+      <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
+        <div>
+          <h3 id="adm-sub-h" class="tp-section-t">4. Kelola Anak Perusahaan (<code>subsidiaries</code>)</h3>
+          <p class="tp-hint">Entitas di bawah naungan Muda Group yang tampil di Beranda, Tentang, dan Portal Login.</p>
+        </div>
+        <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="adm-sub-add">${ic('Plus', 16)} Tambah Anak Perusahaan</button>
+      </div>
+      <div style="display:grid;gap:.55rem">${subRows || tpEmpty('Belum ada data anak perusahaan.')}</div>
+    </section>
+
+    <section class="tp-card tp-fonnte-box" aria-labelledby="adm-wa-h">
+      <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
+        <div>
+          <h3 id="adm-wa-h" class="tp-section-t">5. Gateway WhatsApp Fonnte (Token &amp; Template Gaji)</h3>
+          <p class="tp-hint">Token Fonnte disimpan aman di server dan tidak pernah ditampilkan kembali secara mentah.</p>
+        </div>
+        <span class="tp-chip ${fonnteSt.configured ? 'tp-chip--ok' : 'tp-chip--warn'}">${ic(fonnteSt.configured ? 'Check' : 'Clock', 15)} ${fonnteSt.configured ? 'Terkonfigurasi (' + esc(fonnteSt.masked) + ')' : 'Belum dikonfigurasi'}</span>
+      </div>
+      <div style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+        <form data-tp-form="fonnte-config" class="tp-form">
+          <div class="tp-field">
+            <label for="fn-tok">Token API Fonnte (isi untuk mengatur/mengganti)</label>
+            <input id="fn-tok" type="password" name="token" class="tp-input" autocomplete="new-password" placeholder="${fonnteSt.configured ? 'Token tersimpan — isi hanya jika ingin mengganti' : 'Tempel Token Fonnte dari fonnte.com'}">
+          </div>
+          <label class="tp-check" style="margin-bottom:.4rem"><input type="checkbox" name="clearToken"> <span>Hapus token tersimpan dari server</span></label>
+          <div class="tp-field">
+            <label for="fn-tpl">Template Pesan Slip Gaji WhatsApp</label>
+            <textarea id="fn-tpl" name="waPayrollTemplate" class="tp-input" rows="4" placeholder="Placeholder: {nama}, {posisi}, {gajiPokok}, {rincianKlien}, {subtotalKlien}, {total}">${esc(fonnteSt.waPayrollTemplate || '')}</textarea>
+          </div>
+          <div class="tp-form-actions" style="justify-content:flex-start">
+            <button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">${ic('Check', 16)} Simpan Konfigurasi Fonnte</button>
+          </div>
+        </form>
+        <form data-tp-form="fonnte-test" class="tp-form">
+          <h4 class="tp-h3" style="margin:0 0 .35rem">Uji Pengiriman Pesan WhatsApp</h4>
+          <div class="tp-field">
+            <label for="fn-test-num">Nomor WhatsApp Tujuan</label>
+            <input id="fn-test-num" name="target" class="tp-input" required placeholder="Contoh: 62812xxxxxxxx">
+          </div>
+          <div class="tp-field">
+            <label for="fn-test-msg">Isi Pesan Tes</label>
+            <textarea id="fn-test-msg" name="message" class="tp-input" rows="3" required>Halo, ini pesan uji coba integrasi Fonnte dari Portal Muda Group.</textarea>
+          </div>
+          <div class="tp-form-actions" style="justify-content:flex-start">
+            <button type="submit" class="tp-btn tp-btn--ok tp-btn--sm">${ic('Send', 16)} Kirim Tes WhatsApp</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <section class="tp-card" aria-labelledby="adm-ret-h">
       <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
         <div>
-          <h3 id="adm-ret-h" class="tp-section-t">3. Pemeliharaan Tahunan Database &amp; Storage (<code>annual_refresh_acc</code>)</h3>
+          <h3 id="adm-ret-h" class="tp-section-t">6. Pemeliharaan Tahunan Database &amp; Storage (<code>annual_refresh_acc</code>)</h3>
           <p class="tp-hint">Berkas media berat berumur &ge; 365 hari menunggu persetujuan Direktur sebelum dihapus dari bucket <code>content-media</code> &amp; tabel media.</p>
         </div>
         ${exp.length ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="annual-approve-all">${ic('Check', 16)} ACC Refresh Semua (${tpNum(exp.length)})</button>` : ''}

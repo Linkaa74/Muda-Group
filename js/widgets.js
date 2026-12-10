@@ -438,12 +438,14 @@ async function submitLogin(form) {
         avatar_url: authRow.avatar_url || '',
         employee_id: authRow.employee_id || '',
         bio: authRow.bio || '',
+        wa_number: authRow.wa_number || '',
         email: authRow.email,
         username: authRow.username || authRow.email,
         role: authRow.role === 'Client' ? 'user' : 'pic',
         rbacRole: authRow.role,
         portal_role_id: authRow.portal_role_id || (authRow.role === 'Client' ? 'klien' : 'pic_konten'),
         brand: authRow.brand || '',
+        client_id: authRow.client_id || '',
         allowed_submenus: authRow.allowed_submenus || null,
       } : {
         name: (sbRes.user && sbRes.user.user_metadata && sbRes.user.user_metadata.name) || emailCandidate.split('@')[0],
@@ -469,12 +471,14 @@ async function submitLogin(form) {
       avatar_url: wl.avatar_url || '',
       employee_id: wl.employee_id || '',
       bio: wl.bio || '',
+      wa_number: wl.wa_number || '',
       email: wl.email,
       username: wl.username || wl.email,
       role: wl.role === 'Client' ? 'user' : 'pic',
       rbacRole: wl.role,
       portal_role_id: wl.portal_role_id || (wl.role === 'Client' ? 'klien' : 'pic_konten'),
       brand: wl.brand || '',
+      client_id: wl.client_id || '',
       allowed_submenus: wl.allowed_submenus || null,
     },
     hash: wl.passwordHash || '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3',
@@ -493,10 +497,12 @@ async function submitLogin(form) {
     avatar_url: wl.avatar_url || rec.user.avatar_url || '',
     employee_id: wl.employee_id || rec.user.employee_id || '',
     bio: wl.bio || rec.user.bio || '',
+    wa_number: wl.wa_number || rec.user.wa_number || '',
     email: wl.email || rec.user.email,
     rbacRole: wl.role || rec.user.rbacRole,
     portal_role_id: wl.portal_role_id || rec.user.portal_role_id,
     brand: wl.brand || rec.user.brand,
+    client_id: wl.client_id || rec.user.client_id || '',
     allowed_submenus: wl.allowed_submenus || null,
   }) : rec.user
   const assignedId = mergedUser.portal_role_id || PIC_ASSIGN[key] || PIC_ASSIGN[mergedUser.email]
@@ -713,6 +719,16 @@ function drawLookFab() {
 }
 
 /* ---------- Mulai ---------- */
+window.mgReloadFrontData = function () {
+  const r = parseRoute()
+  if (r.kind === 'home' || r.kind === 'role') {
+    const y = window.scrollY
+    current = ''
+    render()
+    window.scrollTo({ top: y, behavior: 'instant' })
+  }
+}
+
 drawHeader()
 drawFooter()
 applyLook()
