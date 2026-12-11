@@ -51,13 +51,15 @@ const TP_CAPS = {
   konten: ['pic_konten'],
   followers: ['pic_konten'],
   uploadVideo: ['pic_konten', 'talent_video'],
-  uploads: ['direktur', 'manajer', 'pic_konten', 'pic_desain', 'talent_video', 'pic_live', 'pic_kol', 'pic_mc', 'admin_handling'],
+  uploads: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'talent_video', 'pic_live', 'pic_kol', 'pic_mc', 'admin_handling'],
   materi: ['pic_desain'],
   live: ['pic_live'],
   kol: ['pic_kol'],
   incident: ['pic_live'],
   risk: ['manajer'],
-  kalender: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc', 'klien'],
+  kalender: ['direktur', 'sekretaris', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc', 'klien'],
+  chat: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling', 'klien'],
+  validasi: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling'],
   talentVideo: ['talent_video'],
   plannerConfig: ['direktur', 'manajer'],
   adminSettings: ['direktur'],
@@ -65,7 +67,7 @@ const TP_CAPS = {
   claimAdd: ['manajer'],
   approve: ['klien'],
   client: ['klien'],
-  export: ['direktur', 'pic_konten', 'pic_live', 'pic_kol', 'klien'],
+  export: ['direktur', 'sekretaris', 'pic_konten', 'pic_live', 'pic_kol', 'klien'],
 }
 
 const TP_INC = {
@@ -130,6 +132,7 @@ const TP_FIELDS = {
     { k: 'content_pillar', l: 'Pilar Konten (Content Pillar)', t: 'select', o: TP_PILLARS, r: 1, who: 'PIC' },
     { k: 'title', l: 'Judul Konten', t: 'text', r: 1, who: 'PIC', hint: 'Contoh: Tutorial serum pagi untuk kulit sensitif.' },
     { k: 'content_type', l: 'Jenis / Format Konten', t: 'select', o: TP_FORMATS, r: 1, who: 'PIC' },
+    { k: 'platforms', l: 'Platform Publikasi (Multi-pilih)', t: 'multicheck', o: ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Threads', 'X', 'TikTok'], r: 1, who: 'PIC', hint: 'Pilih satu atau lebih platform tempat konten ini dipublikasikan.' },
     { k: 'concept', l: 'Konsep & Alur Konten', t: 'textarea', who: 'PIC', hint: 'Hook pembuka, visual scene, CTA, atau arahan talent.' },
     { k: 'caption', l: 'Caption / Catatan PIC', t: 'textarea', r: 1, who: 'PIC', hint: 'Tulis draf caption lengkap atau catatan jadwal untuk dibaca tim & klien.' },
     { k: 'hashtags', l: 'Hashtags', t: 'text', who: 'PIC', hint: 'Contoh: #MudaGroup #SkincareRutin #PromoBulanIni' },
@@ -147,6 +150,7 @@ const TP_FIELDS = {
 const KOL_NAMES = {}
 const TP_OWNER_EMAIL = {
   direktur: 'ariqoh@direktur.id',
+  sekretaris: 'sekretaris@upsociety.id',
   manajer: 'okta@manajemen.id',
   pic_konten: 'samudra@konten.id',
   pic_desain: 'arofi@desain.id',
@@ -160,6 +164,7 @@ const TP_OWNER_EMAIL = {
 function tpDefaultAppUsers() {
   return [
     { email: 'ariqoh@direktur.id', name: 'Ariqoh', full_name: 'Ariqoh Salma', employee_id: 'MG-DIR-001', avatar_url: '', bio: '', wa_number: '6288991783835', role: 'SUPER_ADMIN', portal_role_id: 'direktur', brand: null, client_id: '', position_title: 'Direktur Utama', allowed_submenus: [], active: true },
+    { email: 'sekretaris@upsociety.id', name: 'Sekretaris', full_name: 'Sekretaris Perusahaan', employee_id: 'MG-SEK-001', avatar_url: '', bio: '', wa_number: '', role: 'SEKRETARIS', portal_role_id: 'sekretaris', brand: null, client_id: '', position_title: 'Sekretaris', allowed_submenus: [], active: true },
     { email: 'okta@manajemen.id', name: 'Okta', full_name: 'Okta', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'manajer', brand: null, client_id: '', position_title: 'Manajer Operasional', allowed_submenus: [], active: true },
     { email: 'samudra@konten.id', name: 'Samudra', full_name: 'Samudra', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_konten', brand: null, client_id: '', position_title: 'Content Creator', allowed_submenus: [], active: true },
     { email: 'arofi@desain.id', name: 'Arofi', full_name: 'Arofi', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_desain', brand: null, client_id: '', position_title: 'Graphic Design', allowed_submenus: [], active: true },
@@ -175,12 +180,11 @@ function tpDefaultAppUsers() {
 
 function tpDefaultSystemConfigs() {
   return {
-    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'karyawan', 'uploads', 'pengaturan', 'admin'],
+    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'karyawan', 'bayar', 'chat', 'validasi', 'uploads', 'pengaturan', 'admin'],
     navOverrides: {},
     dashboardWidgets: [
       { id: 'kpi', label: 'Ringkasan Kinerja & KPI', enabled: true },
       { id: 'followers', label: 'Pertumbuhan Followers Klien', enabled: true },
-      { id: 'planner', label: 'Akses Cepat Content Planner & Deadline', enabled: true },
       { id: 'summary_chart', label: 'Grafik Ringkas & Insiden', enabled: true },
     ],
     customSubmenus: [],
@@ -193,10 +197,13 @@ function tpSeed() {
     liveSessions: [],
     postMetrics: [],
     kolCampaigns: [],
+    kolDetails: [],
     brandFollowers: [],
     scheduledPosts: [],
     designAssets: [],
     uploads: [],
+    workspaceChats: [],
+    documentValidations: [],
     plannerConfig: tpDefaultPlannerConfig(),
     accountRisk: { level: 'green', score: 100, platform: '', updatedAt: '', reason: '' },
     claimRules: [],
@@ -230,6 +237,9 @@ function tpLoad() {
         if (!d.plannerConfig || typeof d.plannerConfig !== 'object') d.plannerConfig = tpDefaultPlannerConfig()
         if (!Array.isArray(d.plannerConfig.links)) d.plannerConfig.links = []
         if (!Array.isArray(d.uploads)) d.uploads = []
+        if (!Array.isArray(d.kolDetails)) d.kolDetails = []
+        if (!Array.isArray(d.workspaceChats)) d.workspaceChats = []
+        if (!Array.isArray(d.documentValidations)) d.documentValidations = []
         if (!Array.isArray(d.appUsers) || !d.appUsers.length) d.appUsers = tpDefaultAppUsers()
         if (!d.systemConfigs || typeof d.systemConfigs !== 'object') d.systemConfigs = tpDefaultSystemConfigs()
         if (!Array.isArray(d.systemConfigs.dashboardWidgets)) d.systemConfigs.dashboardWidgets = tpDefaultSystemConfigs().dashboardWidgets

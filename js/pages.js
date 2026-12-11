@@ -218,45 +218,66 @@ function servicesSection() {
 
 function portfolioSection() {
   const mediaList = portfolioMedia.filter((m) => !!m.src)
-  const showcases = [
-    {
-      img: EDITORIAL_IMAGES.fnb,
-      title: 'Kampanye Konten & Edukasi F&B',
-      tag: 'Milkypedia · Konten & Visual',
-      desc: 'Menawarkan perencanaan pilar konten, produksi foto serta video pendek edukatif, dan penulisan copy untuk mendorong interaksi audiens.',
-      cta: 'Lihat portofolio',
-      href: '#/portofolio/milkypedia',
-    },
-    {
-      img: EDITORIAL_IMAGES.beauty,
-      title: 'Identitas Visual & Tutorial Produk',
-      tag: 'Nea Beauty · Branding & Kecantikan',
-      desc: 'Menawarkan perancangan identitas visual klien, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
-      cta: 'Lihat portofolio',
-      href: '#/portofolio/neabeauty',
-    },
-    {
-      img: EDITORIAL_IMAGES.studio,
-      title: 'Produksi Video & Live Streaming Studio',
-      tag: 'UPSociety Studio · Live & Video',
-      desc: 'Menawarkan pengelolaan siaran live commerce, setup studio produksi profesional, host terlatih, serta laporan performa berkala.',
-      cta: 'Lihat layanan',
-      href: '#/upsociety',
-    },
-  ]
+  const cmsList = typeof mgPortfolios === 'function' ? mgPortfolios().filter((p) => p && p.is_active !== false) : []
+  const showcases = cmsList.length
+    ? cmsList.map((p) => {
+        const slug = String(p.client_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+        const matchedBrand = brands.find((b) => b.slug === slug)
+        const fallbackHref = p.href || (matchedBrand ? '#/portofolio/' + matchedBrand.slug : '#kontak')
+        const rawImg = p.image_url || EDITORIAL_IMAGES.fnb
+        const imgSrc = /^https?:\/\/|^data:image\//i.test(rawImg) || rawImg.startsWith('/') ? rawImg : A(rawImg)
+        return {
+          img: imgSrc,
+          title: p.title || p.client_name,
+          tag: [p.client_name, p.category].filter(Boolean).join(' · '),
+          desc: p.summary || '',
+          metric: p.metrics_highlight || '',
+          cta: matchedBrand ? 'Lihat portofolio' : 'Konsultasi serupa',
+          href: fallbackHref,
+        }
+      })
+    : [
+        {
+          img: EDITORIAL_IMAGES.fnb,
+          title: 'Kampanye Konten & Edukasi F&B',
+          tag: 'Milkypedia · Konten & Visual',
+          desc: 'Menawarkan perencanaan pilar konten, produksi foto serta video pendek edukatif, dan penulisan copy untuk mendorong interaksi audiens.',
+          metric: '',
+          cta: 'Lihat portofolio',
+          href: '#/portofolio/milkypedia',
+        },
+        {
+          img: EDITORIAL_IMAGES.beauty,
+          title: 'Identitas Visual & Tutorial Produk',
+          tag: 'Nea Beauty · Branding & Kecantikan',
+          desc: 'Menawarkan perancangan identitas visual klien, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
+          metric: '',
+          cta: 'Lihat portofolio',
+          href: '#/portofolio/neabeauty',
+        },
+        {
+          img: EDITORIAL_IMAGES.studio,
+          title: 'Produksi Video & Live Streaming Studio',
+          tag: 'UPSociety Studio · Live & Video',
+          desc: 'Menawarkan pengelolaan siaran live commerce, setup studio produksi profesional, host terlatih, serta laporan performa berkala.',
+          metric: '',
+          cta: 'Lihat layanan',
+          href: '#/upsociety',
+        },
+      ]
   return `
   <section id="portofolio" class="bg-white py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
       ${sectionTitle('Portofolio', 'Eksplorasi produksi kreatif, pengelolaan media sosial, dan capaian klien yang bekerja sama dengan kami.', 'Karya Pilihan')}
       <div class="grid gap-6 md:grid-cols-3">
         ${showcases.map((s) => `
-          <a href="${s.href}" class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-[#0F4C81] hover:shadow-md">
+          <a href="${esc(s.href)}" class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-[#0F4C81] hover:shadow-md">
             <div class="relative aspect-[16/10] overflow-hidden bg-slate-100">
-              <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.img}" alt="${esc(s.title)}" class="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+              <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(s.img)}" alt="${esc(s.title)}" onerror="this.src='${EDITORIAL_IMAGES.studio}'" class="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
             </div>
             <div class="flex flex-1 flex-col justify-between p-6">
               <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#0284C7]">${esc(s.tag)}</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#0284C7]">${esc(s.tag)}${s.metric ? ' · ' + esc(s.metric) : ''}</p>
                 <h3 class="mt-1.5 font-display text-lg font-bold leading-snug text-[#0B1F3A] group-hover:text-[#0F4C81]">${esc(s.title)}</h3>
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
               </div>

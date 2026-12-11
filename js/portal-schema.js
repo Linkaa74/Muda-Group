@@ -10,8 +10,19 @@
 
   var ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
   var CONTENT_PILLARS = ['Awareness', 'Promotion', 'Engagement', 'Branding', 'Education'];
+  var CONTENT_PLATFORMS = ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Threads', 'X', 'TikTok'];
+  var META_BUSINESS_URL = 'https://share.google/flwRBKmxvJe3GqpjE';
   var RESTRICTED_DIRECTOR_ONLY_MENUS = ['pph', 'bayar', 'surat', 'template', 'karyawan'];
+  var DIRECTOR_STRICT_MENUS = ['pph', 'surat', 'template', 'karyawan', 'admin'];
   var DEFAULT_WA_PAYROLL_TEMPLATE = 'Halo {nama} ({posisi}),\n\nBerikut rincian gaji Anda bulan ini:\n{rincian}\nTotal Gaji Diterima: {total}\n\nTerima kasih,\nMuda Group';
+  var FIXED_MONTHLY_TIMELINE = [
+    { dateLabel: 'Tanggal 1–5', text: 'Content Planner dikirim ke client (serentak atau berkala sesuai kebutuhan client).' },
+    { dateLabel: 'Tanggal 6', text: 'Proses revisi Content Planner berdasarkan feedback client.' },
+    { dateLabel: 'Tanggal 7', text: 'Content Planner final diupload ke Grup DIV Kreatif sebagai acuan produksi.' },
+    { dateLabel: 'Tanggal 8', text: 'Mulai proses produksi konten.' },
+    { dateLabel: 'Tanggal 8–13', text: 'Pengambilan konten (visit area), shooting, dan pengumpulan aset pendukung.' },
+    { dateLabel: 'Tanggal 15', text: 'Mulai upload konten sesuai jadwal yang telah ditentukan.' }
+  ];
 
   var CAL_STATUS_META = {
     GREEN: {
@@ -53,9 +64,16 @@
     return sess.id === 'direktur';
   }
 
+  function isSecretary(sess) {
+    if (!sess) return false;
+    if (String(sess.rbacRole || '').toUpperCase() === 'SEKRETARIS') return true;
+    return sess.id === 'sekretaris';
+  }
+
   function portalRoleOf(sess) {
     if (!sess) return 'Client';
     if (isSuperAdmin(sess)) return 'SUPER_ADMIN';
+    if (isSecretary(sess)) return 'SEKRETARIS';
     if (String(sess.rbacRole || '').toUpperCase() === 'CLIENT' || sess.id === 'klien') return 'Client';
     return 'PIC';
   }
@@ -68,7 +86,7 @@
     var list = Array.isArray(items) ? items : [];
     var opts = options || {};
     if (!sess) return [];
-    if (isSuperAdmin(sess)) return list.slice();
+    if (isSuperAdmin(sess) || isSecretary(sess)) return list.slice();
 
     var role = portalRoleOf(sess);
     if (role === 'Client') {
@@ -200,6 +218,7 @@
 
     if (!isSuperAdmin(sess)) {
       list = list.filter(function (id) {
+        if (id === 'bayar' && isSecretary(sess)) return true;
         return RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) === -1;
       });
     }
@@ -302,8 +321,8 @@
 
   function safeProfileImageUrl(url) {
     var s = String(url || '').trim();
-    if (!s) return '';
-    if (s.indexOf('/uploads/') === 0) return s;
+    if (!s || /\s/.test(s)) return '';
+    if (s.indexOf('/uploads/') === 0 || s.indexOf('/public/assets/') === 0 || s.indexOf('images/') === 0 || s.indexOf('logos/') === 0 || s.indexOf('brand/') === 0) return s;
     if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
     return '';
   }
@@ -311,8 +330,9 @@
   function formatCuratedHeaderHighlights(userRecord, sess) {
     var u = userRecord && typeof userRecord === 'object' ? userRecord : {};
     var s = sess && typeof sess === 'object' ? sess : {};
-    var rawName = cleanDashValue(u.full_name, '') || cleanDashValue(u.name, '') || cleanDashValue(s.name, '') || (isSuperAdmin(s) ? 'Ariqoh' : 'Pengguna');
-    var roleTitle = cleanDashValue(u.position_title, '') || (isSuperAdmin(s) ? 'Direktur Utama' : (portalRoleOf(s) === 'Client' ? 'Klien' : 'PIC'));
+    var rawName = cleanDashValue(u.full_name, '') || cleanDashValue(u.name, '') || cleanDashValue(s.name, '') || (isSuperAdmin(s) ? 'Ariqoh' : (isSecretary(s) ? 'Sekretaris' : 'Pengguna'));
+    var defaultTitle = isSuperAdmin(s) ? 'Direktur Utama' : (isSecretary(s) ? 'Sekretaris' : (portalRoleOf(s) === 'Client' ? 'Klien' : 'PIC'));
+    var roleTitle = cleanDashValue(u.position_title, '') || defaultTitle;
     var nik = cleanDashValue(u.employee_id, '');
     var roleOrNik = nik ? (roleTitle + ' · NIK ' + nik) : roleTitle;
     return {
@@ -433,13 +453,139 @@
   function canRoleAccessMenu(sess, menuId) {
     var id = String(menuId || '').trim();
     if (!id) return false;
-    if (RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) !== -1) {
-      return isSuperAdmin(sess);
+    if (id === 'bayar') {
+      return isSuperAdmin(sess) || isSecretary(sess);
     }
-    if (id === 'admin') {
+    if (DIRECTOR_STRICT_MENUS.indexOf(id) !== -1 || RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) !== -1) {
       return isSuperAdmin(sess);
     }
     return true;
+  }
+
+  function normalizePlatforms(input, fallbackToInstagram) {
+    var rawList = [];
+    if (Array.isArray(input)) {
+      rawList = input;
+    } else if (typeof input === 'string' && input.trim()) {
+      rawList = input.split(/[,;|]+/);
+    }
+    var canonicalMap = {};
+    CONTENT_PLATFORMS.forEach(function (p) {
+      canonicalMap[p.toLowerCase()] = p;
+    });
+    canonicalMap['twitter'] = 'X';
+    canonicalMap['ig'] = 'Instagram';
+    canonicalMap['fb'] = 'Facebook';
+    canonicalMap['yt'] = 'YouTube';
+    canonicalMap['tt'] = 'TikTok';
+    canonicalMap['li'] = 'LinkedIn';
+
+    var seen = {};
+    var out = [];
+    rawList.forEach(function (item) {
+      var k = String(item || '').trim().toLowerCase();
+      if (!k) return;
+      var matched = canonicalMap[k];
+      if (!matched) {
+        CONTENT_PLATFORMS.forEach(function (p) {
+          if (!matched && k.indexOf(p.toLowerCase()) !== -1) matched = p;
+        });
+      }
+      if (matched && !seen[matched]) {
+        seen[matched] = true;
+        out.push(matched);
+      }
+    });
+    if (!out.length && fallbackToInstagram !== false) {
+      return ['Instagram'];
+    }
+    return out;
+  }
+
+  function parseIdrAmount(val) {
+    if (typeof val === 'number') {
+      return isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+    }
+    var raw = String(val == null ? '' : val).trim();
+    if (!raw) return 0;
+    // Handle standard US/Excel decimal point ONLY when strictly <= 2 decimal digits and no dots elsewhere (e.g. "2500000.00")
+    var cleaned = raw.replace(/\s+/g, '').replace(/^idr/i, '').replace(/^rp/i, '').replace(/,-$/g, '');
+    if (/^\d+\.\d{1,2}$/.test(cleaned)) {
+      return Math.max(0, Math.round(parseFloat(cleaned) || 0));
+    }
+    if (/^\d+(,\d{1,2})$/.test(cleaned)) {
+      return Math.max(0, Math.round(parseFloat(cleaned.replace(',', '.')) || 0));
+    }
+    // Indonesian formatted decimal tail like "1.500.000,00"
+    cleaned = cleaned.replace(/,\d{1,2}$/, '');
+    var digitsOnly = cleaned.replace(/\D+/g, '');
+    if (!digitsOnly) return 0;
+    var parsed = parseInt(digitsOnly, 10);
+    return isFinite(parsed) ? Math.max(0, parsed) : 0;
+  }
+
+  var _idrFormatter = typeof Intl !== 'undefined' && Intl.NumberFormat
+    ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    : null;
+
+  function formatIdrCurrency(val) {
+    var num = parseIdrAmount(val);
+    if (_idrFormatter) {
+      return _idrFormatter.format(num).replace(/\u00a0/g, ' ');
+    }
+    return 'Rp ' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function parseKolRows(rows, defaultBrand, defaultPicEmail) {
+    var list = Array.isArray(rows) ? rows : [];
+    var out = [];
+    var errors = [];
+    list.forEach(function (row, idx) {
+      if (!row || typeof row !== 'object') return;
+      var normMap = {};
+      Object.keys(row).forEach(function (k) {
+        normMap[String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')] = row[k];
+      });
+      var pick = function (keys) {
+        for (var i = 0; i < keys.length; i++) {
+          var v = normMap[keys[i]];
+          if (v !== undefined && v !== null && String(v).trim() !== '') return cleanDashValue(v, '');
+        }
+        return '';
+      };
+      var kolName = pick(['kolname', 'namakol', 'nama', 'name', 'creator', 'influencer']);
+      if (!kolName) {
+        errors.push('Baris ' + (idx + 1) + ': nama KOL kosong.');
+        return;
+      }
+      var platformRaw = pick(['platform', 'sosmed', 'channel', 'media']) || 'Instagram';
+      var profileLink = pick(['profilelink', 'link', 'url', 'akun', 'tautan', 'profile']);
+      var contact = pick(['contactnumber', 'contact', 'kontak', 'wa', 'whatsapp', 'phone', 'hp', 'nohp', 'telepon']);
+      var feeRaw = normMap.fee !== undefined ? normMap.fee : (normMap.rate !== undefined ? normMap.rate : (normMap.biaya !== undefined ? normMap.biaya : (normMap.tarif !== undefined ? normMap.tarif : (normMap.harga !== undefined ? normMap.harga : 0))));
+      var fee = parseIdrAmount(feeRaw);
+      var status = pick(['status', 'stage', 'tahap']) || 'Aktif';
+      var brand = normalizeClientName(pick(['brand', 'klien', 'client']) || defaultBrand || 'Alto') || 'Alto';
+      var notes = pick(['notes', 'catatan', 'keterangan']);
+      out.push({
+        id: 'kol-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+        brand: brand,
+        kol_name: kolName,
+        platform: platformRaw,
+        profile_link: safeExternalUrl(profileLink) || profileLink,
+        contact_number: contact,
+        fee: fee,
+        status: status,
+        pic_email: defaultPicEmail || '',
+        notes: notes
+      });
+    });
+    return { rows: out, errors: errors };
+  }
+
+  function safeSignatureDataUrl(url) {
+    var s = String(url || '').trim();
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
+    return safeProfileImageUrl(s);
   }
 
   function filterIncidentsByClient(incidents, sess, selectedBrand) {
@@ -479,7 +625,7 @@
   }
 
   function formatIdrPlain(num) {
-    var n = Math.round(Number(num) || 0);
+    var n = parseIdrAmount(num);
     return 'Rp ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
@@ -488,15 +634,16 @@
     var row = emp && typeof emp === 'object' ? emp : {};
     var nama = cleanDashValue(row.nama, 'Karyawan');
     var posisi = cleanDashValue(row.posisi, 'Tim Muda Group');
-    var gajiPokok = Number(row.gajiPokok) || 0;
+    var gajiPokok = parseIdrAmount(row.gajiPokok);
     var clientPays = Array.isArray(row.clientPays) ? row.clientPays : [];
-    var subtotalKlien = Number(row.subtotalKlien) || clientPays.reduce(function (sum, x) { return sum + (Number(x && x.amount) || 0); }, 0);
-    var total = Number(row.total) || (gajiPokok + subtotalKlien);
+    var subtotalKlien = parseIdrAmount(row.subtotalKlien) || clientPays.reduce(function (sum, x) { return sum + parseIdrAmount(x && x.amount); }, 0);
+    var total = parseIdrAmount(row.total) || (gajiPokok + subtotalKlien);
     var lines = [];
     if (gajiPokok > 0) lines.push('• Gaji Pokok: ' + formatIdrPlain(gajiPokok));
     clientPays.forEach(function (cp) {
-      if (cp && (Number(cp.amount) || 0) > 0) {
-        lines.push('• Klien ' + cleanDashValue(cp.client, 'Umum') + ': ' + formatIdrPlain(cp.amount));
+      var amt = parseIdrAmount(cp && cp.amount);
+      if (cp && amt > 0) {
+        lines.push('• Klien ' + cleanDashValue(cp.client, 'Umum') + ': ' + formatIdrPlain(amt));
       }
     });
     if (!lines.length) lines.push('• Total: ' + formatIdrPlain(total));
@@ -539,8 +686,11 @@
     CAL_STATUS_META: CAL_STATUS_META,
     CLIENT_SCOPES: CLIENT_SCOPES,
     CONTENT_PILLARS: CONTENT_PILLARS,
+    CONTENT_PLATFORMS: CONTENT_PLATFORMS,
+    META_BUSINESS_URL: META_BUSINESS_URL,
     RESTRICTED_DIRECTOR_ONLY_MENUS: RESTRICTED_DIRECTOR_ONLY_MENUS,
     DEFAULT_WA_PAYROLL_TEMPLATE: DEFAULT_WA_PAYROLL_TEMPLATE,
+    FIXED_MONTHLY_TIMELINE: FIXED_MONTHLY_TIMELINE,
     normEmail: normEmail,
     cleanDashValue: cleanDashValue,
     normalizeClientName: normalizeClientName,
@@ -552,6 +702,11 @@
     parseProspectCsvText: parseProspectCsvText,
     validatePlannerFeedback: validatePlannerFeedback,
     normalizeContentPillar: normalizeContentPillar,
+    normalizePlatforms: normalizePlatforms,
+    parseIdrAmount: parseIdrAmount,
+    formatIdrCurrency: formatIdrCurrency,
+    parseKolRows: parseKolRows,
+    safeSignatureDataUrl: safeSignatureDataUrl,
     canRoleAccessMenu: canRoleAccessMenu,
     filterIncidentsByClient: filterIncidentsByClient,
     safeExternalUrl: safeExternalUrl,
@@ -559,6 +714,7 @@
     normalizeWaNumber: normalizeWaNumber,
     formatPayrollWaMessage: formatPayrollWaMessage,
     isSuperAdmin: isSuperAdmin,
+    isSecretary: isSecretary,
     portalRoleOf: portalRoleOf,
     isDirectorCalendarBlocked: isDirectorCalendarBlocked,
     filterByPicEmail: filterByPicEmail,

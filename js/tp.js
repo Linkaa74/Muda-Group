@@ -129,61 +129,11 @@ function tpPlannerCfg() {
   return TP.plannerConfig
 }
 function tpPlannerWindowState() {
-  const cfg = tpPlannerCfg()
   const today = tpTodayWib()
-  if (!cfg.enabled) {
-    return { active: false, locked: false, status: 'unset', today, startDate: cfg.startDate || '', maxDate: cfg.maxDate || '', daysLeft: null, reason: '' }
-  }
-  const s = cfg.startDate || ''
-  const e = cfg.maxDate || ''
-  if (s && today < s) {
-    return {
-      active: true,
-      locked: !!cfg.autoLock,
-      status: 'before',
-      today,
-      startDate: s,
-      maxDate: e,
-      daysLeft: null,
-      reason: `Pengisian belum dibuka. Rentang aktif mulai ${tpDayLong(s)}${e ? ' s.d. ' + tpDayLong(e) : ''}.`,
-    }
-  }
-  if (e && today > e) {
-    return {
-      active: true,
-      locked: !!cfg.autoLock,
-      status: 'expired',
-      today,
-      startDate: s,
-      maxDate: e,
-      daysLeft: -1,
-      reason: cfg.autoLock
-        ? `Sistem pengisian dikunci otomatis karena melewati tanggal maksimal (${tpDayLong(e)}). Hubungi Direktur atau Manajer Operasional untuk membuka kembali.`
-        : `Melewati batas waktu (${tpDayLong(e)}), penguncian otomatis tidak diaktifkan.`,
-    }
-  }
-  let daysLeft = null
-  if (e) {
-    const ms = new Date(e + 'T00:00:00') - new Date(today + 'T00:00:00')
-    daysLeft = Math.round(ms / 864e5)
-  }
-  return {
-    active: true,
-    locked: false,
-    status: 'open',
-    today,
-    startDate: s,
-    maxDate: e,
-    daysLeft,
-    reason: e
-      ? (daysLeft === 0 ? `Batas waktu pengisian hari ini (${tpDayLong(e)}).` : `Pengisian aktif s.d. ${tpDayLong(e)} (sisa ${daysLeft} hari).`)
-      : `Pengisian aktif mulai ${tpDayLong(s)}.`,
-  }
+  return { active: false, locked: false, status: 'open', today, startDate: '', maxDate: '', daysLeft: null, reason: '' }
 }
 function tpIsPicSubmissionLocked() {
-  if (!TP_SESS) return false
-  if (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || TP_SESS.id === 'klien') return false
-  return tpPlannerWindowState().locked
+  return false
 }
 
 /* ---------- Utilitas ---------- */
@@ -299,12 +249,25 @@ async function tpSaveForm(form) {
   const spec = TP_FIELDS[col].filter((f) => f.who === mode)
   const v = {}
   for (const f of spec) {
+    if (f.t === 'multicheck') {
+      const checked = [...form.querySelectorAll(`input[name="${f.k}"]:checked`)].map((c) => String(c.value || '').trim()).filter(Boolean)
+      v[f.k] = window.PortalSchema && typeof window.PortalSchema.normalizePlatforms === 'function'
+        ? window.PortalSchema.normalizePlatforms(checked)
+        : checked
+      continue
+    }
     const el = form.elements[f.k]
     if (!el) continue
     v[f.k] = f.t === 'num' ? Math.max(0, Number(el.value) || 0) : String(el.value || '').trim()
   }
 
   if (col === 'scheduledPosts' && mode === 'PIC') {
+    const pickedPlats = [...form.querySelectorAll('input[name="platforms"]:checked')].map((c) => String(c.value || '').trim()).filter(Boolean)
+    if (!pickedPlats.length) return toast('Pilih minimal satu platform publikasi.')
+    v.platforms = window.PortalSchema && typeof window.PortalSchema.normalizePlatforms === 'function'
+      ? window.PortalSchema.normalizePlatforms(pickedPlats)
+      : pickedPlats
+    v.platform = v.platforms.join(', ')
     if (v.reference_link) {
       const safeRef = window.PortalSchema && typeof window.PortalSchema.safeExternalUrl === 'function'
         ? window.PortalSchema.safeExternalUrl(v.reference_link)
@@ -759,7 +722,21 @@ function tpFieldHtml(f, item, defaults) {
   const hint = f.hint ? `<p class="tp-hint" id="${id}-h">${f.hint}</p>` : ''
   const aria = f.hint ? ` aria-describedby="${id}-h"` : ''
   let ctrl
-  if (f.t === 'select') {
+  if (f.t === 'multicheck') {
+    const initialArr = item
+      ? (Array.isArray(item[f.k]) && item[f.k].length ? item[f.k] : (item.platform ? String(item.platform).split(',').map((s) => s.trim()).filter(Boolean) : ['Instagram']))
+      : (Array.isArray(dflt) && dflt.length ? dflt : ['Instagram'])
+    const selected = window.PortalSchema && typeof window.PortalSchema.normalizePlatforms === 'function'
+      ? window.PortalSchema.normalizePlatforms(initialArr)
+      : initialArr
+    ctrl = `<div class="tp-plat-grid" role="group" aria-label="${esc(f.l)}">
+      ${(optsList || []).map((o) => {
+        const [v, l] = Array.isArray(o) ? o : [o, o]
+        return `<label class="tp-plat-chk"><input type="checkbox" name="${esc(f.k)}" value="${esc(v)}" ${selected.includes(v) ? 'checked' : ''}><span>${esc(l)}</span></label>`
+      }).join('')}
+    </div>`
+    return `<div class="tp-field"><span class="tp-label-b">${f.l}${f.r ? ' <span class="tp-req">(wajib)</span>' : ''}</span>${ctrl}${hint}</div>`
+  } else if (f.t === 'select') {
     ctrl = `<select id="${id}" name="${f.k}"${aria}>${optsList.map((o) => {
       const [v, l] = Array.isArray(o) ? o : [o, o]
       return `<option value="${esc(v)}" ${String(v) === String(raw) ? 'selected' : ''}>${esc(l)}</option>`
@@ -2635,6 +2612,107 @@ const TP_ACTS = {
     TP_UI.tab = 'kalender'
     tpRefresh()
   },
+  'adm-port-add': () => tpOpenPortfolioModal(null),
+  'adm-port-edit': (el) => tpOpenPortfolioModal(el.dataset.id),
+  'adm-port-del': (el) => tpDeletePortfolioItem(el.dataset.id),
+  'admin-logo-clear': async () => {
+    if (!tpIsSuperAdmin()) return
+    const cur = typeof mgDocumentSettings === 'function' ? mgDocumentSettings() : {}
+    const payload = { ...cur, letterhead_logo_url: '' }
+    const hdrs = Object.assign({ 'Content-Type': 'application/json' }, window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {})
+    try {
+      const r = await fetch('/api/document-settings', { method: 'POST', headers: hdrs, body: JSON.stringify(payload) })
+      const d = await r.json().catch(() => ({}))
+      if (typeof mgSaveDocumentSettings === 'function') mgSaveDocumentSettings(d.settings || payload)
+    } catch {
+      if (typeof mgSaveDocumentSettings === 'function') mgSaveDocumentSettings(payload)
+    }
+    if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+    tpRefresh(); toast('Logo kustom dihapus, kembali ke logo standar.')
+  },
+  'kol-detail-del': (el) => {
+    const id = el.dataset.id
+    if (!id) return
+    tpConfirm('Hapus data KOL ini?', 'Data KOL akan dihapus permanen dari daftar dan Supabase.', 'Ya, hapus', async () => {
+      TP.kolDetails = (TP.kolDetails || []).filter((x) => x.id !== id)
+      if (window.SBDB && typeof window.SBDB.deleteKolDetail === 'function') {
+        await window.SBDB.deleteKolDetail(id).catch(() => {})
+      }
+      tpSave(); tpRefresh(); toast('Data KOL dihapus.')
+    }, 'bad')
+  },
+  'chat-room': (el) => {
+    TP_UI.chatRoom = el.dataset.id || '#global-tim'
+    tpRefresh()
+  },
+  'val-clear-pad': () => {
+    if (typeof window.tpClearSignaturePad === 'function') window.tpClearSignaturePad()
+  },
+  'val-use-saved': () => {
+    if (typeof window.tpLoadSavedSignatureToPad === 'function') window.tpLoadSavedSignatureToPad()
+  },
+}
+
+function tpOpenPortfolioModal(portId) {
+  if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama (SUPER_ADMIN) yang dapat mengelola portofolio.')
+  const list = typeof mgPortfolios === 'function' ? mgPortfolios() : []
+  const item = portId ? list.find((p) => p.id === portId) : null
+  tpOpen(`
+    <h2 id="tp-ov-title">${item ? 'Ubah Item Portofolio' : 'Tambah Item Portofolio'}</h2>
+    <p class="tp-hint" style="margin-bottom:.8rem">Item yang aktif otomatis tampil pada bagian Portofolio di halaman depan website.</p>
+    <form class="tp-form" data-tp-form="admin-portfolio" data-id="${esc(item ? item.id : '')}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="ap-title">Judul Karya / Proyek <span class="tp-req">(wajib)</span></label>
+          <input id="ap-title" name="title" class="tp-input" required value="${esc(item ? item.title : '')}" placeholder="Contoh: Rebranding & Social Growth Alto"></div>
+        <div class="tp-field"><label for="ap-brand">Nama Klien / Kategori</label>
+          <input id="ap-brand" name="client_brand" class="tp-input" value="${esc(item ? (item.client_brand || '') : '')}" placeholder="Contoh: Alto / F&B / Skincare"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="ap-cat">Kategori Layanan</label>
+          <input id="ap-cat" name="category" class="tp-input" value="${esc(item ? (item.category || 'Social Media & Content') : 'Social Media & Content')}" placeholder="Social Media & Content"></div>
+        <div class="tp-field"><label for="ap-sort">Urutan</label>
+          <input id="ap-sort" name="sort_order" type="number" min="0" class="tp-input" value="${esc(item ? (item.sort_order ?? 1) : (list.length + 1))}"></div>
+      </div>
+      <div class="tp-field"><label for="ap-summary">Ringkasan Hasil / Dampak</label>
+        <textarea id="ap-summary" name="summary" class="tp-input" rows="3" placeholder="Jelaskan ringkas strategi dan hasil yang dicapai.">${esc(item ? (item.summary || '') : '')}</textarea></div>
+      <div class="tp-field"><label for="ap-img">URL Gambar / Foto Portofolio</label>
+        <input id="ap-img" name="image_url" class="tp-input" value="${esc(item ? (item.image_url || '') : '')}" placeholder="https://... atau unggah file di bawah">
+        <div style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem;flex-wrap:wrap">
+          <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 15)} Unggah Gambar
+            <input type="file" accept="image/jpeg,image/png,image/webp" data-tp-port-file style="display:none">
+          </label>
+          <span id="ap-img-status" class="tp-hint"></span>
+        </div>
+      </div>
+      <div class="tp-field"><label for="ap-link">Tautan Referensi (opsional)</label>
+        <input id="ap-link" name="external_url" class="tp-input" value="${esc(item ? (item.external_url || '') : '')}" placeholder="https://..."></div>
+      <label class="tp-check"><input type="checkbox" name="is_active" ${(!item || item.is_active !== false) ? 'checked' : ''}><span>Tampilkan di halaman depan website</span></label>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Portofolio</button>
+      </div>
+    </form>`)
+}
+
+async function tpDeletePortfolioItem(portId) {
+  if (!tpIsSuperAdmin() || !portId) return
+  tpConfirm('Hapus item portofolio?', 'Item ini akan dihapus dari halaman depan dan database.', 'Ya, hapus', async () => {
+    const hdrs = window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {}
+    try {
+      const r = await fetch('/api/portfolios/' + encodeURIComponent(portId), { method: 'DELETE', headers: hdrs })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok && Array.isArray(d.items) && typeof mgSavePortfolios === 'function') mgSavePortfolios(d.items)
+      else if (typeof mgPortfolios === 'function' && typeof mgSavePortfolios === 'function') {
+        mgSavePortfolios(mgPortfolios().filter((p) => p.id !== portId))
+      }
+    } catch {
+      if (typeof mgPortfolios === 'function' && typeof mgSavePortfolios === 'function') {
+        mgPortfolios(mgPortfolios().filter((p) => p.id !== portId))
+      }
+    }
+    if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+    tpRefresh(); toast('Item portofolio dihapus.')
+  }, 'bad')
 }
 
 /* ---------- Admin Settings, Dynamic Navigation & Annual Retention Helpers (SUPER_ADMIN) ---------- */
@@ -2707,7 +2785,7 @@ function tpOpenAdminUserModal(emailId) {
   TP.appUsers = Array.isArray(TP.appUsers) ? TP.appUsers : (typeof tpDefaultAppUsers === 'function' ? tpDefaultAppUsers() : [])
   const u = emailId ? TP.appUsers.find((x) => x.email.toLowerCase() === String(emailId).toLowerCase()) : null
   const roleJobs = (typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : []).map((j) => `<option value="${esc(j.id)}" ${(u && u.portal_role_id === j.id) ? 'selected' : ''}>${esc(j.label)}</option>`).join('')
-  const subMenuChoices = ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'uploads', 'pengaturan']
+  const subMenuChoices = ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'bayar', 'chat', 'validasi', 'uploads', 'pengaturan']
   const curSubs = (u && Array.isArray(u.allowed_submenus)) ? u.allowed_submenus : []
   tpOpen(`
     <h2 id="tp-ov-title">${u ? 'Ubah Akses User' : 'Tambah Whitelist User'}</h2>
@@ -2723,6 +2801,7 @@ function tpOpenAdminUserModal(emailId) {
         <div class="tp-field"><label for="au-role">Peran RBAC</label>
           <select id="au-role" name="role">
             <option value="PIC" ${(!u || u.role === 'PIC') ? 'selected' : ''}>PIC (Karyawan)</option>
+            <option value="SEKRETARIS" ${(u && u.role === 'SEKRETARIS') ? 'selected' : ''}>SEKRETARIS (Keuangan &amp; Jadwal)</option>
             <option value="Client" ${(u && u.role === 'Client') ? 'selected' : ''}>Client (Pemilik Klien)</option>
             <option value="SUPER_ADMIN" ${(u && u.role === 'SUPER_ADMIN') ? 'selected' : ''}>SUPER_ADMIN (Direktur)</option>
           </select></div>
@@ -2756,11 +2835,11 @@ function tpSaveAdminUser(form) {
   const waRaw = String((form.elements.wa_number && form.elements.wa_number.value) || '').trim()
   const wa_number = window.PortalSchema && typeof window.PortalSchema.normalizeWaNumber === 'function' ? (window.PortalSchema.normalizeWaNumber(waRaw) || waRaw) : waRaw
   const role = String(form.elements.role.value || 'PIC')
-  const portal_role_id = role === 'Client' ? 'klien' : (role === 'SUPER_ADMIN' ? 'direktur' : String(form.elements.portal_role_id.value || 'pic_konten'))
+  const portal_role_id = role === 'Client' ? 'klien' : (role === 'SUPER_ADMIN' ? 'direktur' : (role === 'SEKRETARIS' ? 'sekretaris' : String(form.elements.portal_role_id.value || 'pic_konten')))
   const brand = role === 'Client' ? (String(form.elements.brand.value || '').trim() || TP_BRANDS[0]) : null
   const client_id = brand ? String(brand).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : ''
-  const position_title = String(form.elements.position_title.value || '').trim() || (role === 'Client' ? 'Klien (Brand Owner)' : portal_role_id)
-  const restrictedMenus = (window.PortalSchema && window.PortalSchema.RESTRICTED_DIRECTOR_ONLY_MENUS) || ['pph', 'karyawan', 'bayar', 'surat', 'template']
+  const position_title = String(form.elements.position_title.value || '').trim() || (role === 'Client' ? 'Klien (Brand Owner)' : (role === 'SEKRETARIS' ? 'Sekretaris' : portal_role_id))
+  const restrictedMenus = (window.PortalSchema && window.PortalSchema.RESTRICTED_DIRECTOR_ONLY_MENUS) || ['pph', 'karyawan', 'surat', 'template', 'admin']
   const allowed_submenus = [...form.querySelectorAll('input[name="allowed_submenus"]:checked')]
     .map((c) => c.value)
     .filter((id) => role === 'SUPER_ADMIN' || !restrictedMenus.includes(id))
@@ -3005,6 +3084,65 @@ document.addEventListener('change', (e) => {
       if (prevImg) { prevImg.src = up.url; prevImg.hidden = false }
       if (st) st.textContent = `Foto profil "${up.fileName}" siap disimpan.`
     })
+  } else if (t.matches('[data-tp-logo-file]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file || typeof tpUploadFileToServer !== 'function') return
+    const st = document.getElementById('adm-logo-status')
+    if (st) st.textContent = `Mengunggah logo "${file.name}"...`
+    tpUploadFileToServer(file).then((up) => {
+      if (!up.ok) {
+        if (st) st.textContent = up.error || 'Gagal mengunggah logo.'
+        return toast(up.error || 'Gagal mengunggah logo perusahaan.')
+      }
+      const urlInp = document.getElementById('adm-logo-url')
+      const prevImg = document.getElementById('adm-logo-prev')
+      if (urlInp) urlInp.value = up.url
+      if (prevImg) { prevImg.src = up.url; prevImg.hidden = false }
+      if (st) st.textContent = `Logo "${up.fileName}" siap disimpan.`
+    })
+  } else if (t.matches('[data-tp-port-file]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file || typeof tpUploadFileToServer !== 'function') return
+    const st = document.getElementById('ap-img-status')
+    if (st) st.textContent = `Mengunggah gambar "${file.name}"...`
+    tpUploadFileToServer(file).then((up) => {
+      if (!up.ok) {
+        if (st) st.textContent = up.error || 'Gagal mengunggah gambar.'
+        return toast(up.error || 'Gagal mengunggah gambar portofolio.')
+      }
+      const inp = document.getElementById('ap-img')
+      if (inp) inp.value = up.url
+      if (st) st.textContent = `Gambar "${up.fileName}" siap disimpan.`
+    })
+  } else if (t.matches('[data-tp-kol-file]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file) return
+    ;(async () => {
+      try {
+        const X = await tpXlsx()
+        const buf = await file.arrayBuffer()
+        const wb = X.read(buf, { type: 'array' })
+        const sh = wb.Sheets[wb.SheetNames[0]]
+        const rawRows = X.utils.sheet_to_json(sh, { defval: '' })
+        const defBrand = tpScope() !== 'ALL' ? tpScope() : ((typeof tpClientNames === 'function' ? tpClientNames()[0] : '') || 'Alto')
+        const parsed = window.PortalSchema && typeof window.PortalSchema.parseKolRows === 'function'
+          ? window.PortalSchema.parseKolRows(rawRows, { defaultBrand: defBrand, picEmail: tpCurrentEmail() })
+          : []
+        if (!parsed.length) return toast('Tidak ada baris data KOL yang valid di file Excel/CSV.')
+        TP.kolDetails = TP.kolDetails || []
+        parsed.forEach((row) => TP.kolDetails.unshift(row))
+        if (window.SBDB && typeof window.SBDB.upsertKolDetails === 'function') {
+          await window.SBDB.upsertKolDetails(parsed).catch(() => {})
+        }
+        tpLog('PIC', 'IMPOR KOL', `Mengimpor ${parsed.length} data KOL dari "${file.name}".`)
+        tpSave(); tpRefresh(); toast(`Berhasil mengimpor ${parsed.length} data KOL ke daftar & Supabase.`)
+      } catch (err) {
+        toast((err && err.message) || 'Gagal membaca file Excel/CSV KOL.')
+      }
+    })()
   }
 })
 document.addEventListener('input', (e) => {
@@ -3216,6 +3354,164 @@ document.addEventListener('submit', (e) => {
     cfg.navOrder.push(id)
     tpLog('PIC', 'KONFIGURASI NAVIGASI', `Direktur menambah sub-menu kustom "${label}".`)
     tpSave(); tpCloseOverlay(true); tpRefresh(); toast('Sub-menu kustom ditambahkan.')
+  } else if (k === 'admin-doc-settings') {
+    if (!tpIsSuperAdmin()) return toast('Akses ditolak.')
+    const cur = typeof mgDocumentSettings === 'function' ? mgDocumentSettings() : {}
+    const payload = {
+      ...cur,
+      company_name: String((f.elements.company_name && f.elements.company_name.value) || cur.company_name || 'PT Muda Karya Group').trim(),
+      company_tagline: String((f.elements.company_tagline && f.elements.company_tagline.value) || cur.company_tagline || '').trim(),
+      letterhead_logo_url: String((f.elements.letterhead_logo_url && f.elements.letterhead_logo_url.value) || '').trim(),
+      company_address: String((f.elements.company_address && f.elements.company_address.value) || '').trim(),
+      director_name: String((f.elements.director_name && f.elements.director_name.value) || '').trim(),
+    }
+    const hdrs = Object.assign({ 'Content-Type': 'application/json' }, window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {})
+    fetch('/api/document-settings', { method: 'POST', headers: hdrs, body: JSON.stringify(payload) })
+      .then((r) => r.json().catch(() => ({})))
+      .then((d) => {
+        if (typeof mgSaveDocumentSettings === 'function') mgSaveDocumentSettings(d.settings || payload)
+        if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+        tpLog('PIC', 'LOGO & KOP', 'Direktur memperbarui Logo Perusahaan & Kop Dokumen.')
+        tpSave(); tpRefresh(); toast('Logo & Pengaturan Perusahaan tersimpan.')
+      })
+      .catch(() => {
+        if (typeof mgSaveDocumentSettings === 'function') mgSaveDocumentSettings(payload)
+        if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+        tpRefresh(); toast('Pengaturan logo disimpan secara lokal.')
+      })
+  } else if (k === 'admin-portfolio') {
+    if (!tpIsSuperAdmin()) return toast('Akses ditolak.')
+    const id = String(f.dataset.id || '').trim()
+    const payload = {
+      id: id || undefined,
+      title: String((f.elements.title && f.elements.title.value) || '').trim(),
+      client_brand: String((f.elements.client_brand && f.elements.client_brand.value) || '').trim(),
+      category: String((f.elements.category && f.elements.category.value) || 'Social Media & Content').trim(),
+      summary: String((f.elements.summary && f.elements.summary.value) || '').trim(),
+      image_url: String((f.elements.image_url && f.elements.image_url.value) || '').trim(),
+      external_url: String((f.elements.external_url && f.elements.external_url.value) || '').trim(),
+      sort_order: Number(f.elements.sort_order && f.elements.sort_order.value) || 0,
+      is_active: Boolean(f.elements.is_active && f.elements.is_active.checked),
+    }
+    if (!payload.title) return toast('Judul portofolio wajib diisi.')
+    const hdrs = Object.assign({ 'Content-Type': 'application/json' }, window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {})
+    fetch('/api/portfolios', { method: 'POST', headers: hdrs, body: JSON.stringify(payload) })
+      .then((r) => r.json().catch(() => ({})))
+      .then((d) => {
+        if (Array.isArray(d.items) && typeof mgSavePortfolios === 'function') mgSavePortfolios(d.items)
+        else if (typeof mgPortfolios === 'function' && typeof mgSavePortfolios === 'function') {
+          const list = mgPortfolios().slice()
+          const item = d.item || { ...payload, id: id || ('port-' + Date.now().toString(36)) }
+          const idx = list.findIndex((p) => p.id === item.id)
+          if (idx >= 0) list[idx] = item
+          else list.push(item)
+          mgSavePortfolios(list)
+        }
+        if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+        tpLog('PIC', 'PORTOFOLIO BERANDA', `Direktur menyimpan item portofolio "${payload.title}".`)
+        tpCloseOverlay(true); tpRefresh(); toast('Item portofolio tersimpan.')
+      })
+      .catch(() => toast('Gagal menyimpan portofolio.'))
+  } else if (k === 'kol-manual') {
+    const kolName = String((f.elements.kol_name && f.elements.kol_name.value) || '').trim()
+    const brand = String((f.elements.brand && f.elements.brand.value) || '').trim() || 'Alto'
+    const platform = String((f.elements.platform && f.elements.platform.value) || 'Instagram').trim()
+    const profileLink = String((f.elements.profile_link && f.elements.profile_link.value) || '').trim()
+    const contactNumber = String((f.elements.contact_number && f.elements.contact_number.value) || '').trim()
+    const feeRaw = String((f.elements.fee && f.elements.fee.value) || '0').trim()
+    const fee = window.PortalSchema && typeof window.PortalSchema.parseIdrAmount === 'function'
+      ? window.PortalSchema.parseIdrAmount(feeRaw)
+      : Math.max(0, Number(feeRaw.replace(/\D/g, '')) || 0)
+    const status = String((f.elements.status && f.elements.status.value) || 'Aktif').trim()
+    if (!kolName) return toast('Nama KOL wajib diisi.')
+    const row = {
+      id: 'kold-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      brand,
+      kol_name: kolName,
+      platform,
+      profile_link: profileLink,
+      contact_number: contactNumber,
+      fee,
+      status,
+      pic_email: tpCurrentEmail(),
+      created_at: new Date().toISOString(),
+    }
+    TP.kolDetails = TP.kolDetails || []
+    TP.kolDetails.unshift(row)
+    if (window.SBDB && typeof window.SBDB.upsertKolDetails === 'function') {
+      window.SBDB.upsertKolDetails([row]).catch(() => {})
+    }
+    f.reset()
+    tpLog('PIC', 'DATA KOL', `Menambahkan data KOL "${kolName}" (${brand}, fee ${window.PortalSchema ? window.PortalSchema.formatIdrCurrency(fee) : fee}).`)
+    tpSave(); tpRefresh(); toast(`Data KOL "${kolName}" tersimpan.`)
+  } else if (k === 'chat-send') {
+    const roomId = String(f.dataset.room || TP_UI.chatRoom || '#global-tim')
+    const message = String((f.elements.message && f.elements.message.value) || '').trim()
+    if (!message || !TP_SESS) return
+    const payload = {
+      id: 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      room_id: roomId,
+      sender_email: tpCurrentEmail(),
+      sender_name: TP_SESS.full_name || TP_SESS.name || tpJobLabel(),
+      sender_role: tpIsSuperAdmin() ? 'SUPER_ADMIN' : (tpIsKlien() ? 'Client' : (TP_SESS.rbacRole || TP_SESS.id || 'PIC')),
+      sender_avatar: TP_SESS.avatar_url || '',
+      message,
+      created_at: new Date().toISOString(),
+    }
+    TP.workspaceChats = TP.workspaceChats || []
+    TP.workspaceChats.push(payload)
+    if (TP.workspaceChats.length > 300) TP.workspaceChats.splice(0, TP.workspaceChats.length - 300)
+    if (window.SBDB && typeof window.SBDB.sendWorkspaceChat === 'function') {
+      window.SBDB.sendWorkspaceChat(payload).catch(() => {})
+    }
+    f.elements.message.value = ''
+    tpSave(); tpRefresh()
+    const stream = document.getElementById('tp-chat-stream')
+    if (stream) stream.scrollTop = stream.scrollHeight
+  } else if (k === 'validasi-sign') {
+    if (!TP_SESS) return
+    const documentTitle = String((f.elements.document_title && f.elements.document_title.value) || '').trim()
+    const documentRef = String((f.elements.document_ref && f.elements.document_ref.value) || '').trim()
+    const status = String((f.elements.status && f.elements.status.value) || 'TERVALIDASI').trim()
+    const note = String((f.elements.note && f.elements.note.value) || '').trim()
+    if (!documentTitle) return toast('Judul dokumen atau nomor referensi wajib diisi.')
+    const sigUrl = typeof window.tpGetSignaturePadDataUrl === 'function' ? window.tpGetSignaturePadDataUrl() : ''
+    if (!sigUrl) return toast('Silakan bubuhkan tanda tangan di kotak kanvas terlebih dahulu.')
+    const safeSig = window.PortalSchema && typeof window.PortalSchema.safeSignatureDataUrl === 'function'
+      ? window.PortalSchema.safeSignatureDataUrl(sigUrl)
+      : sigUrl
+    if (!safeSig) return toast('Format tanda tangan tidak valid.')
+    const saveStamp = async () => {
+      let hash = 'MG-VAL-' + Date.now().toString(36).toUpperCase()
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(documentTitle + '|' + documentRef + '|' + tpCurrentEmail() + '|' + safeSig.slice(0, 128)))
+          hash = Array.from(new Uint8Array(buf)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+        }
+      } catch {}
+      const rec = {
+        id: 'val-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+        document_title: documentTitle,
+        document_ref: documentRef || ('DOC/' + new Date().toISOString().slice(0, 10).replace(/-/g, '')),
+        signer_email: tpCurrentEmail(),
+        signer_name: TP_SESS.full_name || TP_SESS.name || tpJobLabel(),
+        signer_role: TP_SESS.position_title || tpJobLabel(),
+        signature_data_url: safeSig,
+        verification_hash: hash,
+        status,
+        note,
+        validated_at: new Date().toISOString(),
+      }
+      TP.documentValidations = TP.documentValidations || []
+      TP.documentValidations.unshift(rec)
+      try { localStorage.setItem('muda_saved_sig_' + (tpCurrentEmail() || TP_SESS.id), safeSig) } catch {}
+      if (window.SBDB && typeof window.SBDB.saveDocumentValidation === 'function') {
+        await window.SBDB.saveDocumentValidation(rec).catch(() => {})
+      }
+      tpLog('PIC', 'VALIDASI TTD', `${rec.signer_name} memvalidasi "${rec.document_title}" (${rec.verification_hash}).`)
+      tpSave(); tpRefresh(); toast(`Dokumen "${rec.document_title}" tervalidasi (${rec.verification_hash}).`)
+    }
+    saveStamp()
   }
 })
 /* Seret & lepas jadwal (Google Calendar style) */

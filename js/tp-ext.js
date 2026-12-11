@@ -16,8 +16,8 @@ const EXT_CAPS = {
   empView: ['direktur'],
   empEdit: ['direktur'],
   gajiInput: ['direktur'],
-  bayarAjukan: ['direktur'],
-  bayarPutus: ['direktur'],
+  bayarAjukan: ['direktur', 'sekretaris'],
+  bayarPutus: ['direktur', 'sekretaris'],
   pphUbah: ['direktur'],
   pphVerif: ['direktur'],
   suratImpor: ['direktur'],
@@ -26,6 +26,7 @@ const EXT_CAPS = {
 }
 const EXT_POSITIONS = [
   { roleId: 'direktur', position: 'Direktur Utama', defaultName: 'Ariqoh', username: 'ariqoh@direktur' },
+  { roleId: 'sekretaris', position: 'Sekretaris', defaultName: 'Sekretaris', username: 'sekretaris@upsociety' },
   { roleId: 'manajer', position: 'Manajer Operasional', defaultName: 'Okta', username: 'okta@manajemen' },
   { roleId: 'pic_konten', position: 'Content Creator (PIC Konten)', defaultName: 'Samudra', username: 'samudra@konten' },
   { roleId: 'pic_desain', position: 'Graphic Design (PIC Desain)', defaultName: 'Arofi', username: 'arofi@desain' },
@@ -1032,47 +1033,184 @@ function extPanelData() {
       <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Klien</th><th>Metrik</th><th>Nilai</th><th>Tanggal</th><th>Sumber</th></tr></thead><tbody>${table(ds.monitoring, ['klien', 'metrik', 'nilai', 'tanggal'])}</tbody></table></div></section>`
 }
 
-/* ---------- 3. Pembayaran ---------- */
-function extPayVisible(p) { return extCan('bayarPutus') || p.pengaju === TP_SESS.id }
+/* ---------- 3. Pembayaran & Pengeluaran (Direktur & Sekretaris) ---------- */
+function extParseRp(val) {
+  if (typeof PortalSchema !== 'undefined' && typeof PortalSchema.parseIdrAmount === 'function') {
+    return PortalSchema.parseIdrAmount(val)
+  }
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0
+  const raw = String(val || '').replace(/rp/gi, '').replace(/\s+/g, '').trim()
+  if (!raw) return 0
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw)) return Math.max(0, Math.round(Number(raw.replace(/\./g, '').replace(',', '.')) || 0))
+  const digits = raw.replace(/[^0-9]/g, '')
+  return digits ? Math.max(0, Number(digits) || 0) : 0
+}
+function extCanFinance() {
+  if (!TP_SESS) return false
+  if (typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()) return true
+  if (typeof PortalSchema !== 'undefined' && typeof PortalSchema.isSecretary === 'function' && PortalSchema.isSecretary(TP_SESS)) return true
+  return TP_SESS.id === 'direktur' || TP_SESS.id === 'sekretaris'
+}
+function extPayVisible(p) { return extCanFinance() || extCan('bayarPutus') || p.pengaju === (TP_SESS && TP_SESS.id) }
 function extPayAdd() {
-  if (!extCan('bayarAjukan')) return toast('Jabatan Anda tidak bisa mengajukan pembayaran.')
-  const penerima = $('#xp-pen').value.trim(), deskripsi = $('#xp-desc').value.trim(), nominal = Number($('#xp-nom').value), tanggal = $('#xp-tgl').value
-  if (!penerima || !deskripsi || !(nominal > 0) || !extIsDate(tanggal)) return toast('Penerima, deskripsi, nominal (lebih dari 0), dan tanggal wajib diisi.')
+  if (!extCanFinance() && !extCan('bayarAjukan')) return toast('Menu Pembayaran khusus untuk Direktur Utama dan Sekretaris.')
+  const penerima = $('#xp-pen').value.trim()
+  const deskripsi = $('#xp-desc').value.trim()
+  const kategori = ($('#xp-kat') && $('#xp-kat').value.trim()) || 'Operasional'
+  const jenis = ($('#xp-jenis') && $('#xp-jenis').value) || 'pengeluaran'
+  const nominal = extParseRp($('#xp-nom').value)
+  const tanggal = $('#xp-tgl').value
+  if (!penerima || !deskripsi || !(nominal > 0) || !extIsDate(tanggal)) return toast('Penerima, deskripsi, nominal (lebih dari Rp 0), dan tanggal wajib diisi.')
   const id = 'pay-' + Date.now().toString(36)
-  EXT.payments.push({ id, tanggal, penerima, deskripsi, nominal, status: 'diajukan', pengaju: TP_SESS.id, pengajuLabel: extWho(), log: [] })
+  const rec = {
+    id,
+    tanggal,
+    penerima,
+    deskripsi,
+    kategori,
+    jenis,
+    nominal,
+    status: 'diajukan',
+    pengaju: TP_SESS.id,
+    pengajuLabel: extWho(),
+    created_by: (typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : '') || TP_SESS.email || TP_SESS.id,
+    log: [],
+  }
+  EXT.payments.push(rec)
   EXT.pay.push({ waktu: tpNowStr(), oleh: extWho(), peran: TP_SESS.id, id, penerima, dari: null, ke: 'diajukan' })
-  extSave(); tpRefresh(); toast('Pengajuan dicatat.')
+  if (window.SBDB && typeof window.SBDB.upsertFinanceRecord === 'function') {
+    window.SBDB.upsertFinanceRecord(rec).catch(() => {})
+  }
+  if (typeof tpLog === 'function') { tpLog('PIC', 'PEMBAYARAN', `${extWho()} mencatat ${jenis} "${deskripsi}" untuk ${penerima} (${rp(nominal)}).`); tpSave() }
+  extSave(); tpRefresh(); toast('Catatan pembayaran tersimpan (' + rp(nominal) + ').')
 }
 function extPaySet(id, to) {
-  if (!extCan('bayarPutus')) return toast('Hanya Manajer Operasional yang bisa menyetujui pembayaran.')
+  if (!extCanFinance() && !extCan('bayarPutus')) return toast('Hanya Direktur Utama atau Sekretaris yang dapat mengubah status pembayaran.')
   const p = EXT.payments.find((x) => x.id === id)
   if (!p || !(EXT_PAY_NEXT[p.status] || []).includes(to)) return
+  p.log = p.log || []
   p.log.push({ waktu: tpNowStr(), oleh: extWho(), dari: p.status, ke: to })
   EXT.pay.push({ waktu: tpNowStr(), oleh: extWho(), peran: TP_SESS.id, id, penerima: p.penerima, dari: p.status, ke: to })
-  p.status = to; extSave(); tpRefresh()
+  p.status = to
+  if (window.SBDB && typeof window.SBDB.upsertFinanceRecord === 'function') {
+    window.SBDB.upsertFinanceRecord(p).catch(() => {})
+  }
+  extSave(); tpRefresh()
+}
+function extPayDelete(id) {
+  if (!extCanFinance()) return toast('Akses ditolak.')
+  const target = (EXT.payments || []).find((x) => x.id === id)
+  if (!target) return
+  tpConfirm(
+    'Hapus catatan pembayaran ini?',
+    `Baris pembayaran <strong>${esc(target.penerima)}</strong> (${esc(target.deskripsi)}) sebesar <strong>${rp(target.nominal)}</strong> akan dihapus dari daftar dan Supabase.`,
+    'Ya, hapus',
+    async () => {
+      EXT.payments = (EXT.payments || []).filter((x) => x.id !== id)
+      EXT.pay.push({ waktu: tpNowStr(), oleh: extWho(), peran: TP_SESS.id, id, penerima: target.penerima, dari: target.status, ke: 'dihapus' })
+      if (window.SBDB && typeof window.SBDB.deleteFinanceRecord === 'function') {
+        await window.SBDB.deleteFinanceRecord(id).catch(() => {})
+      }
+      if (typeof tpLog === 'function') { tpLog('PIC', 'HAPUS PEMBAYARAN', `${extWho()} menghapus pembayaran "${target.penerima}" (${rp(target.nominal)}).`); tpSave() }
+      extSave(); tpRefresh(); toast('Catatan pembayaran dihapus.')
+    },
+    'bad'
+  )
+}
+async function extPayExportExcel() {
+  if (!extCanFinance()) return
+  const periodF = EXT_UI.payPeriode || ''
+  const stF = EXT_UI.payStatus || 'ALL'
+  const rows = (EXT.payments || [])
+    .filter(extPayVisible)
+    .filter((p) => (!periodF || String(p.tanggal || '').startsWith(periodF)) && (stF === 'ALL' || p.status === stF))
+    .map((p) => ({
+      Tanggal: p.tanggal || '',
+      Jenis: p.jenis || 'pengeluaran',
+      Kategori: p.kategori || 'Operasional',
+      Penerima: p.penerima || '',
+      Deskripsi: p.deskripsi || '',
+      'Nominal (Angka)': Number(p.nominal || 0),
+      'Nominal (IDR)': rp(p.nominal || 0),
+      'Diajukan Oleh': p.pengajuLabel || '',
+      Status: EXT_PAY[p.status] || p.status || '',
+    }))
+  if (!rows.length) return toast('Belum ada data pembayaran yang cocok untuk diunduh.')
+  await extXlsxOut(`rekap-pembayaran-${periodF || extToday()}.xlsx`, rows, ['Tanggal', 'Jenis', 'Kategori', 'Penerima', 'Deskripsi', 'Nominal (Angka)', 'Nominal (IDR)', 'Diajukan Oleh', 'Status'])
+  if (typeof tpLog === 'function') { tpLog('PIC', 'EKSPOR PEMBAYARAN', `${extWho()} mengunduh Rekap Excel Pembayaran (${rows.length} baris).`); tpSave() }
+  toast('Rekap Excel Pembayaran berhasil diunduh.')
 }
 function extPanelBayar() {
-  if (typeof tpIsSuperAdmin === 'function' ? !tpIsSuperAdmin() : (!TP_SESS || TP_SESS.id !== 'direktur')) {
-    return tpEmpty('Menu Pembayaran dibatasi khusus untuk Direktur Utama (SUPER_ADMIN).')
+  if (!extCanFinance()) {
+    return tpEmpty('Menu Pembayaran hanya dapat diakses oleh Direktur Utama (SUPER_ADMIN) dan Sekretaris.')
   }
-  const sub = `<div class="x-row"><button type="button" class="tp-btn ${EXT_UI.pay === 'daftar' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-pay-tab" data-id="daftar">Daftar pembayaran</button>
-    <button type="button" class="tp-btn ${EXT_UI.pay === 'riwayat' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-pay-tab" data-id="riwayat">Riwayat perubahan</button></div>`
+  const sub = `<div class="x-row">
+    <button type="button" class="tp-btn ${EXT_UI.pay === 'daftar' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-pay-tab" data-id="daftar">Daftar Pembayaran</button>
+    <button type="button" class="tp-btn ${EXT_UI.pay === 'riwayat' ? 'tp-btn--primary' : 'tp-btn--ghost'} tp-btn--sm" data-tp-act="x-pay-tab" data-id="riwayat">Riwayat Perubahan</button>
+    <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-pay-excel">${ic('Download', 16)} Download Rekap Excel</button>
+  </div>`
   if (EXT_UI.pay === 'riwayat') {
-    const rows = EXT.pay.slice().reverse().filter((l) => extCan('bayarPutus') || (EXT.payments.find((p) => p.id === l.id) || {}).pengaju === TP_SESS.id)
-    return `<section class="tp-card"><h2 class="tp-h2">Pembayaran</h2>${sub}
+    const rows = EXT.pay.slice().reverse().filter((l) => extCanFinance() || extCan('bayarPutus') || (EXT.payments.find((p) => p.id === l.id) || {}).pengaju === TP_SESS.id)
+    return `<section class="tp-card"><div class="tp-head"><div><h2 class="tp-h2">Pembayaran &amp; Pengeluaran</h2><p class="tp-sub">Riwayat audit pencatatan dan perubahan status pembayaran.</p></div></div>${sub}
       <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Waktu</th><th>Penerima</th><th>Oleh</th><th>Perubahan</th></tr></thead><tbody>
-      ${rows.map((l) => `<tr><td>${esc(l.waktu)}</td><td>${esc(l.penerima)}</td><td>${esc(l.oleh)}</td><td>${l.dari ? esc(EXT_PAY[l.dari]) + ' &rarr; ' : ''}${esc(EXT_PAY[l.ke])}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada riwayat.</td></tr>'}
-      </tbody></table></div><p class="tp-hint">Riwayat tidak bisa diubah atau dihapus dari layar ini.</p></section>`
+      ${rows.map((l) => `<tr><td>${esc(l.waktu)}</td><td>${esc(l.penerima)}</td><td>${esc(l.oleh)}</td><td>${l.dari ? esc(EXT_PAY[l.dari] || l.dari) + ' &rarr; ' : ''}${esc(EXT_PAY[l.ke] || l.ke)}</td></tr>`).join('') || '<tr><td colspan="4">Belum ada riwayat.</td></tr>'}
+      </tbody></table></div></section>`
   }
-  const list = EXT.payments.filter(extPayVisible).slice().reverse()
-  return `<section class="tp-card"><h2 class="tp-h2">Pembayaran</h2>${sub}
-    <p class="tp-hint">Alur contoh, belum disahkan: PIC mengajukan, Manajer Operasional menyetujui atau menolak, lalu menandai dibayar. Satu tahap, tanpa batas nominal. PIC hanya melihat pengajuannya sendiri.</p>
-    <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Tanggal</th><th>Penerima</th><th>Deskripsi</th><th>Nominal</th><th>Diajukan oleh</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-    ${list.map((p) => `<tr><td>${esc(p.tanggal)}</td><td>${esc(p.penerima)}</td><td>${esc(p.deskripsi)}</td><td>Rp ${Number(p.nominal).toLocaleString('id-ID')}</td><td>${esc(p.pengajuLabel)}</td><td>${EXT_PAY[p.status]}</td>
-      <td>${extCan('bayarPutus') && EXT_PAY_NEXT[p.status] ? EXT_PAY_NEXT[p.status].map((to) => `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-pay-set" data-id="${esc(p.id)}" data-to="${to}">${{ disetujui: 'Setujui', ditolak: 'Tolak', dibayar: 'Tandai dibayar' }[to]}</button>`).join(' ') : '<span class="tp-hint">Baca saja</span>'}</td></tr>`).join('')
-      || '<tr><td colspan="7">Belum ada pengajuan.</td></tr>'}</tbody></table></div></section>
-    ${extCan('bayarAjukan') ? `<section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem">Ajukan pembayaran</h3>
-      <div class="x-row"><input id="xp-pen" placeholder="Penerima"><input id="xp-desc" placeholder="Deskripsi"><input id="xp-nom" type="number" min="1" placeholder="Nominal (Rp)"><input id="xp-tgl" type="date" value="${extToday()}"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pay-add">Ajukan</button></div></section>` : ''}`
+  const periodF = EXT_UI.payPeriode || ''
+  const stF = EXT_UI.payStatus || 'ALL'
+  const list = EXT.payments
+    .filter(extPayVisible)
+    .filter((p) => (!periodF || String(p.tanggal || '').startsWith(periodF)) && (stF === 'ALL' || p.status === stF))
+    .slice()
+    .reverse()
+  const totalFiltered = list.reduce((sum, p) => sum + extParseRp(p.nominal), 0)
+  const totalPaid = list.filter((p) => p.status === 'dibayar').reduce((sum, p) => sum + extParseRp(p.nominal), 0)
+  return `
+  <section class="tp-card">
+    <div class="tp-head">
+      <div>
+        <h2 class="tp-h2">Pembayaran &amp; Pengeluaran</h2>
+        <p class="tp-sub">Dikelola oleh Direktur Utama &amp; Sekretaris, tersinkronisasi langsung dengan Supabase (<code>finance_records</code>).</p>
+      </div>
+      <div class="tp-row-actions">
+        <span class="tp-chip tp-chip--info tabular-nums">Total Daftar: ${rp(totalFiltered)}</span>
+        <span class="tp-chip tp-chip--ok tabular-nums">Sudah Dibayar: ${rp(totalPaid)}</span>
+      </div>
+    </div>
+    ${sub}
+    <div class="x-row">
+      <label>Bulan <input type="month" class="tp-input" style="width:auto" value="${esc(periodF)}" data-x-filter="payPeriode"></label>
+      <label>Status <select class="tp-input" style="width:auto" data-x-filter="payStatus">
+        <option value="ALL" ${stF === 'ALL' ? 'selected' : ''}>Semua status</option>
+        ${Object.entries(EXT_PAY).map(([k, v]) => `<option value="${esc(k)}" ${stF === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+      </select></label>
+      ${periodF || stF !== 'ALL' ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-pay-reset">Reset Filter</button>` : ''}
+    </div>
+    <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Tanggal</th><th>Penerima</th><th>Kategori &amp; Deskripsi</th><th>Nominal</th><th>Oleh</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+    ${list.map((p) => `<tr>
+      <td class="tabular-nums">${esc(p.tanggal)}</td>
+      <td><strong>${esc(p.penerima)}</strong></td>
+      <td><span class="tp-chip tp-chip--mute">${esc(p.kategori || 'Operasional')}</span> ${esc(p.deskripsi)}</td>
+      <td class="tabular-nums"><strong>${rp(extParseRp(p.nominal))}</strong></td>
+      <td>${esc(p.pengajuLabel || 'Tim')}</td>
+      <td><span class="tp-chip ${p.status === 'dibayar' ? 'tp-chip--ok' : p.status === 'ditolak' ? 'tp-chip--bad' : p.status === 'disetujui' ? 'tp-chip--info' : 'tp-chip--warn'}">${esc(EXT_PAY[p.status] || p.status)}</span></td>
+      <td><div class="tp-row-actions tp-actions--tight">
+        ${EXT_PAY_NEXT[p.status] ? EXT_PAY_NEXT[p.status].map((to) => `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-pay-set" data-id="${esc(p.id)}" data-to="${to}">${{ disetujui: 'Setujui', ditolak: 'Tolak', dibayar: 'Tandai Dibayar' }[to]}</button>`).join('') : ''}
+        <button type="button" class="tp-ib tp-ib--bad" data-tp-act="x-pay-del" data-id="${esc(p.id)}" title="Hapus pembayaran">${ic('Trash2', 14)}<span>Hapus</span></button>
+      </div></td></tr>`).join('')
+      || '<tr><td colspan="7">Belum ada catatan pembayaran.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem;margin-bottom:.3rem">Catat / Ajukan Pembayaran Baru</h3>
+    <p class="tp-hint" style="margin-bottom:.85rem">Masukkan nominal angka penuh atau format ribuan (mis. <code>1500000</code> atau <code>1.500.000</code>). Otomatis disimpan dalam Rupiah (Rp).</p>
+    <div style="display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));align-items:end">
+      <label class="tp-field" style="margin:0"><span>Penerima / Vendor</span><input id="xp-pen" class="tp-input" placeholder="Nama penerima atau vendor"></label>
+      <label class="tp-field" style="margin:0"><span>Kategori</span><input id="xp-kat" class="tp-input" placeholder="KOL / Operasional / Sewa" value="Operasional"></label>
+      <label class="tp-field" style="margin:0"><span>Deskripsi Pembayaran</span><input id="xp-desc" class="tp-input" placeholder="Keterangan transaksi"></label>
+      <label class="tp-field" style="margin:0"><span>Nominal (Rp)</span><input id="xp-nom" class="tp-input tabular-nums" type="text" inputmode="numeric" placeholder="Contoh: 1.500.000"></label>
+      <label class="tp-field" style="margin:0"><span>Tanggal</span><input id="xp-tgl" class="tp-input" type="date" value="${extToday()}"></label>
+      <div><button type="button" class="tp-btn tp-btn--primary" style="width:100%" data-tp-act="x-pay-add">${ic('Plus', 16)} Simpan Pembayaran</button></div>
+    </div>
+  </section>`
 }
 const extToday = () => new Date().toISOString().slice(0, 10)
 
@@ -1110,9 +1248,26 @@ function extPphCalc() {
   tpRefresh()
 }
 function extKeuAdd() {
-  const t = $('#xk-tgl').value, j = $('#xk-jenis').value, k = $('#xk-kat').value.trim(), n = Number($('#xk-nom').value), ket = $('#xk-ket').value.trim()
-  if (!extIsDate(t) || !k || !(n > 0)) return toast('Tanggal, kategori, dan nominal (lebih dari 0) wajib diisi.')
-  EXT.keu.push({ tanggal: t, jenis: j, kategori: k, nominal: n, ket }); extSave(); tpRefresh()
+  const t = $('#xk-tgl').value, j = $('#xk-jenis').value, k = $('#xk-kat').value.trim(), n = extParseRp($('#xk-nom').value), ket = $('#xk-ket').value.trim()
+  if (!extIsDate(t) || !k || !(n > 0)) return toast('Tanggal, kategori, dan nominal (lebih dari Rp 0) wajib diisi.')
+  const id = 'keu-' + Date.now().toString(36)
+  const rec = { id, tanggal: t, jenis: j, kategori: k, nominal: n, ket }
+  EXT.keu.push(rec)
+  if (window.SBDB && typeof window.SBDB.upsertFinanceRecord === 'function') {
+    window.SBDB.upsertFinanceRecord({ id, tanggal: t, jenis: j, kategori: k, penerima: k, deskripsi: ket || k, nominal: n, status: 'dibayar', pengajuLabel: extWho() }).catch(() => {})
+  }
+  extSave(); tpRefresh()
+}
+function extKeuDel(idx) {
+  const target = EXT.keu[idx]
+  if (!target) return
+  tpConfirm('Hapus baris keuangan?', `Hapus catatan ${esc(target.kategori)} sebesar ${rp(target.nominal)}?`, 'Ya, hapus', async () => {
+    EXT.keu.splice(idx, 1)
+    if (target.id && window.SBDB && typeof window.SBDB.deleteFinanceRecord === 'function') {
+      await window.SBDB.deleteFinanceRecord(target.id).catch(() => {})
+    }
+    extSave(); tpRefresh(); toast('Catatan keuangan dihapus.')
+  }, 'bad')
 }
 function extPphExport() {
   const c = EXT.pph, p = EXT_UI.periode
@@ -1141,9 +1296,9 @@ function extPanelPph() {
   }
   const c = EXT.pph, edit = extCan('pphUbah'), dis = edit ? '' : 'disabled', v = c.verif
   const statusTxt = v.status === 'terverifikasi' ? `<span class="x-badge x-s-terunggah">${ic('Check', 14)} Terverifikasi ${esc(v.oleh)}, ${esc(v.kapan)}</span>` : `<span class="x-badge x-s-perlu_diperbarui">${ic('AlertTriangle', 14)} BELUM DIVERIFIKASI AKUNTAN</span>`
-  const keu = EXT.keu.filter((x) => !EXT_UI.periode || x.tanggal.startsWith(EXT_UI.periode))
-  const tIn = keu.filter((x) => x.jenis === 'pemasukan').reduce((s, x) => s + x.nominal, 0)
-  const tOut = keu.filter((x) => x.jenis === 'pengeluaran').reduce((s, x) => s + x.nominal, 0)
+  const keu = EXT.keu.map((x, idx) => ({ ...x, _idx: idx })).filter((x) => !EXT_UI.periode || x.tanggal.startsWith(EXT_UI.periode))
+  const tIn = keu.filter((x) => x.jenis === 'pemasukan').reduce((s, x) => s + extParseRp(x.nominal), 0)
+  const tOut = keu.filter((x) => x.jenis === 'pengeluaran').reduce((s, x) => s + extParseRp(x.nominal), 0)
   const r = EXT_UI.calc
   return `<section class="tp-card"><h2 class="tp-h2">Konfigurasi PPh 21</h2>
     <p class="tp-hint">Tarif, batas, dan parameter sengaja dikosongkan. Akuntan mengisinya (Manajer Operasional mengubah). Direktur memverifikasi. Setiap perubahan menaikkan versi dan mengembalikan status ke belum diverifikasi. Versi ${c.versi} ${statusTxt}</p>
@@ -1158,7 +1313,7 @@ function extPanelPph() {
     ${extCan('pphVerif') ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-pph-verif">Tandai terverifikasi (pihak berwenang)</button>` : ''}
     ${!edit ? '<p class="tp-hint">Pengubahan konfigurasi hanya untuk Manajer Operasional.</p>' : ''}</section>
   <section class="tp-card"><h2 class="tp-h2">Hitung PPh 21 (simulasi)</h2>
-    <div class="x-row">Bruto bulanan (Rp): <input id="xg-gross" type="number" min="0"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-calc">Hitung</button></div>
+    <div class="x-row">Bruto bulanan (Rp): <input id="xg-gross" type="text" inputmode="numeric"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-calc">Hitung</button></div>
     ${r ? (r.error ? `<p><strong>${esc(r.error)}</strong></p>` : `<p>Versi konfigurasi ${r.versi}. Bruto ${rp(r.gross)}, pengurang ${rp(r.pengurang)}, penghasilan kena pajak ${rp(r.kena)}.</p>
       <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Bagian</th><th>Tarif</th><th>PPh</th></tr></thead><tbody>${r.rinci.map((x) => `<tr><td>${rp(x.bagian)}</td><td>${(x.rate * 100).toFixed(2)}%</td><td>${rp(x.t)}</td></tr>`).join('')}</tbody></table></div>
       <p><strong>Total PPh 21: ${rp(r.pajak)}</strong> <span class="x-badge x-s-perlu_diperbarui">Belum diverifikasi akuntan. Bukan angka resmi.</span></p>`) : ''}</section>
@@ -1167,12 +1322,18 @@ function extPanelPph() {
       <button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-export">${ic('Download', 16)} Ekspor rekap (CSV)</button>
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="pph">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>
     <p>Pemasukan: <strong>${rp(tIn)}</strong> &nbsp; Pengeluaran: <strong>${rp(tOut)}</strong> &nbsp; Selisih: <strong>${rp(tIn - tOut)}</strong></p>
-    <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Nominal</th><th>Keterangan</th></tr></thead><tbody>
-    ${keu.map((x) => `<tr><td>${esc(x.tanggal)}</td><td>${esc(x.jenis)}</td><td>${esc(x.kategori)}</td><td>${rp(x.nominal)}</td><td>${esc(x.ket)}</td></tr>`).join('') || '<tr><td colspan="5">Belum ada data.</td></tr>'}</tbody></table></div>
+    <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Nominal</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody>
+    ${keu.map((x) => `<tr><td>${esc(x.tanggal)}</td><td>${esc(x.jenis)}</td><td>${esc(x.kategori)}</td><td class="tabular-nums">${rp(extParseRp(x.nominal))}</td><td>${esc(x.ket)}</td><td><button type="button" class="tp-ib tp-ib--bad" data-tp-act="x-keu-del" data-id="${x._idx}">${ic('Trash2', 14)}<span>Hapus</span></button></td></tr>`).join('') || '<tr><td colspan="6">Belum ada data.</td></tr>'}</tbody></table></div>
     <div class="x-row"><input id="xk-tgl" type="date" value="${extToday()}"><select id="xk-jenis"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
-      <input id="xk-kat" placeholder="Kategori"><input id="xk-nom" type="number" min="1" placeholder="Nominal (Rp)"><input id="xk-ket" placeholder="Keterangan"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-keu-add">Simpan</button></div></section>`
+      <input id="xk-kat" placeholder="Kategori"><input id="xk-nom" type="text" inputmode="numeric" placeholder="Nominal (Rp)"><input id="xk-ket" placeholder="Keterangan"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-keu-add">Simpan</button></div></section>`
 }
-const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID')
+const rp = (n) => {
+  if (typeof PortalSchema !== 'undefined' && typeof PortalSchema.formatIdrCurrency === 'function') {
+    return PortalSchema.formatIdrCurrency(n)
+  }
+  const clean = extParseRp(n)
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(clean)
+}
 
 /* ---------- 5. Surat & Excel ---------- */
 async function extXlsxOut(name, rows, headers) {
@@ -1812,6 +1973,7 @@ Object.assign(TP_TITLES, { pantau: 'Pemantauan Konten', dataklien: 'Data Klien',
 Object.assign(TP_NAV_ICON, { pantau: 'Calendar', dataklien: 'FileUp', karyawan: 'Users', bayar: 'Send', pph: 'BarChart3', surat: 'FileText' })
 Object.assign(TP_NAV_BY_ROLE, {
   direktur: [...TP_NAV_BY_ROLE.direktur, 'pantau', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat'],
+  sekretaris: ['ringkasan', 'bayar', 'chat', 'validasi', 'kalender', 'uploads', 'riwayat'],
   manajer: [...TP_NAV_BY_ROLE.manajer, 'pantau', 'dataklien'],
   pic_konten: [...TP_NAV_BY_ROLE.pic_konten, 'pantau', 'dataklien'],
 })
@@ -1838,11 +2000,15 @@ Object.assign(TP_ACTS, {
   'x-pay-tab': (el) => { EXT_UI.pay = el.dataset.id; tpRefresh() },
   'x-pay-add': () => extPayAdd(),
   'x-pay-set': (el) => extPaySet(el.dataset.id, el.dataset.to),
+  'x-pay-del': (el) => extPayDelete(el.dataset.id),
+  'x-pay-excel': () => extPayExportExcel(),
+  'x-pay-reset': () => { EXT_UI.payPeriode = ''; EXT_UI.payStatus = 'ALL'; tpRefresh() },
   'x-pph-verif': () => extPphVerify(),
   'x-pph-calc': () => extPphCalc(),
   'x-pph-all': () => { EXT_UI.periode = ''; tpRefresh() },
   'x-pph-export': () => extPphExport(),
   'x-keu-add': () => extKeuAdd(),
+  'x-keu-del': (el) => extKeuDel(Number(el.dataset.id)),
   'x-tpl': () => extTemplate(),
   'x-letter-export': () => extLetterExport(),
   'x-letter-pdf': (el) => extLetterPdf(el),
@@ -2143,14 +2309,21 @@ document.addEventListener('submit', (e) => {
   }
 })
 
+let extSearchTimer = null
 document.addEventListener('input', (e) => {
   const t = e.target
   if (!t || !t.matches || !t.matches('[data-x-search]')) return
-  EXT_UI[t.dataset.xSearch] = t.value
+  const key = t.dataset.xSearch
+  const id = t.id
+  const val = t.value
   const pos = t.selectionStart
-  tpRefresh()
-  const again = document.getElementById(t.id)
-  if (again) { again.focus(); try { again.setSelectionRange(pos, pos) } catch (err) { /* abaikan */ } }
+  EXT_UI[key] = val
+  clearTimeout(extSearchTimer)
+  extSearchTimer = setTimeout(() => {
+    tpRefresh()
+    const again = id ? document.getElementById(id) : null
+    if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(pos, pos) } catch (err) { /* abaikan */ } }
+  }, 150)
 })
 
 /* Perubahan input: filter, status, konfigurasi, dan berkas impor. Listener ini terpisah dari tp.js. */

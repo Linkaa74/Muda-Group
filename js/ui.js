@@ -26,10 +26,16 @@ const sectionTitle = (title, sub = '', kicker = '') => `
   </div>`
 
 /* Logo resmi Muda Group: langsung di latar putih header, atau dalam wadah putih bersih di footer gelap */
-const logo = (onDark = false, href = '#beranda', name = brand.name) => `
-  <a href="${href}" class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 ${onDark ? 'bg-white px-3 py-1.5' : ''}" aria-label="${esc(name)}">
-    <img src="${brand.logo}" alt="${esc(name)}" class="h-8 w-auto object-contain sm:h-9" />
+const logo = (onDark = false, href = '#beranda', name = brand.name) => {
+  const ds = typeof mgDocumentSettings === 'function' ? mgDocumentSettings() : null
+  const customUrl = ds && ds.letterhead_logo_url && typeof PortalSchema !== 'undefined' ? PortalSchema.safeProfileImageUrl(ds.letterhead_logo_url) : (ds && ds.letterhead_logo_url ? ds.letterhead_logo_url : '')
+  const logoSrc = customUrl || brand.logo
+  const altName = (ds && ds.company_name) ? ds.company_name : name
+  return `
+  <a href="${href}" class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 ${onDark ? 'bg-white px-3 py-1.5' : ''}" aria-label="${esc(altName)}">
+    <img src="${esc(logoSrc)}" alt="${esc(altName)}" class="h-8 w-auto max-w-[160px] object-contain sm:h-9" onerror="this.src='${brand.logo}'" />
   </a>`
+}
 
 const notFound = (title, text, href) => `
   <section class="hero-surface px-6 pb-24 pt-28 text-center text-white">

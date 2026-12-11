@@ -12,7 +12,7 @@ create table if not exists public.app_users (
   avatar_url text not null default '',
   employee_id text not null default '',
   bio text not null default '',
-  role text not null check (role in ('SUPER_ADMIN', 'PIC', 'Client')),
+  role text not null check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'PIC', 'Client')),
   portal_role_id text not null default 'pic_konten',
   client_id text not null default '',
   brand text,
@@ -25,6 +25,25 @@ create table if not exists public.app_users (
 );
 
 create index if not exists idx_app_users_lower_email on public.app_users (lower(email));
+
+-- Upgrade-safe constraint update for SEKRETARIS role
+do $$
+declare
+  cname text;
+begin
+  for cname in
+    select con.conname
+    from pg_constraint con
+    join pg_class rel on rel.oid = con.conrelid
+    join pg_namespace nsp on nsp.oid = rel.relnamespace
+    where nsp.nspname = 'public' and rel.relname = 'app_users' and con.contype = 'c'
+      and pg_get_constraintdef(con.oid) ilike '%role%'
+  loop
+    execute format('alter table public.app_users drop constraint if exists %I', cname);
+  end loop;
+  alter table public.app_users add constraint app_users_role_check check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'PIC', 'Client'));
+exception when others then null;
+end $$;
 
 -- 2. Detailed Client Records & Director Payroll Allocation
 create table if not exists public.clients (
@@ -63,6 +82,7 @@ create table if not exists public.content_calendar (
   deadline date,
   time text not null default '12:00',
   platform text not null default 'Instagram',
+  platforms jsonb not null default '["Instagram"]'::jsonb,
   content_pillar text not null default 'Awareness',
   content_type text not null default 'Video',
   title text not null,
@@ -170,6 +190,103 @@ create table if not exists public.client_incidents (
 
 create index if not exists idx_client_incidents_brand on public.client_incidents (lower(brand), created_at desc);
 
+-- 9. Finance & Payment History (Direktur & Sekretaris)
+create table if not exists public.finance_records (
+  id text primary key,
+  record_type text not null default 'expense',
+  brand text not null default 'Umum',
+  category text not null default 'Operasional',
+  title text not null,
+  amount numeric not null default 0,
+  date date not null default current_date,
+  status text not null default 'Lunas',
+  pic_email text not null default '',
+  notes text not null default '',
+  payload jsonb not null default '{}'::jsonb,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_finance_records_date on public.finance_records (date desc, created_at desc);
+
+-- 10. KOL Campaign Details (Manual & Excel/CSV Import)
+create table if not exists public.kol_details (
+  id text primary key,
+  campaign_id text not null default '',
+  brand text not null default 'Alto',
+  kol_name text not null,
+  platform text not null default 'Instagram',
+  profile_link text not null default '',
+  contact_number text not null default '',
+  fee numeric not null default 0,
+  status text not null default 'Aktif',
+  pic_email text not null default '',
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_kol_details_brand on public.kol_details (lower(brand), created_at desc);
+
+-- 11. Company Letterhead & Document Logo Settings
+create table if not exists public.document_settings (
+  id text primary key default 'default',
+  company_name text not null default 'PT Muda Utama Teknologi (Muda Group)',
+  letterhead_logo_url text not null default '',
+  address text not null default 'Jl. Bandarasri No. 33 (Urspace), Ngoro, Kab. Mojokerto · Surabaya · Malang',
+  contact_line text not null default 'Email: hallomuda@gmail.com · WhatsApp: 088991783835',
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+
+-- 12. Landing Page Portfolios Showcase (Editable by SUPER_ADMIN)
+create table if not exists public.landing_portfolios (
+  id text primary key,
+  client_name text not null,
+  category text not null default 'Digital Campaign',
+  title text not null,
+  summary text not null default '',
+  image_url text not null default '',
+  metrics_highlight text not null default '',
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 13. Real-time Workspace Room Chat
+create table if not exists public.workspace_chats (
+  id text primary key,
+  room_id text not null default 'global',
+  sender_email text not null,
+  sender_name text not null,
+  sender_role text not null default 'PIC',
+  avatar_url text not null default '',
+  message text not null,
+  attachment_url text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_workspace_chats_room_created on public.workspace_chats (room_id, created_at desc);
+
+-- 14. Digital Document Validations & Signature Stamps
+create table if not exists public.document_validations (
+  id text primary key,
+  doc_id text not null default '',
+  doc_type text not null default 'Surat Resmi',
+  doc_title text not null,
+  doc_number text not null default '',
+  signer_name text not null,
+  signer_role text not null default '',
+  signer_email text not null default '',
+  signature_data_url text not null,
+  verification_hash text not null,
+  status text not null default 'TERVALIDASI',
+  note text not null default '',
+  validated_at timestamptz not null default now()
+);
+
 -- Upgrade-safe column checks for pre-existing tables
 alter table public.app_users add column if not exists full_name text not null default '';
 alter table public.app_users add column if not exists avatar_url text not null default '';
@@ -203,7 +320,10 @@ alter table public.clients add column if not exists updated_at timestamptz not n
 
 alter table public.content_calendar add column if not exists deadline date;
 alter table public.content_calendar add column if not exists time text not null default '12:00';
+alter table public.document_validations add column if not exists status text not null default 'TERVALIDASI';
+alter table public.document_validations add column if not exists note text not null default '';
 alter table public.content_calendar add column if not exists platform text not null default 'Instagram';
+alter table public.content_calendar add column if not exists platforms jsonb not null default '["Instagram"]'::jsonb;
 alter table public.content_calendar add column if not exists content_pillar text not null default 'Awareness';
 alter table public.content_calendar add column if not exists content_type text not null default 'Video';
 alter table public.content_calendar add column if not exists concept text not null default '';
@@ -263,6 +383,7 @@ alter table public.system_configs add column if not exists updated_at timestampt
 insert into public.app_users (email, name, full_name, employee_id, bio, role, portal_role_id, client_id, brand, position_title, active)
 values
   ('ariqoh@direktur.id', 'Ariqoh', 'Ariqoh Salma', 'MG-DIR-001', 'Direktur Utama Muda Group — memimpin strategi agensi, pengawasan operasional lintas klien, dan persetujuan akhir.', 'SUPER_ADMIN', 'direktur', '', null, 'Direktur Utama', true),
+  ('sekretaris@upsociety.id', 'Sekretaris', 'Sekretaris Muda Group', 'MG-SEK-002', 'Sekretaris & Keuangan — mengelola administrasi pembayaran, kas operasional, dan validasi dokumen resmi.', 'SEKRETARIS', 'sekretaris', '', null, 'Sekretaris', true),
   ('okta@manajemen.id', 'Okta Wijaya', 'Okta Wijaya', 'MG-MOP-002', '', 'PIC', 'manajer', '', null, 'Manajer Operasional', true),
   ('samudra@konten.id', 'Samudra Pratama', 'Samudra Pratama', 'MG-KNT-003', '', 'PIC', 'pic_konten', '', null, 'Content Creator', true),
   ('rizky@live.id', 'Rizky Ramadhan', 'Rizky Ramadhan', 'MG-LIV-004', '', 'PIC', 'pic_live', '', null, 'Talent Live', true),
@@ -303,10 +424,21 @@ update public.app_users set client_id = lower(regexp_replace(coalesce(brand, '')
 -- Seed default Dynamic System Configs
 insert into public.system_configs (key, value, updated_by)
 values
-  ('navOrder', '["ringkasan","konten","video","live","kol","kalender","uploads","performa","risiko","riwayat","dataklien","karyawan","admin","pengaturan"]'::jsonb, 'ariqoh@direktur.id'),
+  ('navOrder', '["ringkasan","konten","video","live","kol","kalender","uploads","performa","risiko","riwayat","chat","validasi","dataklien","karyawan","bayar","pph","surat","admin","pengaturan"]'::jsonb, 'ariqoh@direktur.id'),
   ('dashboardWidgets', '[{"id":"stats","label":"Kartu Ringkasan KPI","enabled":true},{"id":"planner_notice","label":"Informasi Tambahan & Batas Waktu","enabled":true},{"id":"alerts","label":"Peringatan & Tindak Lanjut","enabled":true},{"id":"charts","label":"Grafik Performa & Funnel","enabled":true},{"id":"role_extra","label":"Ringkasan Operasional Tambahan","enabled":true}]'::jsonb, 'ariqoh@direktur.id'),
   ('wa_payroll_template', '"Halo {nama} ({posisi}),\n\nBerikut rincian gaji Anda bulan ini:\n{rincian}\nTotal Gaji Diterima: {total}\n\nTerima kasih,\nMuda Group"'::jsonb, 'ariqoh@direktur.id')
 on conflict (key) do nothing;
+
+insert into public.document_settings (id, company_name, letterhead_logo_url, address, contact_line, updated_by)
+values (
+  'default',
+  'PT Muda Utama Teknologi (Muda Group)',
+  '',
+  'Jl. Bandarasri No. 33 (Urspace), Ngoro, Kab. Mojokerto · Surabaya · Malang',
+  'Email: hallomuda@gmail.com · WhatsApp: 088991783835',
+  'ariqoh@direktur.id'
+)
+on conflict (id) do nothing;
 
 -- Helper RBAC Functions
 create or replace function public.is_super_admin()
@@ -352,12 +484,27 @@ as $$
   limit 1;
 $$;
 
+create or replace function public.is_super_admin_or_secretary()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.app_users
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and role in ('SUPER_ADMIN', 'SEKRETARIS')
+      and active = true
+  );
+$$;
+
 -- Schema & Table Privileges (RLS policies below still enforce strict per-role access)
 grant usage on schema public to anon, authenticated;
-grant select on public.subsidiaries to anon, authenticated;
+grant select on public.subsidiaries, public.document_settings, public.landing_portfolios to anon, authenticated;
 grant select on public.system_configs to anon, authenticated;
-grant insert, update, delete on public.subsidiaries to authenticated;
-grant select, insert, update, delete on public.app_users, public.clients, public.content_calendar, public.media_assets, public.portal_records, public.client_incidents to authenticated;
+grant insert, update, delete on public.subsidiaries, public.document_settings, public.landing_portfolios to authenticated;
+grant select, insert, update, delete on public.app_users, public.clients, public.content_calendar, public.media_assets, public.portal_records, public.client_incidents, public.finance_records, public.kol_details, public.workspace_chats, public.document_validations to authenticated;
 grant insert, update, delete on public.system_configs to authenticated;
 grant insert on public.contact_inquiries to anon, authenticated;
 grant select on public.contact_inquiries to authenticated;
@@ -372,6 +519,12 @@ alter table public.portal_records enable row level security;
 alter table public.contact_inquiries enable row level security;
 alter table public.subsidiaries enable row level security;
 alter table public.client_incidents enable row level security;
+alter table public.finance_records enable row level security;
+alter table public.kol_details enable row level security;
+alter table public.document_settings enable row level security;
+alter table public.landing_portfolios enable row level security;
+alter table public.workspace_chats enable row level security;
+alter table public.document_validations enable row level security;
 
 -- Idempotent RLS Policies
 drop policy if exists "app_users_read_self_or_admin" on public.app_users;
@@ -572,6 +725,62 @@ create policy "content_media_admin_delete" on storage.objects
     )
   );
 
+drop policy if exists "finance_records_dir_sec_all" on public.finance_records;
+create policy "finance_records_dir_sec_all" on public.finance_records
+  for all using (public.is_super_admin_or_secretary())
+  with check (public.is_super_admin_or_secretary());
+
+drop policy if exists "kol_details_read" on public.kol_details;
+create policy "kol_details_read" on public.kol_details
+  for select using (
+    public.is_super_admin_or_secretary()
+    or (public.current_client_brand() is not null and lower(brand) = lower(public.current_client_brand()))
+    or (public.current_client_brand() is null and (pic_email = '' or lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))))
+  );
+
+drop policy if exists "kol_details_write" on public.kol_details;
+create policy "kol_details_write" on public.kol_details
+  for all using (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  )
+  with check (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
+drop policy if exists "document_settings_public_read" on public.document_settings;
+create policy "document_settings_public_read" on public.document_settings
+  for select using (true);
+
+drop policy if exists "document_settings_admin_write" on public.document_settings;
+create policy "document_settings_admin_write" on public.document_settings
+  for all using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+drop policy if exists "landing_portfolios_public_read" on public.landing_portfolios;
+create policy "landing_portfolios_public_read" on public.landing_portfolios
+  for select using (true);
+
+drop policy if exists "landing_portfolios_admin_write" on public.landing_portfolios;
+create policy "landing_portfolios_admin_write" on public.landing_portfolios
+  for all using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+drop policy if exists "workspace_chats_auth_all" on public.workspace_chats;
+create policy "workspace_chats_auth_all" on public.workspace_chats
+  for all using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "document_validations_auth_read" on public.document_validations;
+create policy "document_validations_auth_read" on public.document_validations
+  for select using (auth.role() = 'authenticated');
+
+drop policy if exists "document_validations_staff_write" on public.document_validations;
+create policy "document_validations_staff_write" on public.document_validations
+  for all using (public.is_super_admin_or_secretary() or (public.current_client_brand() is null and auth.role() = 'authenticated'))
+  with check (public.is_super_admin_or_secretary() or (public.current_client_brand() is null and auth.role() = 'authenticated'));
+
 -- Enable Supabase Realtime Sync across core workspace tables
 do $$
 begin
@@ -582,6 +791,12 @@ begin
     begin alter publication supabase_realtime add table public.subsidiaries; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.client_incidents; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.system_configs; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.finance_records; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.kol_details; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.document_settings; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.landing_portfolios; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.workspace_chats; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.document_validations; exception when duplicate_object then null; end;
   end if;
 end $$;
 

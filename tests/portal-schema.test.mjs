@@ -195,19 +195,28 @@ test('normalizeClientScope, isClientFeatureEnabled, formatCuratedHeaderHighlight
   assert.equal(goodFb.normalized.clientBrand, 'Nea Beauty');
 });
 
-test('restricted director-only menus, client_id isolation, incidents per client, pillars, safeExternalUrl, and Fonnte WA helpers', () => {
+test('restricted director-only menus, secretary bayar access, client_id isolation, incidents per client, pillars, safeExternalUrl, and Fonnte WA helpers', () => {
   const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
+  const secretary = { id: 'sekretaris', rbacRole: 'SEKRETARIS', email: 'sekretaris@upsociety.id' };
   const manajer = { id: 'manajer', rbacRole: 'PIC', email: 'okta@manajemen.id' };
   const clientAlto = { id: 'klien', rbacRole: 'Client', client_id: 'alto', brand: 'Alto' };
 
-  ['pph', 'bayar', 'surat', 'template', 'karyawan'].forEach((m) => {
+  assert.equal(PortalSchema.isSecretary(secretary), true);
+  assert.equal(PortalSchema.portalRoleOf(secretary), 'SEKRETARIS');
+  assert.equal(PortalSchema.canRoleAccessMenu(secretary, 'bayar'), true);
+  ['pph', 'surat', 'template', 'karyawan', 'admin'].forEach((m) => {
     assert.equal(PortalSchema.canRoleAccessMenu(director, m), true);
+    assert.equal(PortalSchema.canRoleAccessMenu(secretary, m), false);
     assert.equal(PortalSchema.canRoleAccessMenu(manajer, m), false);
     assert.equal(PortalSchema.canRoleAccessMenu(clientAlto, m), false);
   });
+  assert.equal(PortalSchema.canRoleAccessMenu(manajer, 'bayar'), false);
 
   const manajerResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'kalender', 'pph', 'bayar', 'surat', 'template', 'karyawan'], {}, null, manajer);
   assert.deepEqual(manajerResolved, ['ringkasan', 'kalender']);
+
+  const secResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'bayar', 'pph', 'karyawan', 'chat', 'validasi'], {}, null, secretary);
+  assert.deepEqual(secResolved, ['ringkasan', 'bayar', 'chat', 'validasi']);
 
   const clientScoped = PortalSchema.filterByPicEmail([
     { id: 'c1', client_id: 'alto', brand: 'Alto' },
@@ -225,6 +234,8 @@ test('restricted director-only menus, client_id isolation, incidents per client,
   assert.deepEqual(PortalSchema.filterIncidentsByClient(incidents, director, 'ALL').map((x) => x.id), ['inc1', 'inc2']);
 
   assert.deepEqual(PortalSchema.CONTENT_PILLARS, ['Awareness', 'Promotion', 'Engagement', 'Branding', 'Education']);
+  assert.deepEqual(PortalSchema.CONTENT_PLATFORMS, ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Threads', 'X', 'TikTok']);
+  assert.equal(PortalSchema.META_BUSINESS_URL, 'https://share.google/flwRBKmxvJe3GqpjE');
   assert.equal(PortalSchema.normalizeContentPillar('education'), 'Education');
   assert.equal(PortalSchema.safeExternalUrl('javascript:alert(1)'), '');
   assert.equal(PortalSchema.safeExternalUrl('https://instagram.com/p/123'), 'https://instagram.com/p/123');
@@ -242,5 +253,44 @@ test('restricted director-only menus, client_id isolation, incidents per client,
   assert.match(waMsg, /Klien Alto: Rp 750\.000/);
   assert.match(waMsg, /Rp 3\.750\.000/);
 });
+
+test('Rupiah currency parsing/formatting, platform multi-select normalization, and KOL import parser', () => {
+  assert.equal(PortalSchema.parseIdrAmount('Rp 1.500.000'), 1500000);
+  assert.equal(PortalSchema.parseIdrAmount('2.500.000'), 2500000);
+  assert.equal(PortalSchema.parseIdrAmount('750000.00'), 750000);
+  assert.equal(PortalSchema.parseIdrAmount(4250000), 4250000);
+  assert.equal(PortalSchema.formatIdrCurrency('1.500.000'), 'Rp 1.500.000');
+  assert.equal(PortalSchema.formatIdrCurrency(0), 'Rp 0');
+
+  assert.deepEqual(
+    PortalSchema.normalizePlatforms(['instagram', 'TikTok', 'x', 'YouTube', 'threads', 'linkedin', 'facebook']),
+    ['Instagram', 'TikTok', 'X', 'YouTube', 'Threads', 'LinkedIn', 'Facebook']
+  );
+  assert.deepEqual(PortalSchema.normalizePlatforms('ig, tiktok, twitter'), ['Instagram', 'TikTok', 'X']);
+
+  const kolRes = PortalSchema.parseKolRows([
+    { 'Nama KOL': 'Rania Putri', Platform: 'TikTok', Link: 'https://tiktok.com/@rania', Kontak: '08123456789', Fee: 'Rp 2.750.000', Status: 'Aktif', Brand: 'Alto' },
+    { 'Nama KOL': '', Platform: 'Instagram' }
+  ], 'Nea Beauty', 'faiza@kol.id');
+  assert.equal(kolRes.rows.length, 1);
+  assert.equal(kolRes.errors.length, 1);
+  assert.equal(kolRes.rows[0].fee, 2750000);
+  assert.equal(kolRes.rows[0].kol_name, 'Rania Putri');
+  assert.equal(kolRes.rows[0].brand, 'Alto');
+});
+
+test('FIXED_MONTHLY_TIMELINE defines exact fixed schedule applied across all calendar months', () => {
+  assert.equal(Array.isArray(PortalSchema.FIXED_MONTHLY_TIMELINE), true);
+  assert.equal(PortalSchema.FIXED_MONTHLY_TIMELINE.length, 6);
+  assert.deepEqual(
+    PortalSchema.FIXED_MONTHLY_TIMELINE.map((x) => x.dateLabel),
+    ['Tanggal 1–5', 'Tanggal 6', 'Tanggal 7', 'Tanggal 8', 'Tanggal 8–13', 'Tanggal 15']
+  );
+  assert.match(PortalSchema.FIXED_MONTHLY_TIMELINE[0].text, /Content Planner dikirim ke client/);
+  assert.match(PortalSchema.FIXED_MONTHLY_TIMELINE[2].text, /Grup DIV Kreatif/);
+  assert.match(PortalSchema.FIXED_MONTHLY_TIMELINE[5].text, /Mulai upload konten/);
+});
+
+
 
 

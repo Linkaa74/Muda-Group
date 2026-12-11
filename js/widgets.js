@@ -451,7 +451,7 @@ async function submitLogin(form) {
         name: (sbRes.user && sbRes.user.user_metadata && sbRes.user.user_metadata.name) || emailCandidate.split('@')[0],
         email: emailCandidate,
         role: pic ? 'pic' : 'user',
-        rbacRole: pic ? (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : 'PIC') : 'Client',
+        rbacRole: pic ? (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : (PIC_ASSIGN[emailCandidate] === 'sekretaris' ? 'SEKRETARIS' : 'PIC')) : 'Client',
         portal_role_id: pic ? (PIC_ASSIGN[emailCandidate] || 'pic_konten') : 'klien',
       }
       setAccount(targetUser)
@@ -720,6 +720,8 @@ function drawLookFab() {
 
 /* ---------- Mulai ---------- */
 window.mgReloadFrontData = function () {
+  drawHeader()
+  drawFooter()
   const r = parseRoute()
   if (r.kind === 'home' || r.kind === 'role') {
     const y = window.scrollY

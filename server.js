@@ -12,10 +12,11 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const MODEL_ID = 'gemini-4-hydrogen';
-const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
-const DATA_DIR = path.resolve(__dirname, '.data');
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-fs.mkdirSync(DATA_DIR, { recursive: true });
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
+const UPLOADS_DIR = IS_VERCEL ? path.resolve('/tmp', 'muda-uploads') : path.resolve(__dirname, 'uploads');
+const DATA_DIR = IS_VERCEL ? path.resolve('/tmp', 'muda-data') : path.resolve(__dirname, '.data');
+try { fs.mkdirSync(UPLOADS_DIR, { recursive: true }); } catch { /* ignore on read-only fs */ }
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch { /* ignore on read-only fs */ }
 
 function getSupabaseUrl() {
   const raw = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://xgvdmiirghasqkpbvwmk.supabase.co').trim();
@@ -55,7 +56,7 @@ function getServiceRoleSupabase() {
   return createClient(getSupabaseUrl(), srvKey, { auth: { persistSession: false } });
 }
 
-async function authorizePortalMutation(req, { requireAdmin = false, requireSuperAdmin = false } = {}) {
+async function authorizePortalMutation(req, { requireAdmin = false, requireSuperAdmin = false, requireFinance = false } = {}) {
   const authHdr = String(req.headers.authorization || '');
   const bearer = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
   if (bearer && isSupabaseConfigured()) {
@@ -71,6 +72,9 @@ async function authorizePortalMutation(req, { requireAdmin = false, requireSuper
       if (role === 'Client') return { ok: false, status: 403, error: 'Klien tidak memiliki izin operasi ini.' };
       if ((requireSuperAdmin || requireAdmin) && role !== 'SUPER_ADMIN') {
         return { ok: false, status: 403, error: 'Operasi ini memerlukan otorisasi Direktur Utama (SUPER_ADMIN).' };
+      }
+      if (requireFinance && role !== 'SUPER_ADMIN' && role !== 'SEKRETARIS') {
+        return { ok: false, status: 403, error: 'Akses Pembayaran khusus untuk Direktur Utama atau Sekretaris.' };
       }
       return { ok: true, email, role };
     } catch {
@@ -88,6 +92,9 @@ async function authorizePortalMutation(req, { requireAdmin = false, requireSuper
   }
   if (requireSuperAdmin && !['direktur', 'super_admin'].includes(portalRole)) {
     return { ok: false, status: 403, error: 'Pengaturan ini hanya dapat diakses oleh Direktur Utama (SUPER_ADMIN).' };
+  }
+  if (requireFinance && !['direktur', 'super_admin', 'sekretaris'].includes(portalRole)) {
+    return { ok: false, status: 403, error: 'Menu Pembayaran hanya dapat diakses oleh Direktur Utama atau Sekretaris.' };
   }
   if (requireAdmin && !['direktur', 'super_admin', 'manajer'].includes(portalRole)) {
     return { ok: false, status: 403, error: 'Penghapusan berkas memerlukan akses Direktur atau Manajer.' };
@@ -595,6 +602,404 @@ app.delete('/api/subsidiaries/:id', async (req, res) => {
   } catch (err) {
     console.warn('[Subsidiaries DELETE]', err && err.message);
     return res.status(500).json({ error: 'Gagal menghapus anak perusahaan.' });
+  }
+});
+
+/* ---------- Document Settings (Logo Kop), Landing Portfolios, Finance, KOL, Chat & Validations ---------- */
+const DEFAULT_DOCUMENT_SETTINGS = {
+  id: 'default',
+  company_name: 'PT Muda Utama Teknologi (Muda Group)',
+  letterhead_logo_url: '',
+  address: 'Jl. Bandarasri No. 33 (Urspace), Ngoro, Kab. Mojokerto · Surabaya · Malang',
+  contact_line: 'Email: hallomuda@gmail.com · WhatsApp: 088991783835',
+};
+
+const DEFAULT_PORTFOLIOS = [
+  { id: 'pf-milkypedia', client_name: 'Milkypedia', category: 'Konten & Kampanye F&B', title: 'Milkypedia Reels & Promo Launch', summary: 'Pertumbuhan audiens organik serta aktivasi kreator kuliner.', image_url: 'logos/milkypedia.jpg', metrics_highlight: '+140% Reach', sort_order: 1, is_active: true },
+  { id: 'pf-neabeauty', client_name: 'Nea Beauty', category: 'Skincare Live & Konten', title: 'Nea Beauty Live Commerce', summary: 'Edukasi bahan aktif skincare dan konversi sesi siaran harian.', image_url: 'logos/neabeauty.png', metrics_highlight: '+88% Checkout', sort_order: 2, is_active: true },
+  { id: 'pf-trily', client_name: 'Trily', category: 'Fashion & Short Video', title: 'Trily Daily Collection', summary: 'Produksi video pendek gaya hidup dan katalog sosial.', image_url: 'logos/trily.png', metrics_highlight: '3.2x Engagement', sort_order: 3, is_active: true },
+  { id: 'pf-intowncell', client_name: 'Intowncell', category: 'Ritel & Performance', title: 'Intowncell Tech Showcase', summary: 'Konten review gadget dan kampanye promo regional.', image_url: 'logos/intowncell.png', metrics_highlight: '+65% Leads', sort_order: 4, is_active: true },
+  { id: 'pf-kominfo', client_name: 'Kominfo', category: 'Komunikasi Publik', title: 'Kampanye Informasi Digital', summary: 'Produksi aset grafis dan distribusi konten edukasi publik.', image_url: 'logos/kominfo.png', metrics_highlight: 'Publik Terjangkau', sort_order: 5, is_active: true },
+  { id: 'pf-alto', client_name: 'Alto', category: 'Official Store Growth', title: 'Alto Footwear Digital Launch', summary: 'Konten produk terstruktur dan katalog marketplace resmi.', image_url: 'logos/alto.png', metrics_highlight: '+110% Views', sort_order: 6, is_active: true },
+];
+
+app.get('/api/document-settings', async (req, res) => {
+  try {
+    let settings = { ...DEFAULT_DOCUMENT_SETTINGS, ...readJsonData('document-settings.json', {}) };
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('document_settings').select('*').eq('id', 'default').maybeSingle();
+      if (!r.error && r.data) settings = { ...settings, ...r.data };
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, settings });
+  } catch {
+    return res.json({ ok: true, settings: DEFAULT_DOCUMENT_SETTINGS });
+  }
+});
+
+app.post('/api/document-settings', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const cur = readJsonData('document-settings.json', DEFAULT_DOCUMENT_SETTINGS);
+    const logoUrl = b.clearLogo ? '' : PortalSchema.safeProfileImageUrl(b.letterhead_logo_url ?? cur.letterhead_logo_url ?? '');
+    const record = {
+      id: 'default',
+      company_name: String(b.company_name || cur.company_name || DEFAULT_DOCUMENT_SETTINGS.company_name).trim().slice(0, 160),
+      letterhead_logo_url: logoUrl,
+      address: String(b.address || cur.address || DEFAULT_DOCUMENT_SETTINGS.address).trim().slice(0, 240),
+      contact_line: String(b.contact_line || cur.contact_line || DEFAULT_DOCUMENT_SETTINGS.contact_line).trim().slice(0, 240),
+      updated_by: auth.email,
+      updated_at: new Date().toISOString(),
+    };
+    writeJsonData('document-settings.json', record);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      await sb.from('document_settings').upsert(record, { onConflict: 'id' });
+    }
+    return res.json({ ok: true, settings: record });
+  } catch (err) {
+    console.warn('[Document Settings POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan pengaturan logo & kop perusahaan.' });
+  }
+});
+
+app.get('/api/portfolios', async (req, res) => {
+  try {
+    let items = readJsonData('portfolios.json', null);
+    if (!Array.isArray(items) || !items.length) items = DEFAULT_PORTFOLIOS;
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('landing_portfolios').select('*').order('sort_order', { ascending: true });
+      if (!r.error && Array.isArray(r.data) && r.data.length) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items });
+  } catch {
+    return res.json({ ok: true, items: DEFAULT_PORTFOLIOS });
+  }
+});
+
+app.post('/api/portfolios', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const clientName = String(b.client_name || '').trim().slice(0, 120);
+    const title = String(b.title || clientName).trim().slice(0, 160);
+    if (!clientName) return res.status(400).json({ error: 'Nama klien portofolio wajib diisi.' });
+    const id = String(b.id || ('pf-' + Date.now().toString(36))).trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64);
+    const record = {
+      id,
+      client_name: clientName,
+      category: String(b.category || 'Digital Campaign').trim().slice(0, 120),
+      title,
+      summary: String(b.summary || '').trim().slice(0, 500),
+      image_url: PortalSchema.safeProfileImageUrl(b.image_url || '') || '',
+      metrics_highlight: String(b.metrics_highlight || '').trim().slice(0, 80),
+      sort_order: Math.max(0, Number(b.sort_order) || 0),
+      is_active: b.is_active !== false,
+      updated_at: new Date().toISOString(),
+    };
+    const current = readJsonData('portfolios.json', DEFAULT_PORTFOLIOS);
+    const arr = Array.isArray(current) ? current.slice() : DEFAULT_PORTFOLIOS.slice();
+    const idx = arr.findIndex((x) => x && x.id === id);
+    if (idx >= 0) arr[idx] = { ...arr[idx], ...record };
+    else arr.push(record);
+    arr.sort((a, b2) => (Number(a.sort_order) || 999) - (Number(b2.sort_order) || 999));
+    writeJsonData('portfolios.json', arr);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('landing_portfolios').upsert(record, { onConflict: 'id' });
+    return res.json({ ok: true, item: record, items: arr });
+  } catch (err) {
+    console.warn('[Portfolios POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan data portofolio.' });
+  }
+});
+
+app.delete('/api/portfolios/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireSuperAdmin: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'ID portofolio tidak valid.' });
+    const current = readJsonData('portfolios.json', DEFAULT_PORTFOLIOS);
+    const next = (Array.isArray(current) ? current : DEFAULT_PORTFOLIOS).filter((x) => x && x.id !== id);
+    writeJsonData('portfolios.json', next);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('landing_portfolios').delete().eq('id', id);
+    return res.json({ ok: true, id, items: next });
+  } catch (err) {
+    console.warn('[Portfolios DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus portofolio.' });
+  }
+});
+
+app.get('/api/finance', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireFinance: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    let items = readJsonData('finance-records.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('finance_records').select('*').order('date', { ascending: false }).limit(500);
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/finance', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireFinance: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const title = String(b.title || b.uraian || b.deskripsi || b.penerima || '').trim().slice(0, 180);
+    if (!title) return res.status(400).json({ error: 'Uraian atau nama transaksi wajib diisi.' });
+    const amount = PortalSchema.parseIdrAmount(b.amount ?? b.nominal ?? 0);
+    const basePayload = b.payload && typeof b.payload === 'object' ? b.payload : {};
+    const record = {
+      id: String(b.id || ('fin-' + Date.now().toString(36))).trim().slice(0, 64),
+      record_type: String(b.record_type || b.jenis || 'expense').trim().slice(0, 32),
+      brand: PortalSchema.normalizeClientName(b.brand || b.klien || 'Umum') || 'Umum',
+      category: String(b.category || b.kategori || 'Operasional').trim().slice(0, 80),
+      title,
+      amount,
+      date: String(b.date || b.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      status: String(b.status || 'Lunas').trim().slice(0, 40),
+      pic_email: String(b.pic_email || auth.email || '').trim().slice(0, 160),
+      notes: String(b.notes || b.catatan || b.penerima || '').trim().slice(0, 500),
+      payload: {
+        ...basePayload,
+        penerima: String(b.penerima || basePayload.penerima || b.notes || '').trim().slice(0, 160),
+        deskripsi: String(b.deskripsi || basePayload.deskripsi || title).trim().slice(0, 240),
+        pengaju: String(b.pengaju || basePayload.pengaju || '').trim().slice(0, 80),
+        pengajuLabel: String(b.pengajuLabel || basePayload.pengajuLabel || '').trim().slice(0, 120),
+        log: Array.isArray(b.log) ? b.log : (Array.isArray(basePayload.log) ? basePayload.log : []),
+      },
+      created_by: String(b.created_by || auth.email || '').trim().slice(0, 160),
+      updated_at: new Date().toISOString(),
+    };
+    const arr = readJsonData('finance-records.json', []);
+    const list = Array.isArray(arr) ? arr.slice() : [];
+    const idx = list.findIndex((x) => x && x.id === record.id);
+    if (idx >= 0) list[idx] = { ...list[idx], ...record };
+    else list.unshift(record);
+    writeJsonData('finance-records.json', list.slice(0, 800));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('finance_records').upsert(record, { onConflict: 'id' });
+    return res.json({ ok: true, item: record });
+  } catch (err) {
+    console.warn('[Finance POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan data keuangan.' });
+  }
+});
+
+app.delete('/api/finance/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireFinance: true });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'ID transaksi tidak valid.' });
+    const arr = readJsonData('finance-records.json', []);
+    const next = (Array.isArray(arr) ? arr : []).filter((x) => x && x.id !== id);
+    writeJsonData('finance-records.json', next);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('finance_records').delete().eq('id', id);
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.warn('[Finance DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus riwayat pembayaran.' });
+  }
+});
+
+app.get('/api/kol-details', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    let items = readJsonData('kol-details.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('kol_details').select('*').order('created_at', { ascending: false }).limit(500);
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/kol-details', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const incoming = Array.isArray(b.rows) ? b.rows : [b];
+    const cleanRows = incoming.map((r, i) => ({
+      id: String((r && r.id) || ('kol-' + Date.now().toString(36) + '-' + i)).trim().slice(0, 64),
+      campaign_id: String((r && r.campaign_id) || '').trim().slice(0, 64),
+      brand: PortalSchema.normalizeClientName((r && r.brand) || 'Alto') || 'Alto',
+      kol_name: String((r && (r.kol_name || r.nama)) || '').trim().slice(0, 140),
+      platform: String((r && r.platform) || 'Instagram').trim().slice(0, 60),
+      profile_link: String((r && (r.profile_link || r.link)) || '').trim().slice(0, 320),
+      contact_number: String((r && (r.contact_number || r.kontak)) || '').trim().slice(0, 40),
+      fee: PortalSchema.parseIdrAmount(r ? (r.fee ?? 0) : 0),
+      status: String((r && r.status) || 'Aktif').trim().slice(0, 40),
+      pic_email: String((r && r.pic_email) || auth.email || '').trim().slice(0, 160),
+      notes: String((r && r.notes) || '').trim().slice(0, 400),
+      updated_at: new Date().toISOString(),
+    })).filter((r) => r.kol_name);
+    if (!cleanRows.length) return res.status(400).json({ error: 'Minimal satu baris Data KOL dengan nama valid wajib diisi.' });
+    const cur = readJsonData('kol-details.json', []);
+    const arr = Array.isArray(cur) ? cur.slice() : [];
+    cleanRows.forEach((rec) => {
+      const idx = arr.findIndex((x) => x && x.id === rec.id);
+      if (idx >= 0) arr[idx] = { ...arr[idx], ...rec };
+      else arr.unshift(rec);
+    });
+    writeJsonData('kol-details.json', arr.slice(0, 1000));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('kol_details').upsert(cleanRows, { onConflict: 'id' });
+    return res.json({ ok: true, items: cleanRows, count: cleanRows.length });
+  } catch (err) {
+    console.warn('[KOL Details POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan data KOL.' });
+  }
+});
+
+app.delete('/api/kol-details/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    const cur = readJsonData('kol-details.json', []);
+    const next = (Array.isArray(cur) ? cur : []).filter((x) => x && x.id !== id);
+    writeJsonData('kol-details.json', next);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('kol_details').delete().eq('id', id);
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.warn('[KOL Details DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus data KOL.' });
+  }
+});
+
+app.get('/api/chats', async (req, res) => {
+  try {
+    const roomId = String(req.query.room_id || '').trim().slice(0, 80);
+    let items = readJsonData('workspace-chats.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      let q = sb.from('workspace_chats').select('*').order('created_at', { ascending: true }).limit(250);
+      if (roomId) q = q.eq('room_id', roomId);
+      const r = await q;
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    } else if (roomId && Array.isArray(items)) {
+      items = items.filter((x) => x && x.room_id === roomId);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/chats', async (req, res) => {
+  try {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const message = String(b.message || '').trim().slice(0, 2000);
+    if (!message) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+    const portalUser = String(req.headers['x-portal-user'] || b.sender_email || '').trim().slice(0, 160);
+    const portalRole = String(req.headers['x-portal-role'] || b.sender_role || 'PIC').trim().slice(0, 60);
+    const record = {
+      id: String(b.id || ('chat-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex'))).slice(0, 64),
+      room_id: String(b.room_id || 'global').trim().slice(0, 80),
+      sender_email: portalUser || 'tim@mudagroup.id',
+      sender_name: String(b.sender_name || portalUser || 'Anggota Tim').trim().slice(0, 120),
+      sender_role: portalRole,
+      avatar_url: PortalSchema.safeProfileImageUrl(b.avatar_url || b.sender_avatar || ''),
+      message,
+      attachment_url: PortalSchema.safeExternalUrl(b.attachment_url || ''),
+      created_at: new Date().toISOString(),
+    };
+    const arr = readJsonData('workspace-chats.json', []);
+    const list = Array.isArray(arr) ? arr.slice() : [];
+    list.push(record);
+    writeJsonData('workspace-chats.json', list.slice(-300));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('workspace_chats').upsert(record, { onConflict: 'id' });
+    return res.status(201).json({ ok: true, item: record });
+  } catch (err) {
+    console.warn('[Chats POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal mengirim pesan room chat.' });
+  }
+});
+
+app.get('/api/validations', async (req, res) => {
+  try {
+    let items = readJsonData('document-validations.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('document_validations').select('*').order('validated_at', { ascending: false }).limit(200);
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/validations', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const docTitle = String(b.doc_title || b.document_title || '').trim().slice(0, 180);
+    const signerName = String(b.signer_name || auth.email || '').trim().slice(0, 120);
+    const sigUrl = PortalSchema.safeSignatureDataUrl(b.signature_data_url || '');
+    if (!docTitle) return res.status(400).json({ error: 'Pilih atau isi nama dokumen yang divalidasi.' });
+    if (!sigUrl) return res.status(400).json({ error: 'Silakan buat tanda tangan digital pada kanvas terlebih dahulu.' });
+    const id = String(b.id || ('val-' + Date.now().toString(36))).slice(0, 64);
+    const verifiedAt = String(b.validated_at || '').trim() || new Date().toISOString();
+    const hashRaw = crypto.createHash('sha256').update(`${id}|${docTitle}|${signerName}|${verifiedAt}`).digest('hex');
+    const docNum = String(b.doc_number || b.document_ref || ('VAL/MG/' + verifiedAt.slice(0, 7).replace('-', '') + '/' + id.slice(-4).toUpperCase())).trim().slice(0, 80);
+    const statusVal = String(b.status || 'TERVALIDASI').trim().slice(0, 40) || 'TERVALIDASI';
+    const noteVal = String(b.note || '').trim().slice(0, 400);
+    const dbRecord = {
+      id,
+      doc_id: String(b.doc_id || '').trim().slice(0, 64),
+      doc_type: String(b.doc_type || 'Surat Resmi').trim().slice(0, 60),
+      doc_title: docTitle,
+      doc_number: docNum,
+      signer_name: signerName,
+      signer_role: String(b.signer_role || auth.role || '').trim().slice(0, 80),
+      signer_email: String(b.signer_email || auth.email || '').trim().slice(0, 160),
+      signature_data_url: sigUrl,
+      verification_hash: String(b.verification_hash || hashRaw.slice(0, 16).toUpperCase()).slice(0, 32),
+      status: statusVal,
+      note: noteVal,
+      validated_at: verifiedAt,
+    };
+    const arr = readJsonData('document-validations.json', []);
+    const list = Array.isArray(arr) ? arr.slice() : [];
+    list.unshift(dbRecord);
+    writeJsonData('document-validations.json', list.slice(0, 300));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('document_validations').upsert(dbRecord, { onConflict: 'id' });
+    return res.status(201).json({
+      ok: true,
+      item: Object.assign({}, dbRecord, { document_title: docTitle, document_ref: docNum }),
+    });
+  } catch (err) {
+    console.warn('[Validations POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan validasi tanda tangan digital.' });
   }
 });
 
@@ -1138,14 +1543,38 @@ function drawPdfHeader(doc, docNo, issuedDate) {
   const x0 = doc.page.margins.left;
   const x1 = doc.page.width - doc.page.margins.right;
   const w = x1 - x0;
+  const docCfg = readJsonData('document-settings.json', DEFAULT_DOCUMENT_SETTINGS) || DEFAULT_DOCUMENT_SETTINGS;
+  const companyTitle = String(docCfg.company_name || DEFAULT_DOCUMENT_SETTINGS.company_name);
+  const addressLine = String(docCfg.address || DEFAULT_DOCUMENT_SETTINGS.address);
+  const contactLine = String(docCfg.contact_line || DEFAULT_DOCUMENT_SETTINGS.contact_line);
+  const rawLogo = String(docCfg.letterhead_logo_url || '').trim();
 
+  let logoDrawn = false;
   doc.save();
-  doc.roundedRect(x0, 36, 36, 36, 6).fill('#0B1F3A');
-  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(13).text('MG', x0, 48, { width: 36, align: 'center' });
+  if (rawLogo) {
+    let localLogoPath = '';
+    if (rawLogo.startsWith('/uploads/')) {
+      localLogoPath = path.join(UPLOADS_DIR, path.basename(rawLogo));
+    } else if (/^(images|logos|brand)\//.test(rawLogo)) {
+      localLogoPath = path.resolve(__dirname, rawLogo);
+    }
+    if (localLogoPath && fs.existsSync(localLogoPath) && /\.(png|jpe?g)$/i.test(localLogoPath)) {
+      try {
+        doc.image(localLogoPath, x0, 36, { fit: [38, 38], align: 'center', valign: 'center' });
+        logoDrawn = true;
+      } catch {
+        logoDrawn = false;
+      }
+    }
+  }
+  if (!logoDrawn) {
+    doc.roundedRect(x0, 36, 36, 36, 6).fill('#0B1F3A');
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(13).text('MG', x0, 48, { width: 36, align: 'center' });
+  }
 
-  doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(12).text('PT MUDA UTAMA TEKNOLOGI (MUDA GROUP)', x0 + 46, 38, { width: w - 190 });
-  doc.fillColor('#475569').font('Helvetica').fontSize(8.2).text('Jl. Bandarasri No. 33 (Urspace), Ngoro, Kab. Mojokerto · Surabaya · Malang', x0 + 46, 54, { width: w - 190 });
-  doc.text('Email: hallomuda@gmail.com · WhatsApp: 088991783835', x0 + 46, 65, { width: w - 190 });
+  doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(12).text(safePdfTxt(companyTitle, 100), x0 + 46, 38, { width: w - 190 });
+  doc.fillColor('#475569').font('Helvetica').fontSize(8.2).text(safePdfTxt(addressLine, 140), x0 + 46, 54, { width: w - 190 });
+  doc.text(safePdfTxt(contactLine, 140), x0 + 46, 65, { width: w - 190 });
 
   if (docNo || issuedDate) {
     doc.fillColor('#475569').font('Helvetica').fontSize(8);
@@ -1423,6 +1852,10 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Muda Group server listening on http://${HOST}:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, HOST, () => {
+    console.log(`Muda Group server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+module.exports = app;

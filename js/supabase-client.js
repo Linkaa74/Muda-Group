@@ -87,13 +87,18 @@
       } else {
         fetchFrontCms().catch(function () {});
       }
-    }, 350);
+    }, 650);
   }
 
   function subscribeRealtime() {
     if (!state.client || typeof state.client.channel !== 'function' || _realtimeChannel) return;
     try {
-      var tables = ['content_calendar', 'app_users', 'clients', 'subsidiaries', 'client_incidents', 'system_configs'];
+      var tables = [
+        'content_calendar', 'app_users', 'clients', 'subsidiaries',
+        'client_incidents', 'system_configs', 'finance_records',
+        'kol_details', 'document_settings', 'landing_portfolios',
+        'workspace_chats', 'document_validations'
+      ];
       var ch = state.client.channel('muda-portal-sync');
       tables.forEach(function (tbl) {
         ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: tbl }, function () {
@@ -107,18 +112,40 @@
 
   async function fetchFrontCms() {
     try {
-      var [fcRes, subRes] = await Promise.all([
+      var [fcRes, subRes, docRes, pfRes] = await Promise.all([
         fetch('/api/front-config', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-        fetch('/api/subsidiaries', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+        fetch('/api/subsidiaries', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+        fetch('/api/document-settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+        fetch('/api/portfolios', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
       ]);
       var changed = false;
       if (fcRes && fcRes.config) {
-        localStorage.setItem('muda_front_v1', JSON.stringify(fcRes.config));
-        changed = true;
+        var nextFc = JSON.stringify(fcRes.config);
+        if (localStorage.getItem('muda_front_v1') !== nextFc) {
+          localStorage.setItem('muda_front_v1', nextFc);
+          changed = true;
+        }
       }
       if (subRes && Array.isArray(subRes.items)) {
-        localStorage.setItem('muda_subs_v1', JSON.stringify(subRes.items));
-        changed = true;
+        var nextSub = JSON.stringify(subRes.items);
+        if (localStorage.getItem('muda_subs_v1') !== nextSub) {
+          localStorage.setItem('muda_subs_v1', nextSub);
+          changed = true;
+        }
+      }
+      if (docRes && docRes.settings) {
+        var nextDoc = JSON.stringify(docRes.settings);
+        if (localStorage.getItem('muda_doc_settings_v1') !== nextDoc) {
+          localStorage.setItem('muda_doc_settings_v1', nextDoc);
+          changed = true;
+        }
+      }
+      if (pfRes && Array.isArray(pfRes.items)) {
+        var nextPf = JSON.stringify(pfRes.items);
+        if (localStorage.getItem('muda_portfolios_v1') !== nextPf) {
+          localStorage.setItem('muda_portfolios_v1', nextPf);
+          changed = true;
+        }
       }
       if (changed && typeof window.mgReloadFrontData === 'function') {
         window.mgReloadFrontData();
@@ -323,6 +350,8 @@
         }
       }
 
+      var prevTpStr = localStorage.getItem('muda_tp_v5') || '';
+      var prevExtStr = localStorage.getItem('muda_ext_v1') || '';
       var tpLocal = safeParseStorage('muda_tp_v5') || {};
       var extLocal = safeParseStorage('muda_ext_v1') || {};
       var changedTp = false;
@@ -361,13 +390,17 @@
       if (!calRes.error && Array.isArray(calRes.data) && calRes.data.length) {
         tpLocal.scheduledPosts = calRes.data.map(function (c) {
           var fbNote = c.client_feedback_note || c.client_revision_note || '';
+          var platformsArr = window.PortalSchema
+            ? window.PortalSchema.normalizePlatforms(Array.isArray(c.platforms) && c.platforms.length ? c.platforms : (c.platform || 'Instagram'))
+            : (Array.isArray(c.platforms) && c.platforms.length ? c.platforms : [c.platform || 'Instagram']);
           return {
             id: c.id,
             brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(c.brand) : c.brand,
             date: String(c.date || '').slice(0, 10),
             deadline: c.deadline ? String(c.deadline).slice(0, 10) : '',
             time: c.time || '12:00',
-            platform: c.platform || 'Instagram',
+            platform: platformsArr.join(', '),
+            platforms: platformsArr,
             content_pillar: c.content_pillar || 'Awareness',
             content_type: c.content_type || 'Video',
             format: c.content_type || 'Video',
@@ -481,10 +514,82 @@
         changedExt = true;
       }
 
+      var kolRes = await state.client.from('kol_details').select('*').order('created_at', { ascending: false });
+      if (!kolRes.error && Array.isArray(kolRes.data)) {
+        tpLocal.kolDetails = kolRes.data.map(function (k) {
+          return Object.assign({}, k, {
+            fee: window.PortalSchema ? window.PortalSchema.parseIdrAmount(k.fee) : (Number(k.fee) || 0)
+          });
+        });
+        changedTp = true;
+      }
+
+      var chatRes = await state.client.from('workspace_chats').select('*').order('created_at', { ascending: true }).limit(250);
+      if (!chatRes.error && Array.isArray(chatRes.data)) {
+        tpLocal.workspaceChats = chatRes.data.map(function (c) {
+          return Object.assign({}, c, {
+            sender_avatar: c.sender_avatar || c.avatar_url || ''
+          });
+        });
+        changedTp = true;
+      }
+
+      var valRes = await state.client.from('document_validations').select('*').order('validated_at', { ascending: false }).limit(200);
+      if (!valRes.error && Array.isArray(valRes.data)) {
+        tpLocal.documentValidations = valRes.data.map(function (v) {
+          return Object.assign({}, v, {
+            document_title: v.document_title || v.doc_title || '',
+            document_ref: v.document_ref || v.doc_number || ''
+          });
+        });
+        changedTp = true;
+      }
+
+      var docRes = await state.client.from('document_settings').select('*').eq('id', 'default').maybeSingle();
+      if (!docRes.error && docRes.data) {
+        try { localStorage.setItem('muda_doc_settings_v1', JSON.stringify(docRes.data)); } catch (e) { /* ignore */ }
+      }
+
+      var pfRes = await state.client.from('landing_portfolios').select('*').order('sort_order', { ascending: true });
+      if (!pfRes.error && Array.isArray(pfRes.data) && pfRes.data.length) {
+        try { localStorage.setItem('muda_portfolios_v1', JSON.stringify(pfRes.data)); } catch (e) { /* ignore */ }
+      }
+
+      var finRes = await state.client.from('finance_records').select('*').order('date', { ascending: false });
+      if (!finRes.error && Array.isArray(finRes.data) && finRes.data.length) {
+        extLocal.financeRecords = finRes.data.map(function (f) {
+          return Object.assign({}, f, {
+            amount: window.PortalSchema ? window.PortalSchema.parseIdrAmount(f.amount) : (Number(f.amount) || 0)
+          });
+        });
+        extLocal.payments = finRes.data.map(function (f) {
+          var meta = f.payload && typeof f.payload === 'object' ? f.payload : {};
+          return {
+            id: f.id,
+            tanggal: String(f.date || '').slice(0, 10),
+            penerima: meta.penerima || f.notes || f.title || 'Vendor',
+            deskripsi: meta.deskripsi || f.title || '',
+            kategori: f.category || 'Operasional',
+            jenis: f.record_type || 'pengeluaran',
+            nominal: window.PortalSchema ? window.PortalSchema.parseIdrAmount(f.amount) : (Number(f.amount) || 0),
+            status: f.status || 'diajukan',
+            pengaju: meta.pengaju || 'direktur',
+            pengajuLabel: meta.pengajuLabel || f.created_by || 'Tim',
+            created_by: f.created_by || f.pic_email || '',
+            log: Array.isArray(meta.log) ? meta.log : []
+          };
+        });
+        changedExt = true;
+      }
+
+      var nextTpStr = changedTp ? JSON.stringify(tpLocal) : prevTpStr;
+      var nextExtStr = changedExt ? JSON.stringify(extLocal) : prevExtStr;
+      var hasDiff = (changedTp && nextTpStr !== prevTpStr) || (changedExt && nextExtStr !== prevExtStr);
+
       _isApplyingRemote = true;
       try {
-        if (changedTp) localStorage.setItem('muda_tp_v5', JSON.stringify(tpLocal));
-        if (changedExt) localStorage.setItem('muda_ext_v1', JSON.stringify(extLocal));
+        if (changedTp && nextTpStr !== prevTpStr) localStorage.setItem('muda_tp_v5', nextTpStr);
+        if (changedExt && nextExtStr !== prevExtStr) localStorage.setItem('muda_ext_v1', nextExtStr);
       } finally {
         _isApplyingRemote = false;
       }
@@ -492,7 +597,7 @@
       state.syncState = 'synced';
       state.lastSyncAt = new Date().toISOString();
       state.lastError = '';
-      if (changedTp || changedExt || (res.data && res.data.length)) {
+      if (hasDiff || (res.data && res.data.length)) {
         notifyWorkspaceReload();
       }
       emit();
@@ -600,13 +705,17 @@
             if (activeCal.length) {
               await state.client.from('content_calendar').upsert(activeCal.map(function (c) {
                 var fbNote = c.client_feedback_note || c.client_revision_note || null;
+                var plats = window.PortalSchema
+                  ? window.PortalSchema.normalizePlatforms(Array.isArray(c.platforms) && c.platforms.length ? c.platforms : (c.platform || 'Instagram'))
+                  : (Array.isArray(c.platforms) && c.platforms.length ? c.platforms : [c.platform || 'Instagram']);
                 return {
                   id: String(c.id),
                   brand: c.brand || 'Alto',
                   date: String(c.date || now).slice(0, 10),
                   deadline: c.deadline ? String(c.deadline).slice(0, 10) : null,
                   time: c.time || '12:00',
-                  platform: c.platform || 'Instagram',
+                  platform: plats.join(', '),
+                  platforms: plats,
                   content_pillar: c.content_pillar || 'Awareness',
                   content_type: c.content_type || c.format || 'Video',
                   title: c.title || 'Agenda Konten',
@@ -629,6 +738,25 @@
                 };
               }), { onConflict: 'id' });
             }
+          }
+
+          if (Array.isArray(tp.kolDetails) && tp.kolDetails.length) {
+            await state.client.from('kol_details').upsert(tp.kolDetails.map(function (k) {
+              return {
+                id: String(k.id),
+                campaign_id: String(k.campaign_id || ''),
+                brand: k.brand || 'Alto',
+                kol_name: k.kol_name || 'KOL',
+                platform: k.platform || 'Instagram',
+                profile_link: k.profile_link || '',
+                contact_number: k.contact_number || '',
+                fee: window.PortalSchema ? window.PortalSchema.parseIdrAmount(k.fee) : (Number(k.fee) || 0),
+                status: k.status || 'Aktif',
+                pic_email: k.pic_email || who,
+                notes: k.notes || '',
+                updated_at: now
+              };
+            }), { onConflict: 'id' });
           }
 
           if (Array.isArray(tp.uploads)) {
@@ -772,7 +900,9 @@
           ? 'klien'
           : (sess.rbacRole === 'SUPER_ADMIN' || sess.id === 'direktur'
             ? 'direktur'
-            : (sess.id || sess.rbacRole || 'pic'));
+            : (sess.rbacRole === 'SEKRETARIS' || sess.id === 'sekretaris'
+              ? 'sekretaris'
+              : (sess.id || sess.rbacRole || 'pic')));
         hdrs['X-Portal-Role'] = String(effectiveRole);
       }
     } catch (e) { /* ignore */ }
@@ -964,6 +1094,164 @@
     bootstrap();
   }
 
+  async function upsertFinanceRecord(rec) {
+    if (!rec) return { ok: false };
+    var amountVal = window.PortalSchema ? window.PortalSchema.parseIdrAmount(rec.amount ?? rec.nominal) : (Number(rec.amount ?? rec.nominal) || 0);
+    var titleVal = String(rec.title || rec.uraian || rec.deskripsi || rec.penerima || 'Transaksi Keuangan').trim().slice(0, 180);
+    var payload = {
+      id: String(rec.id || ('fin-' + Date.now().toString(36))).slice(0, 64),
+      record_type: String(rec.record_type || rec.jenis || 'pengeluaran').slice(0, 32),
+      brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(rec.brand || rec.klien || 'Umum') : String(rec.brand || rec.klien || 'Umum'),
+      category: String(rec.category || rec.kategori || 'Operasional').slice(0, 80),
+      title: titleVal,
+      amount: amountVal,
+      date: String(rec.date || rec.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      status: String(rec.status || 'diajukan').slice(0, 40),
+      pic_email: String(rec.pic_email || rec.created_by || (state.user && state.user.email) || '').slice(0, 160),
+      notes: String(rec.notes || rec.catatan || rec.penerima || '').slice(0, 500),
+      payload: Object.assign({}, rec.payload || {}, {
+        penerima: rec.penerima || '',
+        deskripsi: rec.deskripsi || titleVal,
+        pengaju: rec.pengaju || '',
+        pengajuLabel: rec.pengajuLabel || '',
+        log: Array.isArray(rec.log) ? rec.log : []
+      }),
+      created_by: String(rec.created_by || (state.user && state.user.email) || '').slice(0, 160),
+      updated_at: new Date().toISOString()
+    };
+    if (state.client && state.user) {
+      try { await state.client.from('finance_records').upsert(payload, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/finance', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) return await res.json();
+    } catch (e) { /* ignore */ }
+    return { ok: true, item: payload };
+  }
+
+  async function deleteFinanceRecord(id) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try { await state.client.from('finance_records').delete().eq('id', String(id)); } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/finance/' + encodeURIComponent(String(id)), {
+        method: 'DELETE',
+        headers: buildAuthHeaders()
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  async function upsertKolDetails(rows) {
+    var list = (Array.isArray(rows) ? rows : [rows]).filter(Boolean).map(function (k, idx) {
+      return {
+        id: String(k.id || ('kol-' + Date.now().toString(36) + '-' + idx)).slice(0, 64),
+        campaign_id: String(k.campaign_id || '').slice(0, 64),
+        brand: k.brand || 'Alto',
+        kol_name: String(k.kol_name || k.nama || 'KOL').slice(0, 140),
+        platform: String(k.platform || 'Instagram').slice(0, 60),
+        profile_link: String(k.profile_link || k.link || '').slice(0, 320),
+        contact_number: String(k.contact_number || k.kontak || '').slice(0, 40),
+        fee: window.PortalSchema ? window.PortalSchema.parseIdrAmount(k.fee) : (Number(k.fee) || 0),
+        status: String(k.status || 'Aktif').slice(0, 40),
+        pic_email: String(k.pic_email || (state.user && state.user.email) || '').slice(0, 160),
+        notes: String(k.notes || '').slice(0, 400),
+        updated_at: new Date().toISOString()
+      };
+    });
+    if (!list.length) return { ok: false };
+    if (state.client && state.user) {
+      try { await state.client.from('kol_details').upsert(list, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/kol-details', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify({ rows: list })
+      });
+      if (res.ok) return await res.json();
+    } catch (e) { /* ignore */ }
+    return { ok: true, items: list };
+  }
+
+  async function deleteKolDetail(id) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try { await state.client.from('kol_details').delete().eq('id', String(id)); } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/kol-details/' + encodeURIComponent(String(id)), {
+        method: 'DELETE',
+        headers: buildAuthHeaders()
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  async function sendWorkspaceChat(msgPayload) {
+    var row = msgPayload && typeof msgPayload === 'object' ? {
+      id: msgPayload.id || ('chat-' + Date.now().toString(36)),
+      room_id: msgPayload.room_id || '#global-tim',
+      sender_email: msgPayload.sender_email || '',
+      sender_name: msgPayload.sender_name || 'Anggota Tim',
+      sender_role: msgPayload.sender_role || 'PIC',
+      avatar_url: msgPayload.avatar_url || msgPayload.sender_avatar || '',
+      message: msgPayload.message || '',
+      attachment_url: msgPayload.attachment_url || '',
+      created_at: msgPayload.created_at || new Date().toISOString()
+    } : null;
+    if (state.client && state.user && row && row.id) {
+      try { await state.client.from('workspace_chats').upsert(row, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/chats', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(row || msgPayload)
+      });
+      if (res.ok) return await res.json();
+    } catch (e) { /* ignore */ }
+    return { ok: true, item: row || msgPayload };
+  }
+
+  async function saveDocumentValidation(valPayload) {
+    var row = valPayload && typeof valPayload === 'object' ? {
+      id: valPayload.id || ('val-' + Date.now().toString(36)),
+      doc_id: valPayload.doc_id || '',
+      doc_type: valPayload.doc_type || 'Surat Resmi',
+      doc_title: valPayload.doc_title || valPayload.document_title || '',
+      doc_number: valPayload.doc_number || valPayload.document_ref || '',
+      signer_name: valPayload.signer_name || '',
+      signer_role: valPayload.signer_role || '',
+      signer_email: valPayload.signer_email || '',
+      signature_data_url: valPayload.signature_data_url || '',
+      verification_hash: valPayload.verification_hash || '',
+      status: valPayload.status || 'TERVALIDASI',
+      note: valPayload.note || '',
+      validated_at: valPayload.validated_at || new Date().toISOString()
+    } : null;
+    if (state.client && state.user && row && row.id) {
+      try { await state.client.from('document_validations').upsert(row, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/validations', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(row || valPayload)
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.ok) return data;
+      return { ok: false, error: data.error || 'Gagal memvalidasi dokumen.' };
+    } catch (e) {
+      return { ok: true, item: row || valPayload };
+    }
+  }
+
   window.SBDB = {
     getState: getState,
     onChange: onChange,
@@ -978,6 +1266,12 @@
     syncFromCloud: syncFromCloud,
     pushWorkspaceToCloud: pushWorkspaceToCloud,
     deleteRemoteRecord: deleteRemoteRecord,
+    upsertFinanceRecord: upsertFinanceRecord,
+    deleteFinanceRecord: deleteFinanceRecord,
+    upsertKolDetails: upsertKolDetails,
+    deleteKolDetail: deleteKolDetail,
+    sendWorkspaceChat: sendWorkspaceChat,
+    saveDocumentValidation: saveDocumentValidation,
     queueSync: queueSync,
     uploadMediaToBucket: uploadMediaToBucket,
     deleteContentMedia: deleteContentMedia,

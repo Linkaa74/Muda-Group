@@ -205,6 +205,55 @@ function mgSaveSubsidiaries(list) {
   return arr
 }
 
+const MG_DOC_SETTINGS_KEY = 'muda_doc_settings_v1'
+const MG_PORTFOLIOS_KEY = 'muda_portfolios_v1'
+const MG_DOC_DEFAULT = {
+  id: 'default',
+  company_name: 'PT Muda Utama Teknologi (Muda Group)',
+  letterhead_logo_url: '',
+  address: 'Jl. Bandarasri No. 33 (Urspace), Ngoro, Kab. Mojokerto · Surabaya · Malang',
+  contact_line: 'Email: hallomuda@gmail.com · WhatsApp: 088991783835',
+}
+const MG_PORTFOLIOS_DEFAULT = [
+  { id: 'pf-milkypedia', client_name: 'Milkypedia', category: 'Milkypedia · Konten & Visual', title: 'Kampanye Konten & Edukasi F&B', summary: 'Menawarkan perencanaan pilar konten, produksi foto serta video pendek edukatif, dan penulisan copy untuk mendorong interaksi audiens.', image_url: '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg', metrics_highlight: '+140% Reach', sort_order: 1, is_active: true, href: '#/portofolio/milkypedia' },
+  { id: 'pf-neabeauty', client_name: 'Nea Beauty', category: 'Nea Beauty · Branding & Kecantikan', title: 'Identitas Visual & Tutorial Produk', summary: 'Menawarkan perancangan identitas visual klien, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.', image_url: '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg', metrics_highlight: '+88% Checkout', sort_order: 2, is_active: true, href: '#/portofolio/neabeauty' },
+  { id: 'pf-studio', client_name: 'UPSociety Studio', category: 'UPSociety Studio · Live & Video', title: 'Produksi Video & Live Streaming Studio', summary: 'Menawarkan pengelolaan siaran live commerce, setup studio produksi profesional, host terlatih, serta laporan performa berkala.', image_url: '/src/assets/images/portfolio_studio_production_1796360890934.jpg', metrics_highlight: '3.2x Engagement', sort_order: 3, is_active: true, href: '#/upsociety' },
+]
+
+function mgDocumentSettings() {
+  try {
+    const raw = localStorage.getItem(MG_DOC_SETTINGS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') return Object.assign({}, MG_DOC_DEFAULT, parsed)
+    }
+  } catch { /* ignore */ }
+  return Object.assign({}, MG_DOC_DEFAULT)
+}
+
+function mgSaveDocumentSettings(next) {
+  const merged = Object.assign({}, MG_DOC_DEFAULT, next || {}, { updated_at: new Date().toISOString() })
+  try { localStorage.setItem(MG_DOC_SETTINGS_KEY, JSON.stringify(merged)) } catch { /* ignore */ }
+  return merged
+}
+
+function mgPortfolios() {
+  try {
+    const raw = localStorage.getItem(MG_PORTFOLIOS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed) && parsed.length) return parsed
+    }
+  } catch { /* ignore */ }
+  return MG_PORTFOLIOS_DEFAULT.map((p) => Object.assign({}, p))
+}
+
+function mgSavePortfolios(list) {
+  const arr = Array.isArray(list) ? list : []
+  try { localStorage.setItem(MG_PORTFOLIOS_KEY, JSON.stringify(arr)) } catch { /* ignore */ }
+  return arr
+}
+
 /* Slot portofolio UPSociety. Portofolio akan diganti kemudian: jangan isi dengan karya baru yang belum disetujui.
    Isi src (path relatif, mis. portfolio/upsociety-foto-1.jpg) saat aset resmi tersedia. Slot kosong tampil "Segera hadir". */
 const portfolioMedia = [
@@ -310,6 +359,8 @@ const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzvtqJdJTChdb-54c2GY
 const PIC_ASSIGN = {
   'ariqoh@direktur': 'direktur',
   'ariqoh@direktur.id': 'direktur',
+  'sekretaris': 'sekretaris',
+  'sekretaris@upsociety.id': 'sekretaris',
   'okta@manajemen': 'manajer',
   'okta@manajemen.id': 'manajer',
   'pic.admin': 'admin_handling',
@@ -329,6 +380,7 @@ const PIC_ASSIGN = {
 }
 const PIC_EMAIL_MAP = {
   'ariqoh@direktur': 'ariqoh@direktur.id',
+  'sekretaris': 'sekretaris@upsociety.id',
   'okta@manajemen': 'okta@manajemen.id',
   'pic.admin': 'admin@upsociety.id',
   'samudra@konten': 'samudra@konten.id',
@@ -338,6 +390,7 @@ const PIC_EMAIL_MAP = {
   'faiza@kol': 'faiza@kol.id',
   'pic.mc': 'mc@upsociety.id',
   direktur: 'ariqoh@direktur.id',
+  sekretaris: 'sekretaris@upsociety.id',
   manajer: 'okta@manajemen.id',
   admin_handling: 'admin@upsociety.id',
   pic_konten: 'samudra@konten.id',
@@ -355,6 +408,8 @@ const CLIENT_BRANDS = {
 const DEMO_USERS = {
   'ariqoh@direktur': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', email: 'ariqoh@direktur.id', role: 'pic', rbacRole: 'SUPER_ADMIN' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'ariqoh@direktur.id': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', email: 'ariqoh@direktur.id', role: 'pic', rbacRole: 'SUPER_ADMIN' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'sekretaris': { user: { name: 'Sekretaris Muda Group', username: 'sekretaris', email: 'sekretaris@upsociety.id', role: 'pic', rbacRole: 'SEKRETARIS', portal_role_id: 'sekretaris' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'sekretaris@upsociety.id': { user: { name: 'Sekretaris Muda Group', username: 'sekretaris', email: 'sekretaris@upsociety.id', role: 'pic', rbacRole: 'SEKRETARIS', portal_role_id: 'sekretaris' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'okta@manajemen.id': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
@@ -400,7 +455,7 @@ function sessionFor(user) {
   }
   const jobId = user.portal_role_id || PIC_ASSIGN[user.email] || PIC_ASSIGN[user.username] || ''
   const email = String(user.email || PIC_EMAIL_MAP[user.username] || PIC_EMAIL_MAP[jobId] || user.username || '').trim().toLowerCase()
-  const rbacRole = user.rbacRole || (jobId === 'direktur' ? 'SUPER_ADMIN' : 'PIC')
+  const rbacRole = user.rbacRole || (jobId === 'direktur' ? 'SUPER_ADMIN' : (jobId === 'sekretaris' ? 'SEKRETARIS' : 'PIC'))
   return {
     id: jobId,
     name: user.full_name || user.name,
@@ -420,6 +475,7 @@ function sessionFor(user) {
 /* Jabatan, urut sesuai struktur tim */
 const PIC_JOBS = [
   { id: 'direktur', label: 'Direktur', desc: 'Memantau performa seluruh klien dan kesehatan akun. Melihat semua laporan.' },
+  { id: 'sekretaris', label: 'Sekretaris', desc: 'Mengelola modul Pembayaran, kas operasional, validasi dokumen, dan koordinasi Room Chat.' },
   { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, dan kalender.' },
   { id: 'pic_konten', label: 'PIC Konten', desc: 'Mengunggah video dan mencatat performanya.' },
   { id: 'pic_live', label: 'PIC Live', desc: 'Dashboard live: jadwal siaran, penonton, penjualan, dan insiden dari platform.' },
