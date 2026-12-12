@@ -54,28 +54,86 @@
     }
   };
 
+  var CANONICAL_ROLE_MAP = {
+    SUPER_ADMIN: 'SUPER_ADMIN',
+    DIREKTUR: 'SUPER_ADMIN',
+    SEKRETARIS: 'SEKRETARIS',
+    MANAJER_OPERASIONAL: 'MANAJER_OPERASIONAL',
+    MANAJER: 'MANAJER_OPERASIONAL',
+    GRAPHIC_DESIGN: 'GRAPHIC_DESIGN',
+    PIC_DESAIN: 'GRAPHIC_DESIGN',
+    CONTENT_CREATOR: 'CONTENT_CREATOR',
+    PIC_KONTEN: 'CONTENT_CREATOR',
+    TALENT_VIDEO: 'CONTENT_CREATOR',
+    LIVE: 'LIVE',
+    PIC_LIVE: 'LIVE',
+    KOL: 'KOL',
+    PIC_KOL: 'KOL',
+    ADMIN_HANDLING: 'ADMIN_HANDLING',
+    MARCOM: 'MARCOM',
+    PIC_MC: 'MARCOM',
+    CLIENT: 'Client',
+    KLIEN: 'Client'
+  };
+
+  var STRICT_ROLE_MENUS = {
+    SUPER_ADMIN: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
+    SEKRETARIS: ['bayar', 'karyawan', 'pph', 'surat', 'chat', 'pengaturan'],
+    MANAJER_OPERASIONAL: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
+    GRAPHIC_DESIGN: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    CONTENT_CREATOR: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    LIVE: ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    KOL: ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    ADMIN_HANDLING: ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
+    MARCOM: ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
+    Client: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan']
+  };
+
   function normEmail(v) {
     return String(v || '').trim().toLowerCase();
   }
 
+  function canonicalRoleOf(sess) {
+    if (!sess) return 'Client';
+    var rbac = String(sess.rbacRole || '').trim().toUpperCase().replace(/\s+/g, '_');
+    var pid = String(sess.id || sess.portal_role_id || '').trim().toUpperCase().replace(/\s+/g, '_');
+    if (rbac && rbac !== 'PIC' && CANONICAL_ROLE_MAP[rbac]) {
+      return CANONICAL_ROLE_MAP[rbac];
+    }
+    if (pid && CANONICAL_ROLE_MAP[pid]) {
+      return CANONICAL_ROLE_MAP[pid];
+    }
+    if (rbac === 'CLIENT' || pid === 'KLIEN') return 'Client';
+    return 'PIC';
+  }
+
   function isSuperAdmin(sess) {
     if (!sess) return false;
-    if (String(sess.rbacRole || '').toUpperCase() === 'SUPER_ADMIN') return true;
-    return sess.id === 'direktur';
+    return canonicalRoleOf(sess) === 'SUPER_ADMIN';
   }
 
   function isSecretary(sess) {
     if (!sess) return false;
-    if (String(sess.rbacRole || '').toUpperCase() === 'SEKRETARIS') return true;
-    return sess.id === 'sekretaris';
+    return canonicalRoleOf(sess) === 'SEKRETARIS';
+  }
+
+  function isManagerOps(sess) {
+    if (!sess) return false;
+    return canonicalRoleOf(sess) === 'MANAJER_OPERASIONAL';
   }
 
   function portalRoleOf(sess) {
     if (!sess) return 'Client';
-    if (isSuperAdmin(sess)) return 'SUPER_ADMIN';
-    if (isSecretary(sess)) return 'SEKRETARIS';
-    if (String(sess.rbacRole || '').toUpperCase() === 'CLIENT' || sess.id === 'klien') return 'Client';
+    var c = canonicalRoleOf(sess);
+    if (c === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+    if (c === 'SEKRETARIS') return 'SEKRETARIS';
+    if (c === 'Client') return 'Client';
     return 'PIC';
+  }
+
+  function getRoleMenuIds(sess) {
+    var c = canonicalRoleOf(sess);
+    return STRICT_ROLE_MENUS[c] ? STRICT_ROLE_MENUS[c].slice() : null;
   }
 
   function isDirectorCalendarBlocked(sess) {
@@ -179,12 +237,14 @@
     var customSubs = Array.isArray(cfg.customSubmenus) ? cfg.customSubmenus : [];
     var navOverrides = cfg.navOverrides && typeof cfg.navOverrides === 'object' ? cfg.navOverrides : {};
     var navOrder = Array.isArray(cfg.navOrder) ? cfg.navOrder : [];
+    var strictList = getRoleMenuIds(sess);
 
     customSubs.forEach(function (sub) {
       if (!sub || !sub.id || sub.enabled === false) return;
       var roles = Array.isArray(sub.roles) ? sub.roles : [];
       var pRole = portalRoleOf(sess);
-      if (roles.length && roles.indexOf(pRole) === -1 && !isSuperAdmin(sess)) return;
+      var cRole = canonicalRoleOf(sess);
+      if (roles.length && roles.indexOf(pRole) === -1 && roles.indexOf(cRole) === -1 && !isSuperAdmin(sess)) return;
       if (list.indexOf(sub.id) === -1) list.push(sub.id);
     });
 
@@ -198,6 +258,9 @@
     if (userRecord && Array.isArray(userRecord.allowed_submenus) && userRecord.allowed_submenus.length > 0 && !isSuperAdmin(sess)) {
       var allowed = userRecord.allowed_submenus.map(String);
       list = list.filter(function (id) {
+        if (isSecretary(sess)) {
+          return id === 'bayar' || id === 'pengaturan' || allowed.indexOf(id) !== -1;
+        }
         return id === 'home' || id === 'ringkasan' || id === 'kalender' || id === 'pengaturan' || allowed.indexOf(id) !== -1;
       });
     }
@@ -216,12 +279,14 @@
       list.push('admin');
     }
 
-    if (!isSuperAdmin(sess)) {
-      list = list.filter(function (id) {
-        if (id === 'bayar' && isSecretary(sess)) return true;
-        return RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) === -1;
-      });
-    }
+    list = list.filter(function (id) {
+      if (!canRoleAccessMenu(sess, id)) return false;
+      if (strictList && !isSuperAdmin(sess)) {
+        var isCustomSub = customSubs.some(function (cs) { return cs && cs.id === id; });
+        if (!isCustomSub && strictList.indexOf(id) === -1) return false;
+      }
+      return true;
+    });
 
     return list;
   }
@@ -453,11 +518,34 @@
   function canRoleAccessMenu(sess, menuId) {
     var id = String(menuId || '').trim();
     if (!id) return false;
+    var cRole = canonicalRoleOf(sess);
+    if (cRole === 'SUPER_ADMIN') return true;
     if (id === 'bayar') {
-      return isSuperAdmin(sess) || isSecretary(sess);
+      return cRole === 'SEKRETARIS';
+    }
+    if (id === 'pph' || id === 'surat' || id === 'karyawan') {
+      return cRole === 'SEKRETARIS';
+    }
+    if (id === 'template' || id === 'admin' || id === 'dataklien') {
+      return false;
+    }
+    if (id === 'infoclient') {
+      return cRole === 'MARCOM' || cRole === 'Client';
+    }
+    if (cRole === 'SEKRETARIS') {
+      return STRICT_ROLE_MENUS.SEKRETARIS.indexOf(id) !== -1;
+    }
+    if (cRole === 'MANAJER_OPERASIONAL') {
+      if (['pph', 'bayar', 'surat', 'template', 'karyawan', 'admin', 'dataklien', 'infoclient'].indexOf(id) !== -1) {
+        return false;
+      }
+      return STRICT_ROLE_MENUS.MANAJER_OPERASIONAL.indexOf(id) !== -1;
+    }
+    if (STRICT_ROLE_MENUS[cRole]) {
+      return STRICT_ROLE_MENUS[cRole].indexOf(id) !== -1;
     }
     if (DIRECTOR_STRICT_MENUS.indexOf(id) !== -1 || RESTRICTED_DIRECTOR_ONLY_MENUS.indexOf(id) !== -1) {
-      return isSuperAdmin(sess);
+      return false;
     }
     return true;
   }
@@ -564,7 +652,7 @@
       var feeRaw = normMap.fee !== undefined ? normMap.fee : (normMap.rate !== undefined ? normMap.rate : (normMap.biaya !== undefined ? normMap.biaya : (normMap.tarif !== undefined ? normMap.tarif : (normMap.harga !== undefined ? normMap.harga : 0))));
       var fee = parseIdrAmount(feeRaw);
       var status = pick(['status', 'stage', 'tahap']) || 'Aktif';
-      var brand = normalizeClientName(pick(['brand', 'klien', 'client']) || defaultBrand || 'Alto') || 'Alto';
+      var brand = normalizeClientName(pick(['brand', 'klien', 'client']) || defaultBrand || '');
       var notes = pick(['notes', 'catatan', 'keterangan']);
       out.push({
         id: 'kol-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
@@ -681,6 +769,146 @@
     };
   }
 
+  function initCleanClientWorkspace(clientName, extState, tpState) {
+    var target = normalizeClientName(clientName);
+    if (!target) return { ext: extState, tp: tpState, client: '' };
+    var key = target.toLowerCase();
+    var isTarget = function (row) {
+      return row && normalizeClientName(row.brand || row.klien || row.client || '').toLowerCase() === key;
+    };
+
+    if (extState && typeof extState === 'object') {
+      if (extState.data && typeof extState.data === 'object') {
+        if (Array.isArray(extState.data.rekomendasi)) {
+          extState.data.rekomendasi = extState.data.rekomendasi.filter(function (r) { return !isTarget(r); });
+        }
+        if (Array.isArray(extState.data.monitoring)) {
+          extState.data.monitoring = extState.data.monitoring.filter(function (r) { return !isTarget(r); });
+        }
+      }
+      if (Array.isArray(extState.clientSalaries)) {
+        extState.clientSalaries = extState.clientSalaries.filter(function (s) {
+          return !s || normalizeClientName(s.clientName || s.client || s.brand || '').toLowerCase() !== key;
+        });
+      } else if (extState.clientSalaries && typeof extState.clientSalaries === 'object') {
+        Object.keys(extState.clientSalaries).forEach(function (k) {
+          if (normalizeClientName(k).toLowerCase() === key) delete extState.clientSalaries[k];
+        });
+      }
+    }
+
+    if (tpState && typeof tpState === 'object') {
+      ['postMetrics', 'liveSessions', 'kolCampaigns', 'kolDetails', 'scheduledPosts', 'designAssets', 'incidentTickets', 'brandFollowers', 'uploads'].forEach(function (arrKey) {
+        if (Array.isArray(tpState[arrKey])) {
+          tpState[arrKey] = tpState[arrKey].filter(function (item) { return !isTarget(item); });
+        }
+      });
+    }
+    return { ext: extState, tp: tpState, client: target };
+  }
+
+  function aggregateClientCrossModuleMetrics(tpState, extState, clientName) {
+    var tp = tpState && typeof tpState === 'object' ? tpState : {};
+    var ext = extState && typeof extState === 'object' ? extState : {};
+    var target = clientName && clientName !== 'ALL' ? normalizeClientName(clientName).toLowerCase() : '';
+    var matchBrand = function (row) {
+      if (!row || row.isDeleted) return false;
+      if (!target) return true;
+      return normalizeClientName(row.brand || row.klien || row.client || '').toLowerCase() === target;
+    };
+
+    var posts = (Array.isArray(tp.postMetrics) ? tp.postMetrics : []).filter(matchBrand);
+    var videos = posts.filter(function (p) { return String(p.format || '').toLowerCase().indexOf('video') !== -1 || String(p.format || '').toLowerCase().indexOf('reels') !== -1; });
+    var lives = (Array.isArray(tp.liveSessions) ? tp.liveSessions : []).filter(matchBrand);
+    var kols = (Array.isArray(tp.kolCampaigns) ? tp.kolCampaigns : []).filter(matchBrand);
+    var kolDetails = (Array.isArray(tp.kolDetails) ? tp.kolDetails : []).filter(matchBrand);
+    var schedules = (Array.isArray(tp.scheduledPosts) ? tp.scheduledPosts : []).filter(matchBrand);
+    var incidents = (Array.isArray(tp.incidentTickets) ? tp.incidentTickets : []).filter(matchBrand);
+    var recs = (ext.data && Array.isArray(ext.data.rekomendasi) ? ext.data.rekomendasi : []).filter(matchBrand);
+    var mons = (ext.data && Array.isArray(ext.data.monitoring) ? ext.data.monitoring : []).filter(matchBrand);
+
+    var totalViews = posts.reduce(function (s, p) { return s + (Number(p.views) || 0); }, 0);
+    var totalLikes = posts.reduce(function (s, p) { return s + (Number(p.likes) || 0); }, 0);
+    var liveOrders = lives.reduce(function (s, l) { return s + (Number(l.orders) || 0); }, 0);
+    var liveViews = lives.reduce(function (s, l) { return s + (Number(l.views) || 0); }, 0);
+    var kolFeeTotal = kolDetails.reduce(function (s, k) { return s + parseIdrAmount(k.fee); }, 0);
+
+    return {
+      client: target ? normalizeClientName(clientName) : 'Semua Klien',
+      postsCount: posts.length,
+      videosCount: videos.length,
+      totalViews: totalViews,
+      totalLikes: totalLikes,
+      liveSessionsCount: lives.length,
+      liveOrders: liveOrders,
+      liveViews: liveViews,
+      kolCampaignsCount: kols.length,
+      kolDetailsCount: kolDetails.length,
+      kolFeeTotal: kolFeeTotal,
+      scheduledCount: schedules.length,
+      incidentCount: incidents.length,
+      recommendationsCount: recs.length,
+      monitoringCount: mons.length
+    };
+  }
+
+  function buildAnalysisRowsFromPortal(tpState, kind, sess) {
+    var tp = tpState && typeof tpState === 'object' ? tpState : {};
+    var isCli = portalRoleOf(sess) === 'Client';
+    var cliBrand = isCli ? normalizeClientName(sess && sess.brand).toLowerCase() : '';
+    var matchBrand = function (row) {
+      if (!row || row.isDeleted) return false;
+      if (!isCli) return true;
+      return cliBrand && normalizeClientName(row.brand || '').toLowerCase() === cliBrand;
+    };
+
+    if (kind === 'live') {
+      return (Array.isArray(tp.liveSessions) ? tp.liveSessions : [])
+        .filter(matchBrand)
+        .map(function (l) {
+          return {
+            brand: normalizeClientName(l.brand || '') || 'Tanpa Brand',
+            platform: l.platform || 'TikTok Live',
+            date: String(l.date || '').slice(0, 10),
+            durasi: Number(l.durationMinutes) || 0,
+            views: Number(l.views) || 0,
+            peak: Number(l.peakViewers) || 0,
+            orders: Number(l.orders) || 0,
+            clicks: Number(l.productClicks) || 0,
+            atc: Number(l.addToCart) || 0
+          };
+        });
+    }
+
+    var posts = (Array.isArray(tp.postMetrics) ? tp.postMetrics : []).filter(matchBrand);
+    var followerMap = {};
+    (Array.isArray(tp.brandFollowers) ? tp.brandFollowers : [])
+      .filter(matchBrand)
+      .forEach(function (f) {
+        var b = normalizeClientName(f.brand || '');
+        var m = String(f.month || '').slice(0, 7);
+        if (b && m) followerMap[b.toLowerCase() + '|' + m] = Number(f.followers) || 0;
+      });
+
+    return posts.map(function (p) {
+      var b = normalizeClientName(p.brand || '') || 'Tanpa Brand';
+      var ym = String(p.date || '').slice(0, 7);
+      return {
+        brand: b,
+        platform: p.platform || 'Instagram',
+        format: p.format || 'Video',
+        date: String(p.date || '').slice(0, 10),
+        title: p.title || 'Konten',
+        views: Number(p.views) || 0,
+        likes: Number(p.likes) || 0,
+        comments: Number(p.comments) || 0,
+        shares: Number(p.shares) || 0,
+        subscribes: Number(p.subscribes) || 0,
+        followers: followerMap[b.toLowerCase() + '|' + ym] || 0
+      };
+    });
+  }
+
   return {
     ONE_YEAR_MS: ONE_YEAR_MS,
     CAL_STATUS_META: CAL_STATUS_META,
@@ -689,6 +917,8 @@
     CONTENT_PLATFORMS: CONTENT_PLATFORMS,
     META_BUSINESS_URL: META_BUSINESS_URL,
     RESTRICTED_DIRECTOR_ONLY_MENUS: RESTRICTED_DIRECTOR_ONLY_MENUS,
+    CANONICAL_ROLE_MAP: CANONICAL_ROLE_MAP,
+    STRICT_ROLE_MENUS: STRICT_ROLE_MENUS,
     DEFAULT_WA_PAYROLL_TEMPLATE: DEFAULT_WA_PAYROLL_TEMPLATE,
     FIXED_MONTHLY_TIMELINE: FIXED_MONTHLY_TIMELINE,
     normEmail: normEmail,
@@ -707,6 +937,8 @@
     formatIdrCurrency: formatIdrCurrency,
     parseKolRows: parseKolRows,
     safeSignatureDataUrl: safeSignatureDataUrl,
+    canonicalRoleOf: canonicalRoleOf,
+    getRoleMenuIds: getRoleMenuIds,
     canRoleAccessMenu: canRoleAccessMenu,
     filterIncidentsByClient: filterIncidentsByClient,
     safeExternalUrl: safeExternalUrl,
@@ -715,6 +947,7 @@
     formatPayrollWaMessage: formatPayrollWaMessage,
     isSuperAdmin: isSuperAdmin,
     isSecretary: isSecretary,
+    isManagerOps: isManagerOps,
     portalRoleOf: portalRoleOf,
     isDirectorCalendarBlocked: isDirectorCalendarBlocked,
     filterByPicEmail: filterByPicEmail,
@@ -723,6 +956,10 @@
     paginateFeed: paginateFeed,
     resolveDynamicNav: resolveDynamicNav,
     findExpiredAnnualAssets: findExpiredAnnualAssets,
-    approveAndPurgeAnnualAssets: approveAndPurgeAnnualAssets
+    approveAndPurgeAnnualAssets: approveAndPurgeAnnualAssets,
+    initCleanClientWorkspace: initCleanClientWorkspace,
+    aggregateClientCrossModuleMetrics: aggregateClientCrossModuleMetrics,
+    buildAnalysisRowsFromPortal: buildAnalysisRowsFromPortal
   };
 });
+

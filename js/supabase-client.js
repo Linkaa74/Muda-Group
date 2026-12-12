@@ -97,7 +97,8 @@
         'content_calendar', 'app_users', 'clients', 'subsidiaries',
         'client_incidents', 'system_configs', 'finance_records',
         'kol_details', 'document_settings', 'landing_portfolios',
-        'workspace_chats', 'document_validations'
+        'workspace_chats', 'document_validations',
+        'client_recommendations', 'client_monitoring'
       ];
       var ch = state.client.channel('muda-portal-sync');
       tables.forEach(function (tbl) {
@@ -582,6 +583,43 @@
         changedExt = true;
       }
 
+      var recRes = await state.client.from('client_recommendations').select('*').order('rec_date', { ascending: false }).limit(300);
+      if (!recRes.error && Array.isArray(recRes.data) && recRes.data.length) {
+        extLocal.data = extLocal.data || {};
+        extLocal.data.rekomendasi = recRes.data.map(function (r) {
+          return {
+            id: r.id,
+            client_id: r.client_id || '',
+            klien: window.PortalSchema ? window.PortalSchema.normalizeClientName(r.brand) : r.brand,
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(r.brand) : r.brand,
+            rekomendasi: r.recommendation || '',
+            tanggal: String(r.rec_date || '').slice(0, 10),
+            sumber: r.source || 'Supabase',
+            pic_email: r.pic_email || ''
+          };
+        });
+        changedExt = true;
+      }
+
+      var monRes = await state.client.from('client_monitoring').select('*').order('mon_date', { ascending: false }).limit(300);
+      if (!monRes.error && Array.isArray(monRes.data) && monRes.data.length) {
+        extLocal.data = extLocal.data || {};
+        extLocal.data.monitoring = monRes.data.map(function (m) {
+          return {
+            id: m.id,
+            client_id: m.client_id || '',
+            klien: window.PortalSchema ? window.PortalSchema.normalizeClientName(m.brand) : m.brand,
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(m.brand) : m.brand,
+            metrik: m.metric_name || '',
+            nilai: m.metric_value || '',
+            tanggal: String(m.mon_date || '').slice(0, 10),
+            sumber: m.source || 'Supabase',
+            pic_email: m.pic_email || ''
+          };
+        });
+        changedExt = true;
+      }
+
       var nextTpStr = changedTp ? JSON.stringify(tpLocal) : prevTpStr;
       var nextExtStr = changedExt ? JSON.stringify(extLocal) : prevExtStr;
       var hasDiff = (changedTp && nextTpStr !== prevTpStr) || (changedExt && nextExtStr !== prevExtStr);
@@ -830,6 +868,41 @@
             });
             if (clientRows.length) await state.client.from('clients').upsert(clientRows, { onConflict: 'id' });
           }
+
+          if (ext.data && Array.isArray(ext.data.rekomendasi) && ext.data.rekomendasi.length) {
+            var recRows = ext.data.rekomendasi.filter(Boolean).map(function (r, idx) {
+              var b = window.PortalSchema ? window.PortalSchema.normalizeClientName(r.brand || r.klien || '') : (r.brand || r.klien || '');
+              return {
+                id: String(r.id || ('rek-' + idx)),
+                client_id: String(r.client_id || b.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+                brand: b || 'Umum',
+                recommendation: String(r.rekomendasi || r.recommendation || '').slice(0, 1000),
+                rec_date: String(r.tanggal || r.rec_date || now).slice(0, 10),
+                source: String(r.sumber || r.source || 'Manual').slice(0, 80),
+                pic_email: String(r.pic_email || who).slice(0, 160),
+                updated_at: now
+              };
+            }).filter(function (r) { return r.recommendation; });
+            if (recRows.length) await state.client.from('client_recommendations').upsert(recRows, { onConflict: 'id' });
+          }
+
+          if (ext.data && Array.isArray(ext.data.monitoring) && ext.data.monitoring.length) {
+            var monRows = ext.data.monitoring.filter(Boolean).map(function (m, idx) {
+              var b = window.PortalSchema ? window.PortalSchema.normalizeClientName(m.brand || m.klien || '') : (m.brand || m.klien || '');
+              return {
+                id: String(m.id || ('mon-' + idx)),
+                client_id: String(m.client_id || b.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+                brand: b || 'Umum',
+                metric_name: String(m.metrik || m.metric_name || 'Metrik').slice(0, 160),
+                metric_value: String(m.nilai || m.metric_value || '').slice(0, 160),
+                mon_date: String(m.tanggal || m.mon_date || now).slice(0, 10),
+                source: String(m.sumber || m.source || 'Manual').slice(0, 80),
+                pic_email: String(m.pic_email || who).slice(0, 160),
+                updated_at: now
+              };
+            }).filter(function (m) { return m.metric_name; });
+            if (monRows.length) await state.client.from('client_monitoring').upsert(monRows, { onConflict: 'id' });
+          }
         }
       }
 
@@ -896,11 +969,11 @@
       }
       if (sess && sess.id) {
         hdrs['X-Portal-User'] = String(sess.email || sess.username || sess.id || '');
-        var effectiveRole = sess.id === 'klien'
+        var effectiveRole = sess.id === 'klien' || sess.rbacRole === 'Client'
           ? 'klien'
-          : (sess.rbacRole === 'SUPER_ADMIN' || sess.id === 'direktur'
+          : (window.PortalSchema && window.PortalSchema.isSuperAdmin(sess)
             ? 'direktur'
-            : (sess.rbacRole === 'SEKRETARIS' || sess.id === 'sekretaris'
+            : (window.PortalSchema && window.PortalSchema.isSecretary(sess)
               ? 'sekretaris'
               : (sess.id || sess.rbacRole || 'pic')));
         hdrs['X-Portal-Role'] = String(effectiveRole);
@@ -1252,6 +1325,89 @@
     }
   }
 
+  async function upsertClientRecommendation(rec) {
+    if (!rec) return { ok: false };
+    var brandName = window.PortalSchema ? window.PortalSchema.normalizeClientName(rec.brand || rec.klien || '') : String(rec.brand || rec.klien || '');
+    var row = {
+      id: String(rec.id || ('rek-' + Date.now().toString(36))).slice(0, 64),
+      client_id: String(rec.client_id || brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 64),
+      brand: brandName || 'Umum',
+      recommendation: String(rec.rekomendasi || rec.recommendation || '').trim().slice(0, 1000),
+      rec_date: String(rec.tanggal || rec.rec_date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      source: String(rec.sumber || rec.source || 'Manual').slice(0, 80),
+      pic_email: String(rec.pic_email || (state.user && state.user.email) || '').slice(0, 160),
+      updated_at: new Date().toISOString()
+    };
+    if (state.client && state.user) {
+      try { await state.client.from('client_recommendations').upsert(row, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/client-recommendations', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(row)
+      });
+      if (res.ok) return await res.json();
+    } catch (e) { /* ignore */ }
+    return { ok: true, item: row };
+  }
+
+  async function deleteClientRecommendation(id) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try { await state.client.from('client_recommendations').delete().eq('id', String(id)); } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/client-recommendations/' + encodeURIComponent(String(id)), {
+        method: 'DELETE',
+        headers: buildAuthHeaders()
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  async function upsertClientMonitoring(mon) {
+    if (!mon) return { ok: false };
+    var brandName = window.PortalSchema ? window.PortalSchema.normalizeClientName(mon.brand || mon.klien || '') : String(mon.brand || mon.klien || '');
+    var row = {
+      id: String(mon.id || ('mon-' + Date.now().toString(36))).slice(0, 64),
+      client_id: String(mon.client_id || brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 64),
+      brand: brandName || 'Umum',
+      metric_name: String(mon.metrik || mon.metric_name || '').trim().slice(0, 160),
+      metric_value: String(mon.nilai || mon.metric_value || '').trim().slice(0, 160),
+      mon_date: String(mon.tanggal || mon.mon_date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      source: String(mon.sumber || mon.source || 'Manual').slice(0, 80),
+      pic_email: String(mon.pic_email || (state.user && state.user.email) || '').slice(0, 160),
+      updated_at: new Date().toISOString()
+    };
+    if (state.client && state.user) {
+      try { await state.client.from('client_monitoring').upsert(row, { onConflict: 'id' }); } catch (e) { /* ignore */ }
+    }
+    try {
+      var res = await fetch('/api/client-monitoring', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(row)
+      });
+      if (res.ok) return await res.json();
+    } catch (e) { /* ignore */ }
+    return { ok: true, item: row };
+  }
+
+  async function deleteClientMonitoring(id) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try { await state.client.from('client_monitoring').delete().eq('id', String(id)); } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/client-monitoring/' + encodeURIComponent(String(id)), {
+        method: 'DELETE',
+        headers: buildAuthHeaders()
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
   window.SBDB = {
     getState: getState,
     onChange: onChange,
@@ -1270,6 +1426,10 @@
     deleteFinanceRecord: deleteFinanceRecord,
     upsertKolDetails: upsertKolDetails,
     deleteKolDetail: deleteKolDetail,
+    upsertClientRecommendation: upsertClientRecommendation,
+    deleteClientRecommendation: deleteClientRecommendation,
+    upsertClientMonitoring: upsertClientMonitoring,
+    deleteClientMonitoring: deleteClientMonitoring,
     sendWorkspaceChat: sendWorkspaceChat,
     saveDocumentValidation: saveDocumentValidation,
     queueSync: queueSync,

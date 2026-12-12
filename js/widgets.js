@@ -432,6 +432,11 @@ async function submitLogin(form) {
       }
       if (typeof window.tpReloadFromStorage === 'function') window.tpReloadFromStorage()
       if (typeof window.extReloadFromStorage === 'function') window.extReloadFromStorage()
+      const resolvePid = (r, em) => {
+        const up = String(r || '').trim().toUpperCase().replace(/\s+/g, '_')
+        if (typeof CANONICAL_TO_PORTAL_ID !== 'undefined' && CANONICAL_TO_PORTAL_ID[up]) return CANONICAL_TO_PORTAL_ID[up]
+        return PIC_ASSIGN[em] || 'pic_konten'
+      }
       const targetUser = authRow ? {
         name: authRow.full_name || authRow.name,
         full_name: authRow.full_name || authRow.name || '',
@@ -443,7 +448,7 @@ async function submitLogin(form) {
         username: authRow.username || authRow.email,
         role: authRow.role === 'Client' ? 'user' : 'pic',
         rbacRole: authRow.role,
-        portal_role_id: authRow.portal_role_id || (authRow.role === 'Client' ? 'klien' : 'pic_konten'),
+        portal_role_id: authRow.portal_role_id || resolvePid(authRow.role, authRow.email),
         brand: authRow.brand || '',
         client_id: authRow.client_id || '',
         allowed_submenus: authRow.allowed_submenus || null,
@@ -451,7 +456,7 @@ async function submitLogin(form) {
         name: (sbRes.user && sbRes.user.user_metadata && sbRes.user.user_metadata.name) || emailCandidate.split('@')[0],
         email: emailCandidate,
         role: pic ? 'pic' : 'user',
-        rbacRole: pic ? (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : (PIC_ASSIGN[emailCandidate] === 'sekretaris' ? 'SEKRETARIS' : 'PIC')) : 'Client',
+        rbacRole: pic ? ((typeof PORTAL_TO_CANONICAL_ROLE !== 'undefined' && PORTAL_TO_CANONICAL_ROLE[PIC_ASSIGN[emailCandidate]]) || (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : (PIC_ASSIGN[emailCandidate] === 'sekretaris' ? 'SEKRETARIS' : 'PIC'))) : 'Client',
         portal_role_id: pic ? (PIC_ASSIGN[emailCandidate] || 'pic_konten') : 'klien',
       }
       setAccount(targetUser)
@@ -476,7 +481,7 @@ async function submitLogin(form) {
       username: wl.username || wl.email,
       role: wl.role === 'Client' ? 'user' : 'pic',
       rbacRole: wl.role,
-      portal_role_id: wl.portal_role_id || (wl.role === 'Client' ? 'klien' : 'pic_konten'),
+      portal_role_id: wl.portal_role_id || (typeof CANONICAL_TO_PORTAL_ID !== 'undefined' && CANONICAL_TO_PORTAL_ID[String(wl.role || '').toUpperCase().replace(/\s+/g, '_')]) || (wl.role === 'Client' ? 'klien' : 'pic_konten'),
       brand: wl.brand || '',
       client_id: wl.client_id || '',
       allowed_submenus: wl.allowed_submenus || null,

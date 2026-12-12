@@ -31,5 +31,27 @@
     "message": "Verifikasi akhir room chat",
     "attachment_url": "",
     "created_at": "2026-12-11T09:22:36.866Z"
+  },
+  {
+    "id": "chat-mxk5xq3a-jewo",
+    "room_id": "#klien-brand-baru-test",
+    "sender_email": "ariqoh@direktur.id",
+    "sender_name": "Ariqoh Salma",
+    "sender_role": "direktur",
+    "avatar_url": "",
+    "message": "Tes integrasi chat Brand Baru Test",
+    "attachment_url": "",
+    "created_at": "2026-12-12T08:38:42.266Z"
+  },
+  {
+    "id": "chat-mxk5yab1-smnm",
+    "room_id": "#global-tim",
+    "sender_email": "ariqoh@direktur.id",
+    "sender_name": "Ariqoh Salma",
+    "sender_role": "direktur",
+    "avatar_url": "",
+    "message": "Tes kirim pesan",
+    "attachment_url": "",
+    "created_at": "2026-12-12T08:39:08.465Z"
   }
 ]

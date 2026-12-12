@@ -51,13 +51,14 @@ const TP_CAPS = {
   konten: ['pic_konten'],
   followers: ['pic_konten'],
   uploadVideo: ['pic_konten', 'talent_video'],
-  uploads: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'talent_video', 'pic_live', 'pic_kol', 'pic_mc', 'admin_handling'],
+  uploads: ['direktur', 'manajer', 'pic_konten', 'pic_desain', 'talent_video', 'admin_handling'],
   materi: ['pic_desain'],
   live: ['pic_live'],
   kol: ['pic_kol'],
   incident: ['pic_live'],
   risk: ['manajer'],
-  kalender: ['direktur', 'sekretaris', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc', 'klien'],
+  kalender: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'klien'],
+  infoclient: ['direktur', 'pic_mc', 'klien'],
   chat: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling', 'klien'],
   validasi: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling'],
   talentVideo: ['talent_video'],
@@ -67,7 +68,7 @@ const TP_CAPS = {
   claimAdd: ['manajer'],
   approve: ['klien'],
   client: ['klien'],
-  export: ['direktur', 'sekretaris', 'pic_konten', 'pic_live', 'pic_kol', 'klien'],
+  export: ['direktur', 'sekretaris', 'pic_konten', 'pic_live', 'pic_kol', 'pic_mc', 'klien'],
 }
 
 const TP_INC = {
@@ -165,14 +166,14 @@ function tpDefaultAppUsers() {
   return [
     { email: 'ariqoh@direktur.id', name: 'Ariqoh', full_name: 'Ariqoh Salma', employee_id: 'MG-DIR-001', avatar_url: '', bio: '', wa_number: '6288991783835', role: 'SUPER_ADMIN', portal_role_id: 'direktur', brand: null, client_id: '', position_title: 'Direktur Utama', allowed_submenus: [], active: true },
     { email: 'sekretaris@upsociety.id', name: 'Sekretaris', full_name: 'Sekretaris Perusahaan', employee_id: 'MG-SEK-001', avatar_url: '', bio: '', wa_number: '', role: 'SEKRETARIS', portal_role_id: 'sekretaris', brand: null, client_id: '', position_title: 'Sekretaris', allowed_submenus: [], active: true },
-    { email: 'okta@manajemen.id', name: 'Okta', full_name: 'Okta', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'manajer', brand: null, client_id: '', position_title: 'Manajer Operasional', allowed_submenus: [], active: true },
-    { email: 'samudra@konten.id', name: 'Samudra', full_name: 'Samudra', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_konten', brand: null, client_id: '', position_title: 'Content Creator', allowed_submenus: [], active: true },
-    { email: 'arofi@desain.id', name: 'Arofi', full_name: 'Arofi', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_desain', brand: null, client_id: '', position_title: 'Graphic Design', allowed_submenus: [], active: true },
-    { email: 'rizky@live.id', name: 'Rizky', full_name: 'Rizky', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_live', brand: null, client_id: '', position_title: 'PIC Live', allowed_submenus: [], active: true },
-    { email: 'dinda@talentvideo.id', name: 'Dinda', full_name: 'Dinda', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'talent_video', brand: null, client_id: '', position_title: 'Talent Video', allowed_submenus: [], active: true },
-    { email: 'faiza@kol.id', name: 'Faiza', full_name: 'Faiza', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_kol', brand: null, client_id: '', position_title: 'PIC KOL', allowed_submenus: [], active: true },
-    { email: 'nadia@mc.id', name: 'Nadia', full_name: 'Nadia', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'pic_mc', brand: null, client_id: '', position_title: 'PIC Marketing Communication', allowed_submenus: [], active: true },
-    { email: 'bagas@admin.id', name: 'Bagas', full_name: 'Bagas', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'PIC', portal_role_id: 'admin_handling', brand: null, client_id: '', position_title: 'Admin Handling', allowed_submenus: [], active: true },
+    { email: 'okta@manajemen.id', name: 'Okta', full_name: 'Okta', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'MANAJER_OPERASIONAL', portal_role_id: 'manajer', brand: null, client_id: '', position_title: 'Manajer Operasional', allowed_submenus: [], active: true },
+    { email: 'samudra@konten.id', name: 'Samudra', full_name: 'Samudra', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'CONTENT_CREATOR', portal_role_id: 'pic_konten', brand: null, client_id: '', position_title: 'Content Creator', allowed_submenus: [], active: true },
+    { email: 'arofi@desain.id', name: 'Arofi', full_name: 'Arofi', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'GRAPHIC_DESIGN', portal_role_id: 'pic_desain', brand: null, client_id: '', position_title: 'Graphic Design', allowed_submenus: [], active: true },
+    { email: 'rizky@live.id', name: 'Rizky', full_name: 'Rizky', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'LIVE', portal_role_id: 'pic_live', brand: null, client_id: '', position_title: 'PIC Live', allowed_submenus: [], active: true },
+    { email: 'dinda@talentvideo.id', name: 'Dinda', full_name: 'Dinda', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'CONTENT_CREATOR', portal_role_id: 'talent_video', brand: null, client_id: '', position_title: 'Talent Video', allowed_submenus: [], active: true },
+    { email: 'faiza@kol.id', name: 'Faiza', full_name: 'Faiza', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'KOL', portal_role_id: 'pic_kol', brand: null, client_id: '', position_title: 'PIC KOL', allowed_submenus: [], active: true },
+    { email: 'nadia@mc.id', name: 'Nadia', full_name: 'Nadia', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'MARCOM', portal_role_id: 'pic_mc', brand: null, client_id: '', position_title: 'PIC Marketing Communication', allowed_submenus: [], active: true },
+    { email: 'bagas@admin.id', name: 'Bagas', full_name: 'Bagas', employee_id: '', avatar_url: '', bio: '', wa_number: '', role: 'ADMIN_HANDLING', portal_role_id: 'admin_handling', brand: null, client_id: '', position_title: 'Admin Handling', allowed_submenus: [], active: true },
     { email: 'klien.alto@demo.test', name: 'Klien Alto', full_name: 'Klien Alto', employee_id: '', avatar_url: '', bio: '', wa_number: '6281200000001', role: 'Client', portal_role_id: 'klien', brand: 'Alto', client_id: 'alto', position_title: 'Klien (Alto)', allowed_submenus: [], active: true },
     { email: 'klien.nea@demo.test', name: 'Klien Nea Beauty', full_name: 'Klien Nea Beauty', employee_id: '', avatar_url: '', bio: '', wa_number: '6281200000002', role: 'Client', portal_role_id: 'klien', brand: 'Nea Beauty', client_id: 'nea-beauty', position_title: 'Klien (Nea Beauty)', allowed_submenus: [], active: true },
   ]
@@ -180,7 +181,7 @@ function tpDefaultAppUsers() {
 
 function tpDefaultSystemConfigs() {
   return {
-    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'karyawan', 'bayar', 'chat', 'validasi', 'uploads', 'pengaturan', 'admin'],
+    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'materi', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
     navOverrides: {},
     dashboardWidgets: [
       { id: 'kpi', label: 'Ringkasan Kinerja & KPI', enabled: true },

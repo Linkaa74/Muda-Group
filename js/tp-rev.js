@@ -18,23 +18,25 @@ Object.assign(TP_TIPS, {
   pic_konten: ['Unggah video yang baru tayang lewat form di Analisis video atau Unggah Media.', 'Tambahkan jadwal minggu ini, Laporan Konten, dan Catatan alasan di Kalender.', 'Periksa engagement video dibanding rata-rata periode ini.'],
   pic_live: ['Lihat siaran terdekat serta jadwal & Laporan Live terintegrasi di Kalender.', 'Unggah bukti sesi live & tangkapan layar di Unggah Media atau Risiko & Insiden.', 'Pantau penjualan siaran di grafik dashboard.'],
   pic_desain: ['Buka Unggah Materi, Aset Desain, atau Unggah Media untuk mengirim poster, foto, dan video.', 'Tambahkan jadwal minggu ini & Catatan kendala desain di Kalender.', 'Bandingkan performa visual lewat Performa Klien.'],
-  pic_mc: ['Impor rekomendasi dan monitoring klien terbaru di Data Klien.', 'Isi jadwal minggu ini & Catatan untuk Direktur/Manajer di Kalender.', 'Unggah brief atau dokumen pendukung di Unggah Media.'],
+  pic_mc: ['Kelola rekomendasi dan monitoring klien terbaru per brand di menu Informasi Client.', 'Pantau tren konten klien melalui Laporan Konten dan koordinasi di Room Chat.', 'Catat insiden atau risiko klien secara langsung agar Direktur segera menindaklanjuti.'],
   talent_video: ['Lihat jadwal syuting dan posting video di Kalender.', 'Unggah video konten terbaru di Analisis Video atau Unggah Media.', 'Periksa catatan arahan dari Manajer Operasional atau PIC Konten di Kalender.'],
 })
 
-/* ---------- Navigasi final per jabatan (menimpa susunan lama) ---------- */
-const TP_DIRECTOR_ONLY_MENUS = ['pph', 'karyawan', 'surat', 'template', 'admin']
+/* ---------- Navigasi final per jabatan (matriks RBAC ketat 9 role + Client) ---------- */
+const TP_DIRECTOR_ONLY_MENUS = ['pph', 'karyawan', 'surat', 'template', 'admin', 'dataklien']
 const TP_FINANCE_ONLY_MENUS = [...TP_DIRECTOR_ONLY_MENUS, 'bayar']
 Object.assign(TP_NAV_BY_ROLE, {
-  sekretaris: ['ringkasan', 'bayar', 'chat', 'validasi', 'kalender', 'uploads', 'riwayat'],
-  manajer: [...new Set([...(TP_NAV_BY_ROLE.manajer || []), 'uploads', 'chat', 'validasi'])].filter((id) => !TP_FINANCE_ONLY_MENUS.includes(id)),
-  pic_konten: ['ringkasan', 'video', 'uploads', 'kalender', 'chat', 'validasi'],
-  pic_live: ['ringkasan', 'live', 'uploads', 'kalender', 'risiko', 'livetalent', 'chat', 'validasi', 'performa', 'riwayat'],
-  pic_desain: ['ringkasan', 'materi', 'aset', 'uploads', 'kalender', 'chat', 'validasi', 'performa', 'riwayat'],
-  pic_kol: [...new Set([...(TP_NAV_BY_ROLE.pic_kol || []), 'uploads', 'chat', 'validasi'])].filter((id) => !TP_FINANCE_ONLY_MENUS.includes(id)),
-  pic_mc: ['ringkasan', 'kalender', 'uploads', 'dataklien', 'chat', 'validasi', 'performa', 'riwayat'],
-  talent_video: ['ringkasan', 'kalender', 'video', 'uploads', 'chat', 'validasi', 'performa', 'riwayat'],
-  klien: [...new Set([...(TP_NAV_BY_ROLE.klien || []), 'chat'])],
+  direktur: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
+  sekretaris: ['bayar', 'karyawan', 'pph', 'surat', 'chat', 'pengaturan'],
+  manajer: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
+  pic_konten: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  talent_video: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_desain: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_live: ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_kol: ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  admin_handling: ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
+  pic_mc: ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
+  klien: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan'],
 })
 TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Menu utama', ['ringkasan']],
@@ -42,8 +44,8 @@ TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Kolaborasi & TTD', ['chat', 'validasi']],
   ['Analisis', ['performa', 'portofolio', 'livetalent']],
   ['Dokumen', ['template']],
-  ['Pengawasan', ['risiko', 'riwayat']],
-  ['Monitoring', ['pantau', 'dataklien']],
+  ['Informasi', ['risiko', 'riwayat']],
+  ['Monitoring', ['pantau', 'infoclient', 'dataklien']],
   ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']],
   ['Surat', ['surat']],
   ['Sistem', ['admin']])
@@ -100,24 +102,24 @@ function tpPanelMcHome() {
   const monTerbaru = mon.sort(byTgl).slice(0, 5)
   const listRek = rekTerbaru.length
     ? `<ul class="tp-cal-list">${rekTerbaru.map((r) => `<li class="tp-cal-item"><div class="tp-cal-item-h"><strong>${esc(r.klien)}</strong></div><p class="tp-cal-item-t">${esc(r.rekomendasi)}</p><p class="tp-hint">${esc(r.tanggal)}</p></li>`).join('')}</ul>`
-    : tpEmpty('Belum ada rekomendasi klien. Impor dari Data Klien.')
+    : tpEmpty('Belum ada rekomendasi klien. Tambah atau impor lewat menu Informasi Client.')
   const listMon = monTerbaru.length
     ? `<ul class="tp-cal-list">${monTerbaru.map((r) => `<li class="tp-cal-item"><div class="tp-cal-item-h"><strong>${esc(r.klien)}</strong></div><p class="tp-cal-item-t">${esc(r.metrik)}: ${esc(r.nilai)}</p><p class="tp-hint">${esc(r.tanggal)}</p></li>`).join('')}</ul>`
-    : tpEmpty('Belum ada data monitoring klien. Impor dari Data Klien.')
+    : tpEmpty('Belum ada data monitoring klien. Tambah atau impor lewat menu Informasi Client.')
   return `
   <div class="tp-stats-row">
-    ${tpStatCard('blue1', 'Klien terpantau', tpNum(klienSet.size), 'klien dengan data masuk', 'Users', 'dataklien')}
-    ${tpStatCard('blue2', 'Rekomendasi klien', tpNum(rek.length), 'rekomendasi tercatat', 'MessageSquare', 'dataklien')}
-    ${tpStatCard('blue3', 'Data monitoring', tpNum(mon.length), 'baris metrik klien', 'TrendingUp', 'dataklien')}
-    ${tpStatCard('blue1', 'Impor terakhir', last, 'sumber data klien', 'FileUp', 'dataklien')}
+    ${tpStatCard('blue1', 'Klien terpantau', tpNum(klienSet.size), 'klien dengan data masuk', 'Users', 'infoclient')}
+    ${tpStatCard('blue2', 'Rekomendasi klien', tpNum(rek.length), 'rekomendasi tercatat', 'MessageSquare', 'infoclient')}
+    ${tpStatCard('blue3', 'Data monitoring', tpNum(mon.length), 'baris metrik klien', 'TrendingUp', 'infoclient')}
+    ${tpStatCard('blue1', 'Impor terakhir', last, 'sumber data klien', 'FileUp', 'infoclient')}
   </div>
   <div class="tp-grid" style="margin-top:1rem">
     <section class="tp-card"><h2 class="tp-h3">Rekomendasi klien terbaru</h2>${listRek}</section>
     <section class="tp-card"><h2 class="tp-h3">Monitoring klien terbaru</h2>${listMon}</section>
   </div>
-  <p class="tp-hint" style="margin-top:.8rem"><button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="tab" data-id="dataklien">Buka Data Klien lengkap</button></p>
+  <p class="tp-hint" style="margin-top:.8rem"><button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="tab" data-id="infoclient">Buka Informasi Client lengkap</button></p>
   ${tpRoleExtra()}
-  ${tpHelp([['Monitoring klien', 'Metrik kinerja klien dari spreadsheet. Angka diimpor, tidak diubah di dashboard ini.'], ['Rekomendasi klien', 'Saran tindak lanjut untuk klien, dicatat dari hasil monitoring.']])}`
+  ${tpHelp([['Monitoring klien', 'Metrik kinerja klien yang disinkronkan per brand secara langsung.'], ['Rekomendasi klien', 'Saran tindak lanjut untuk klien yang terhubung ke Informasi Client.']])}`
 }
 
 /* Unggah Materi (PIC Desain): materi dicatat pada jadwal posting dan langsung tampil di kalender Manajer */
@@ -389,7 +391,6 @@ Object.assign(TP_NAV_ICON, { portofolio: 'BarChart3' })
 
 /* ---------- Admin Handling: jadwal posting dan catatan ACC ---------- */
 TP_CAPS.accNote = ['admin_handling']
-TP_NAV_BY_ROLE.admin_handling = ['ringkasan', 'kalender', 'uploads', 'chat', 'validasi', 'riwayat']
 Object.assign(TP_ACTS, { 'pic-print': () => window.print() })
 
 function tpAccBlock(s) {

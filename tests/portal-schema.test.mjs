@@ -195,28 +195,56 @@ test('normalizeClientScope, isClientFeatureEnabled, formatCuratedHeaderHighlight
   assert.equal(goodFb.normalized.clientBrand, 'Nea Beauty');
 });
 
-test('restricted director-only menus, secretary bayar access, client_id isolation, incidents per client, pillars, safeExternalUrl, and Fonnte WA helpers', () => {
+test('restricted director-only menus, secretary financial menus, 9-role strict RBAC matrix, client_id isolation, incidents per client, pillars, safeExternalUrl, and Fonnte WA helpers', () => {
   const director = { id: 'direktur', rbacRole: 'SUPER_ADMIN', email: 'ariqoh@direktur.id' };
   const secretary = { id: 'sekretaris', rbacRole: 'SEKRETARIS', email: 'sekretaris@upsociety.id' };
-  const manajer = { id: 'manajer', rbacRole: 'PIC', email: 'okta@manajemen.id' };
+  const manajer = { id: 'manajer', rbacRole: 'MANAJER_OPERASIONAL', email: 'okta@manajemen.id' };
+  const graphic = { id: 'pic_desain', rbacRole: 'GRAPHIC_DESIGN', email: 'arofi@desain.id' };
+  const creator = { id: 'pic_konten', rbacRole: 'CONTENT_CREATOR', email: 'samudra@konten.id' };
+  const livePic = { id: 'pic_live', rbacRole: 'LIVE', email: 'rizky@live.id' };
+  const kolPic = { id: 'pic_kol', rbacRole: 'KOL', email: 'faiza@kol.id' };
+  const adminHandling = { id: 'admin_handling', rbacRole: 'ADMIN_HANDLING', email: 'bagas@admin.id' };
+  const marcom = { id: 'pic_mc', rbacRole: 'MARCOM', email: 'nadia@mc.id' };
   const clientAlto = { id: 'klien', rbacRole: 'Client', client_id: 'alto', brand: 'Alto' };
 
   assert.equal(PortalSchema.isSecretary(secretary), true);
   assert.equal(PortalSchema.portalRoleOf(secretary), 'SEKRETARIS');
   assert.equal(PortalSchema.canRoleAccessMenu(secretary, 'bayar'), true);
-  ['pph', 'surat', 'template', 'karyawan', 'admin'].forEach((m) => {
+  ['bayar', 'karyawan', 'pph', 'surat', 'chat', 'pengaturan'].forEach((m) => {
     assert.equal(PortalSchema.canRoleAccessMenu(director, m), true);
-    assert.equal(PortalSchema.canRoleAccessMenu(secretary, m), false);
-    assert.equal(PortalSchema.canRoleAccessMenu(manajer, m), false);
-    assert.equal(PortalSchema.canRoleAccessMenu(clientAlto, m), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(secretary, m), true);
   });
-  assert.equal(PortalSchema.canRoleAccessMenu(manajer, 'bayar'), false);
+  ['ringkasan', 'kalender', 'uploads', 'validasi', 'infoclient', 'dataklien', 'template', 'admin'].forEach((m) => {
+    assert.equal(PortalSchema.canRoleAccessMenu(secretary, m), false);
+  });
+  ['pph', 'bayar', 'surat', 'template', 'karyawan', 'admin', 'dataklien', 'infoclient'].forEach((m) => {
+    assert.equal(PortalSchema.canRoleAccessMenu(manajer, m), false);
+  });
+  [graphic, creator, livePic, kolPic, adminHandling, marcom, clientAlto].forEach((sess) => {
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'bayar'), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'pph'), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'surat'), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'karyawan'), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'dataklien'), false);
+    assert.equal(PortalSchema.canRoleAccessMenu(sess, 'admin'), false);
+  });
+  assert.equal(PortalSchema.canRoleAccessMenu(marcom, 'infoclient'), true);
+  assert.equal(PortalSchema.canRoleAccessMenu(clientAlto, 'infoclient'), true);
+  assert.equal(PortalSchema.canRoleAccessMenu(graphic, 'infoclient'), false);
 
-  const manajerResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'kalender', 'pph', 'bayar', 'surat', 'template', 'karyawan'], {}, null, manajer);
+  const manajerResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'kalender', 'pph', 'bayar', 'surat', 'template', 'karyawan', 'infoclient', 'dataklien'], {}, null, manajer);
   assert.deepEqual(manajerResolved, ['ringkasan', 'kalender']);
 
   const secResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'bayar', 'pph', 'karyawan', 'chat', 'validasi'], {}, null, secretary);
-  assert.deepEqual(secResolved, ['ringkasan', 'bayar', 'chat', 'validasi']);
+  assert.deepEqual(secResolved, ['bayar', 'pph', 'karyawan', 'chat']);
+
+  assert.deepEqual(PortalSchema.getRoleMenuIds(graphic), ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(creator), ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(livePic), ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(kolPic), ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(adminHandling), ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(marcom), ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(clientAlto), ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan']);
 
   const clientScoped = PortalSchema.filterByPicEmail([
     { id: 'c1', client_id: 'alto', brand: 'Alto' },
@@ -290,6 +318,57 @@ test('FIXED_MONTHLY_TIMELINE defines exact fixed schedule applied across all cal
   assert.match(PortalSchema.FIXED_MONTHLY_TIMELINE[2].text, /Grup DIV Kreatif/);
   assert.match(PortalSchema.FIXED_MONTHLY_TIMELINE[5].text, /Mulai upload konten/);
 });
+
+test('initCleanClientWorkspace initializes zero-data client workspace and buildAnalysisRowsFromPortal isolates per brand', () => {
+  const extState = {
+    data: {
+      rekomendasi: [{ id: 'r1', klien: 'Brand Baru', rekomendasi: 'Old' }, { id: 'r2', klien: 'Alto', rekomendasi: 'Keep' }],
+      monitoring: [{ id: 'm1', klien: 'Brand Baru', metrik: 'Views', nilai: '10' }, { id: 'm2', klien: 'Alto', metrik: 'Views', nilai: '20' }]
+    },
+    clientSalaries: [
+      { id: 'cs1', clientName: 'Brand Baru', amount: 500000 },
+      { id: 'cs2', clientName: 'Alto', amount: 1500000 }
+    ]
+  };
+  const tpState = {
+    postMetrics: [{ id: 'p1', brand: 'Brand Baru', format: 'Video', date: '2026-05-01', views: 500, likes: 10 }, { id: 'p2', brand: 'Alto', format: 'Video', date: '2026-05-02', views: 1200, likes: 40 }],
+    liveSessions: [{ id: 'l1', brand: 'Alto', date: '2026-05-03', durationMinutes: 60, views: 300, peakViewers: 50, orders: 4 }],
+    kolCampaigns: [],
+    kolDetails: [{ id: 'kd1', brand: 'Brand Baru', kol_name: 'Old KOL', fee: 500000 }],
+    scheduledPosts: [],
+    designAssets: [],
+    incidentTickets: [],
+    brandFollowers: [{ brand: 'Alto', month: '2026-05', followers: 4500 }],
+    uploads: []
+  };
+
+  PortalSchema.initCleanClientWorkspace('Brand Baru', extState, tpState);
+  assert.equal(extState.clientSalaries.length, 1);
+  assert.equal(extState.clientSalaries[0].clientName, 'Alto');
+
+  const newClientMetrics = PortalSchema.aggregateClientCrossModuleMetrics(tpState, extState, 'Brand Baru');
+  assert.equal(newClientMetrics.postsCount, 0);
+  assert.equal(newClientMetrics.videosCount, 0);
+  assert.equal(newClientMetrics.liveSessionsCount, 0);
+  assert.equal(newClientMetrics.kolDetailsCount, 0);
+  assert.equal(newClientMetrics.recommendationsCount, 0);
+  assert.equal(newClientMetrics.monitoringCount, 0);
+
+  const altoMetrics = PortalSchema.aggregateClientCrossModuleMetrics(tpState, extState, 'Alto');
+  assert.equal(altoMetrics.postsCount, 1);
+  assert.equal(altoMetrics.liveSessionsCount, 1);
+  assert.equal(altoMetrics.recommendationsCount, 1);
+  assert.equal(altoMetrics.monitoringCount, 1);
+
+  const brandBaruSess = { id: 'klien', rbacRole: 'Client', brand: 'Brand Baru' };
+  const altoSess = { id: 'klien', rbacRole: 'Client', brand: 'Alto' };
+  assert.deepEqual(PortalSchema.buildAnalysisRowsFromPortal(tpState, 'portofolio', brandBaruSess), []);
+  const altoRows = PortalSchema.buildAnalysisRowsFromPortal(tpState, 'portofolio', altoSess);
+  assert.equal(altoRows.length, 1);
+  assert.equal(altoRows[0].followers, 4500);
+  assert.equal(PortalSchema.buildAnalysisRowsFromPortal(tpState, 'live', altoSess).length, 1);
+});
+
 
 
 

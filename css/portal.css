@@ -491,12 +491,15 @@ body.tp-client-only #tp-help { display: none !important; }
   position: sticky; top: 0; z-index: 30;
   background: #ffffff;
   border-bottom: 1px solid var(--line);
-  padding: .75rem 1.5rem;
-  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: space-between;
+  padding: .65rem 1.25rem;
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: space-between;
 }
-.tp-crumb { color: var(--muted); font-weight: 600; font-size: .9rem; margin: 0; }
+.tp-crumb { color: var(--muted); font-weight: 600; font-size: .88rem; margin: 0; white-space: nowrap; }
 .tp-crumb strong { color: var(--ink); font-weight: 700; }
-.tp-top-r { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.tp-top-r { display: flex; align-items: center; gap: .38rem; flex-wrap: wrap; }
+.tp-role-tester { display: inline-flex; align-items: center; }
+.tp-role-tester .tp-input--sm { max-width: 185px; min-height: 2.15rem; padding: .22rem .55rem; font-size: .8rem; font-weight: 600; }
+.tp-top-r .tp-btn--sm { min-height: 2.15rem; padding: .28rem .65rem; font-size: .8rem; white-space: nowrap; }
 .tp-header-profile {
   display: inline-flex; align-items: center; gap: .55rem; padding: .28rem .65rem .28rem .35rem;
   border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink);

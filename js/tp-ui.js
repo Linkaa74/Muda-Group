@@ -44,7 +44,7 @@ function tpApplyPrefs() {
 }
 
 /* ---------- Navigasi per jabatan ---------- */
-const TP_TITLES = { ringkasan: 'Dashboard', konten: 'Laporan Konten', live: 'Laporan Live', kol: 'KOL per Produk', kalender: 'Kalender', risiko: 'Risiko & Insiden', performa: 'Performa Klien', livetalent: 'Analisis Live Talent', riwayat: 'Riwayat', admin: 'Admin & Akses', pengaturan: 'Pengaturan' }
+const TP_TITLES = { ringkasan: 'Dashboard', konten: 'Laporan Konten', live: 'Laporan Live', kol: 'KOL', kalender: 'Kalender', risiko: 'Risiko & Insiden', performa: 'Performa Klien', livetalent: 'Analisis Live Talent', riwayat: 'Riwayat', admin: 'Admin & Akses', pengaturan: 'Pengaturan' }
 const TP_NAV_ICON = { ringkasan: 'LayoutDashboard', konten: 'Image', live: 'Radio', kol: 'Users', kalender: 'Calendar', risiko: 'ShieldCheck', performa: 'TrendingUp', livetalent: 'Video', riwayat: 'Clock', admin: 'ShieldCheck', pengaturan: 'Settings' }
 const TP_NAV_BY_ROLE = {
   direktur: ['ringkasan', 'konten', 'live', 'kol', 'performa', 'risiko', 'riwayat', 'admin'],
@@ -59,7 +59,7 @@ const TP_NAV_GROUPS = [
   ['Menu utama', ['ringkasan']],
   ['Laporan', ['konten', 'live', 'kol', 'kalender']],
   ['Analisis', ['performa', 'livetalent']],
-  ['Pengawasan', ['risiko', 'riwayat']],
+  ['Informasi', ['risiko', 'riwayat']],
   ['Sistem', ['admin']],
 ]
 const tpRoleKey = () => (tpIsKlien() ? 'klien' : TP_SESS ? TP_SESS.id : '')
@@ -165,7 +165,7 @@ function tpShell() {
   const ids = window.PortalSchema && typeof window.PortalSchema.canRoleAccessMenu === 'function'
     ? rawIds.filter((id) => window.PortalSchema.canRoleAccessMenu(TP_SESS, id))
     : rawIds
-  if (!ids.includes(TP_UI.tab)) TP_UI.tab = 'ringkasan'
+  if (!ids.includes(TP_UI.tab)) TP_UI.tab = ids.includes('ringkasan') ? 'ringkasan' : (ids.includes('bayar') ? 'bayar' : (ids[0] || 'pengaturan'))
   const klien = tpIsKlien()
   const who = TP_PREFS.nama || (klien ? (TP_SESS.brand || 'Klien') : tpJobLabel())
   const role = klien ? 'Klien · Pemilik Klien' : tpJobLabel()
@@ -197,12 +197,27 @@ function tpShell() {
   const h = TP_HIST[TP_SESS.id] || { undo: [], redo: [] }
   const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), chat: tpPanelChat, validasi: tpPanelValidasi, riwayat: tpPanelLog, admin: tpPanelAdmin, pengaturan: tpPanelPengaturan }
   const menuAllowed = !window.PortalSchema || typeof window.PortalSchema.canRoleAccessMenu !== 'function' || window.PortalSchema.canRoleAccessMenu(TP_SESS, TP_UI.tab)
-  const activePanelFn = menuAllowed ? (panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))) : tpPanelHome
-  const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'template', 'admin', 'chat', 'validasi']
+  const activePanelFn = menuAllowed ? (panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))) : (panels[ids[0]] || tpPanelPengaturan)
+  const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'template', 'admin', 'chat', 'validasi', 'infoclient', 'dataklien', 'pantau', 'bayar', 'pph', 'surat', 'karyawan']
   const curTitle = tpTitleOf(TP_UI.tab)
   if (TP_UI.tab === 'validasi' && typeof window.tpInitSignaturePad === 'function') {
     setTimeout(() => window.tpInitSignaturePad(), 0)
   }
+  const canSwitchRole = (typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()) || !!(TP_SESS && TP_SESS._superAdminBackup)
+  const roleTesterHtml = canSwitchRole ? (() => {
+    const jobs = typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : []
+    const brands = typeof tpClientNames === 'function' ? tpClientNames() : (typeof TP_BRANDS !== 'undefined' ? TP_BRANDS : [])
+    const curVal = klien ? ('klien:' + (TP_SESS.brand || '')) : (TP_SESS && TP_SESS.id ? TP_SESS.id : 'direktur')
+    return `
+      ${TP_SESS && TP_SESS._superAdminBackup ? `<button type="button" class="tp-btn tp-btn--warn tp-btn--sm" data-tp-act="role-restore">${ic('RotateCcw', 15)} Kembali ke Direktur</button>` : ''}
+      <label class="tp-role-tester" title="Simulasi &amp; Uji Tampilan Menu per Peran">
+        <span class="tp-sr">Uji Peran RBAC</span>
+        <select class="tp-input tp-input--sm" data-tp-act="role-switch" aria-label="Ganti Peran Uji (Super Admin)">
+          ${jobs.map((j) => `<option value="${esc(j.id)}" ${curVal === j.id ? 'selected' : ''}>Uji: ${esc(j.label)}</option>`).join('')}
+          ${brands.map((b) => `<option value="klien:${esc(b)}" ${curVal === ('klien:' + b) ? 'selected' : ''}>Uji Klien: ${esc(b)}</option>`).join('')}
+        </select>
+      </label>`
+  })() : ''
   return `
   <div class="tp-app">
     <aside class="tp-side" id="tp-side" aria-label="Menu utama">
@@ -220,6 +235,7 @@ function tpShell() {
         <button type="button" class="tp-menu-btn" data-tp-act="menu" aria-controls="tp-side" aria-expanded="false">${ic('Menu', 22)}<span>Menu</span></button>
         <p class="tp-crumb">${esc(role)} <span aria-hidden="true">/</span> <strong>${esc(curTitle)}</strong></p>
         <div class="tp-top-r">
+          ${roleTesterHtml}
           <button type="button" class="tp-header-profile" data-tp-act="tab" data-id="pengaturan" title="Pengaturan Profil">
             ${headerAvatarHtml}
             <span class="tp-header-profile-txt"><strong>${esc(displayName)}</strong><small>${esc(displaySub)}</small></span>
@@ -285,7 +301,7 @@ function tpPanelHome() {
   const cards = []
   if (showKonten) cards.push(tpStatCard('blue1', 'Laporan Konten', tpNum(tpPosts('cur').length), 'unggahan periode ini', 'Image', 'konten'))
   if (showLive) cards.push(tpStatCard('blue2', 'Laporan Live', tpNum(tpLive('cur').length), 'siaran periode ini', 'Radio', 'live'))
-  if (showKol) cards.push(tpStatCard('blue3', 'KOL per Produk', tpNum(tpKol('cur').length), 'kampanye periode ini', 'Users', 'kol'))
+  if (showKol) cards.push(tpStatCard('blue3', 'KOL', tpNum(tpKol('cur').length), 'kampanye periode ini', 'Users', 'kol'))
   if (showAset) cards.push(tpStatCard('blue1', 'Aset desain', tpNum(TP.designAssets.filter((d) => !d.isDeleted && tpMayView(d) && tpBrandOk(d)).length), 'aset yang tercatat', 'Image', 'aset'))
   if (showCal) {
     const allCal = tpCalItems(tpIso(new Date()).slice(0, 7), 'ALL')
@@ -913,8 +929,12 @@ function tpPanelKalender() {
 
 /* ---------- Analisis (Performa Brand & Analisis Live Talent) di dalam dashboard ---------- */
 function tpPanelAnalysis(kind) {
-  const html = picSection(kind).replace(/<section class="bg-gradient-to-b[\s\S]*?<\/section>/, '')
-  if (kind !== 'portofolio') return html
+  const pKind = kind === 'livetalent' ? 'live' : kind
+  if (typeof window.picSyncFromPortal === 'function' && window.PortalSchema && typeof window.PortalSchema.buildAnalysisRowsFromPortal === 'function') {
+    window.picSyncFromPortal(pKind, window.PortalSchema.buildAnalysisRowsFromPortal(TP, pKind, TP_SESS))
+  }
+  const html = picSection(pKind).replace(/<section class="bg-gradient-to-b[\s\S]*?<\/section>/, '')
+  if (pKind !== 'portofolio') return html
   return `<div class="pic-compact">
     <div class="pic-tools" role="toolbar" aria-label="Unduh laporan cakupan">
       <button type="button" data-act="pic-export" class="pic-btn">Unduh Excel</button>
@@ -1107,6 +1127,7 @@ function tpPanelKol() {
   const subLocked = typeof tpIsPicSubmissionLocked === 'function' && tpIsPicSubmissionLocked()
   const canKolEdit = !subLocked && (tpCan('kol') || (typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()))
   const kolDetails = (Array.isArray(TP.kolDetails) ? TP.kolDetails : [])
+    .filter((d) => tpBrandOk(d))
     .filter((d) => !q || [d.kol_name, d.platform, d.brand, d.status].some((x) => String(x || '').toLowerCase().includes(q)))
   const clientOpts = (typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS)
   const fmtFee = (val) => (window.PortalSchema && typeof window.PortalSchema.formatIdrCurrency === 'function')
@@ -1131,8 +1152,8 @@ function tpPanelKol() {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.65rem">
         <div class="tp-field"><label for="km-name">Nama KOL <span class="tp-req">(wajib)</span></label>
           <input id="km-name" name="kol_name" class="tp-input" required placeholder="Contoh: @nabilarahma"></div>
-        <div class="tp-field"><label for="km-brand">Klien</label>
-          <select id="km-brand" name="brand" class="tp-input">${clientOpts.map((c) => `<option value="${esc(c)}" ${TP_UI.brand === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="tp-field"><label for="km-brand">Klien <span class="tp-req">(wajib)</span></label>
+          <select id="km-brand" name="brand" class="tp-input" required><option value="">Pilih klien...</option>${clientOpts.map((c) => `<option value="${esc(c)}" ${(TP_UI.brand === c || (typeof tpIsKlien === 'function' && tpIsKlien() && TP_SESS && TP_SESS.brand === c)) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="tp-field"><label for="km-plat">Platform</label>
           <select id="km-plat" name="platform" class="tp-input">
             ${['Instagram', 'TikTok', 'YouTube', 'Facebook', 'Threads', 'X', 'LinkedIn'].map((pl) => `<option value="${pl}">${pl}</option>`).join('')}
@@ -1175,7 +1196,7 @@ function tpPanelKol() {
   return `
   ${tpDeadlineNoticeHtml()}
   <div class="tp-head">
-    <div><h2 class="tp-h2">Kampanye KOL per produk</h2><p class="tp-sub">Semua kreator, data upload KOL, dan rincian kampanye.</p></div>
+    <div><h2 class="tp-h2">Kampanye KOL</h2><p class="tp-sub">Semua kreator, data upload KOL, dan rincian kampanye.</p></div>
     ${canKolEdit ? `<button type="button" class="tp-btn tp-btn--primary" data-tp-act="new" data-col="kolCampaigns">${ic('Plus', 18)} Tambah performa KOL</button>` : ''}
   </div>
   <div class="tp-filters">
@@ -1243,7 +1264,7 @@ const TP_FLOW = {
   pic_konten: ['Periksa Timeline Fix Tiap Bulan di menu Kalender sebagai acuan pengiriman & produksi konten tiap bulan.', 'Buka Analisis Video atau Kalender untuk mengisi jadwal minggu ini, Laporan Konten, dan Catatan bagi Direktur/Manajer.', 'Gunakan menu Report di kanan atas bila perlu mencetak atau mengunduh PDF rekap laporan.'],
   pic_live: ['Periksa Timeline Fix Tiap Bulan di Kalender dan kelola laporan melalui Laporan Live.', 'Buka Laporan Live lalu tekan Tambah siaran atau Impor Excel, atau isi jadwal di Kalender.', 'Bila platform memberi peringatan, buka Risiko & Insiden lalu Catat insiden baru.'],
   talent_video: ['Buka Kalender untuk melihat Timeline Fix Tiap Bulan dan jadwal syuting/tayang video per klien.', 'Buka Analisis Video untuk memantau performa konten video.', 'Pilih tanggal di Kalender lalu tekan "Tambah jadwal minggu ini" untuk mencatat jadwal atau catatan produksi video.'],
-  pic_kol: ['Buka KOL per Produk dan pilih produk atau unggah data KOL.', 'Tekan Tambah data KOL, lalu isi reach, klik tautan, dan skor awareness.', 'Isi jadwal minggu ini & Catatan di Kalender bila ada koordinasi dengan Direktur/Manajer.'],
+  pic_kol: ['Buka menu KOL dan pilih produk atau unggah data KOL.', 'Tekan Tambah performa KOL atau isi form data KOL.', 'Isi jadwal minggu ini & Catatan di Kalender bila ada koordinasi dengan Direktur/Manajer.'],
   pic_desain: ['Buka Unggah Materi atau Performa Klien dan perhatikan Timeline Fix Tiap Bulan di Kalender.', 'Isi jadwal minggu ini & Catatan kendala/rincian desain di Kalender agar terbaca Direktur dan Manajer.'],
   klien: ['Buka Dashboard untuk melihat laporan klien Anda (Konten, Live, KOL) serta menu Kalender yang menampilkan Timeline Fix Tiap Bulan dan jadwal postingan PIC khusus klien Anda saja.', 'Di Laporan Live, Laporan Konten, atau KOL, tekan Arahan untuk menulis masukan lalu Setujui & kunci jika sudah sesuai.', 'Gunakan tautan Content Planner Klien (#/planner-klien) bila ingin meninjau jadwal kalender atau mengirim catatan revisi.', 'Di Risiko & Insiden, pantau dan setujui jeda platform khusus klien Anda bila diajukan.'],
 }
@@ -1764,7 +1785,7 @@ function tpInvoiceData(job, months) {
     { owner: 'pic_konten', title: 'Laporan Konten', rows: pick(TP.postMetrics, 'date', 'pic_konten') },
     { owner: 'pic_live', title: 'Laporan Live', rows: pick(TP.liveSessions, 'date', 'pic_live') },
     { owner: 'pic_live', title: 'Insiden Live', rows: TP.incidentTickets.filter((t) => want('pic_live') && inR(t.sessionDate)) },
-    { owner: 'pic_kol', title: 'KOL per Produk', rows: pick(TP.kolCampaigns, 'postDate', 'pic_kol') },
+    { owner: 'pic_kol', title: 'KOL', rows: pick(TP.kolCampaigns, 'postDate', 'pic_kol') },
     { owner: 'pic_desain', title: 'Aset Desain', rows: pick(TP.designAssets, 'date', 'pic_desain') },
     { owner: job === 'all' ? 'manajer' : job, title: 'Kalender', rows: calRows },
   ].filter((s) => want(s.owner) && s.rows.length)
@@ -1784,7 +1805,7 @@ function tpReportKpiRow(sec) {
     const appr = r.filter((x) => x.handoverApprovedByClient).length
     return ['Mitigasi Risiko Live', 'Pemantauan Insiden & Jeda Platform', `${tpNum(r.length)} insiden tercatat (${tpNum(appr)} disetujui klien)`, 'Termonitor']
   }
-  if (sec.title === 'KOL per Produk') {
+  if (sec.title === 'KOL' || sec.title === 'KOL per Produk') {
     const avgScore = r.length ? (sum('awarenessScore') / r.length).toFixed(1).replace('.', ',') : '0'
     return ['Divisi KOL (PIC KOL)', 'Jangkauan Kreator & Awareness Produk', `${tpNum(r.length)} kampanye · ${tpCompact(sum('views'))} reach · skor ${avgScore}/10`, 'Achieved']
   }
@@ -1810,7 +1831,7 @@ function tpInvoiceTableParts(sec) {
     head = ['No', 'Tanggal', 'Platform', 'Kategori', 'Sesi', 'Status Handover']
     body = r.map((x, i) => [i + 1, x.sessionDate, x.platform, x.category, x.sessionId, x.handoverApprovedByClient ? 'Disetujui klien' : x.handoverRequested ? 'Menunggu klien' : 'Belum diajukan'])
     totals = `Total Insiden Tercatat: ${tpNum(r.length)} tiket`
-  } else if (sec.title === 'KOL per Produk') {
+  } else if (sec.title === 'KOL' || sec.title === 'KOL per Produk') {
     head = ['No', 'Tanggal', 'Klien', 'Produk', 'Kreator', 'Akun', 'Reach', 'Klik Tautan', 'Awareness']
     body = r.map((x, i) => [i + 1, x.postDate, x.brand, x.productName, x.kreator || '', x.kolName, tpNum(x.views), tpNum(x.productLinkClicks), x.awarenessScore])
     totals = `Total Realisasi: ${tpNum(r.length)} kampanye · Reach ${tpNum(sum('views'))} · Klik tautan ${tpNum(sum('productLinkClicks'))}`
@@ -1836,7 +1857,7 @@ function tpInvoiceTable(sec, idx = 0) {
     <tbody>${body.map((row) => `<tr>${row.map((c) => `<td>${esc(String(c ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="inv-tot">${esc(totals)}</p>`
 }
-const TP_INV_SECTIONS = ['Laporan Konten', 'Laporan Live', 'Insiden Live', 'KOL per Produk', 'Aset Desain', 'Kalender']
+const TP_INV_SECTIONS = ['Laporan Konten', 'Laporan Live', 'Insiden Live', 'KOL', 'Aset Desain', 'Kalender']
 function tpInvoiceHtml(job, months, opt = {}) {
   const all = tpInvoiceData(job, months)
   const secs = opt.only ? all.filter((x) => opt.only.includes(x.title)) : all
@@ -1850,7 +1871,7 @@ function tpInvoiceHtml(job, months, opt = {}) {
     const s = secs.find((x) => x.title === title)
     return s ? s.rows.reduce((a, r) => a + (Number(r[field]) || 0), 0) : 0
   }
-  const totalReach = sumSec('Laporan Konten', 'views') + sumSec('Laporan Live', 'views') + sumSec('KOL per Produk', 'views') + sumSec('Aset Desain', 'views')
+  const totalReach = sumSec('Laporan Konten', 'views') + sumSec('Laporan Live', 'views') + sumSec('KOL', 'views') + sumSec('KOL per Produk', 'views') + sumSec('Aset Desain', 'views')
   const totalOrders = sumSec('Laporan Live', 'orders')
   const riskObj = TP.accountRisk || { level: 'green', score: 94, reason: '' }
   const riskLabel = (TP_RISK[riskObj.level] || TP_RISK.green).label
@@ -1978,7 +1999,7 @@ function tpReportPdfPayload(st) {
     const s = secs.find((x) => x.title === title)
     return s ? s.rows.reduce((a, r) => a + (Number(r[field]) || 0), 0) : 0
   }
-  const totalReach = sumSec('Laporan Konten', 'views') + sumSec('Laporan Live', 'views') + sumSec('KOL per Produk', 'views') + sumSec('Aset Desain', 'views')
+  const totalReach = sumSec('Laporan Konten', 'views') + sumSec('Laporan Live', 'views') + sumSec('KOL', 'views') + sumSec('KOL per Produk', 'views') + sumSec('Aset Desain', 'views')
   const totalOrders = sumSec('Laporan Live', 'orders')
   const riskObj = TP.accountRisk || { level: 'green', score: 94, reason: '' }
   const riskLabel = (TP_RISK[riskObj.level] || TP_RISK.green).label
@@ -2400,7 +2421,7 @@ function tpPanelAdmin() {
   const users = Array.isArray(TP.appUsers) ? TP.appUsers : (typeof tpDefaultAppUsers === 'function' ? tpDefaultAppUsers() : [])
   const cfg = typeof tpEnsureSysCfg === 'function' ? tpEnsureSysCfg() : (TP.systemConfigs || { navOrder: [], navOverrides: {}, dashboardWidgets: [], customSubmenus: [] })
   const exp = window.PortalSchema ? window.PortalSchema.findExpiredAnnualAssets(TP.uploads) : []
-  const navPool = [...new Set([...(cfg.navOrder || []), 'ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'dataklien', 'karyawan', 'uploads', ...(cfg.customSubmenus || []).map((c) => c.id)])]
+  const navPool = [...new Set([...(cfg.navOrder || []), 'ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'uploads', ...(cfg.customSubmenus || []).map((c) => c.id)])]
 
   const userRows = users.map((u, idx) => `
     <tr>

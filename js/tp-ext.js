@@ -13,14 +13,14 @@ const EXT_KEY = 'muda_ext_v1'
 const EXT_CAPS = {
   pantauSet: ['direktur', 'manajer'],
   dataImpor: ['direktur', 'manajer', 'pic_mc'],
-  empView: ['direktur'],
-  empEdit: ['direktur'],
-  gajiInput: ['direktur'],
+  empView: ['direktur', 'sekretaris'],
+  empEdit: ['direktur', 'sekretaris'],
+  gajiInput: ['direktur', 'sekretaris'],
   bayarAjukan: ['direktur', 'sekretaris'],
   bayarPutus: ['direktur', 'sekretaris'],
-  pphUbah: ['direktur'],
-  pphVerif: ['direktur'],
-  suratImpor: ['direktur'],
+  pphUbah: ['direktur', 'sekretaris'],
+  pphVerif: ['direktur', 'sekretaris'],
+  suratImpor: ['direktur', 'sekretaris'],
   clientManage: ['direktur'],
   payrollAcc: ['direktur'],
 }
@@ -210,7 +210,7 @@ window.extReloadFromStorage = function () {
   EXT = extLoad()
   return EXT
 }
-const EXT_UI = { from: '', to: '', fst: 'ALL', monClient: 'Alto', pay: 'daftar', letter: 'penawaran', dupMode: 'lewati', dupOk: false, imp: null, periode: '', calc: null, open: null, dsJenis: 'rekomendasi', selectedClient: 'Alto', empTab: 'daftar', empSearch: '', prospectSelected: {}, gajiSelected: {} }
+const EXT_UI = { from: '', to: '', fst: 'ALL', monClient: 'Alto', infoClient: '', pay: 'daftar', letter: 'penawaran', dupMode: 'lewati', dupOk: false, imp: null, periode: '', calc: null, open: null, dsJenis: 'rekomendasi', selectedClient: 'Alto', empTab: 'daftar', empSearch: '', prospectSelected: {}, gajiSelected: {} }
 
 /* ---------- Peran ---------- */
 const extCan = (cap) => !!TP_SESS && EXT_CAPS[cap].includes(TP_SESS.id)
@@ -489,6 +489,9 @@ function extProspectCommit() {
         payroll_acc_at: '',
       }
       if (!EXT.customClients.some((c) => c.toLowerCase() === name.toLowerCase())) EXT.customClients.push(name)
+      if (window.PortalSchema && typeof window.PortalSchema.initCleanClientWorkspace === 'function') {
+        window.PortalSchema.initCleanClientWorkspace(name, EXT, typeof TP !== 'undefined' ? TP : null)
+      }
       added++
     }
   })
@@ -534,7 +537,26 @@ function extDataCommit() {
   const p = EXT_UI.imp; if (!p || !extCan('dataImpor')) return toast('Jabatan Anda tidak bisa mengimpor data klien.')
   const valid = p.rows.filter((r) => !r.errors.length)
   const srcId = 's' + Date.now().toString(36), waktu = tpNowStr()
-  valid.forEach((r) => EXT.data[p.type].push({ ...r.data, _src: srcId, _waktu: waktu }))
+  EXT.data = EXT.data || { rekomendasi: [], monitoring: [] }
+  EXT.data[p.type] = EXT.data[p.type] || []
+  valid.forEach((r, idx) => {
+    const klien = extNormClient(r.data.klien || EXT_UI.infoClient || '')
+    const row = {
+      id: (p.type === 'rekomendasi' ? 'rek-' : 'mon-') + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+      ...r.data,
+      klien,
+      _src: srcId,
+      _waktu: waktu,
+    }
+    EXT.data[p.type].push(row)
+    if (window.SBDB) {
+      if (p.type === 'rekomendasi' && typeof window.SBDB.upsertClientRecommendation === 'function') {
+        window.SBDB.upsertClientRecommendation({ ...row, brand: klien, recommendation_text: row.rekomendasi, rec_date: row.tanggal, source_id: srcId }).catch(() => {})
+      } else if (p.type === 'monitoring' && typeof window.SBDB.upsertClientMonitoring === 'function') {
+        window.SBDB.upsertClientMonitoring({ ...row, brand: klien, metric_name: row.metrik, metric_value: row.nilai, mon_date: row.tanggal, source_id: srcId }).catch(() => {})
+      }
+    }
+  })
   EXT.sources.push({ id: srcId, jenis: p.type, file: p.file, waktu, oleh: extWho(), valid: valid.length, gagal: p.rows.length - valid.length,
     alasan: p.rows.filter((r) => r.errors.length).slice(0, 10).map((r) => `Baris ${r.no}: ${r.errors.join('; ')}`) })
   EXT_UI.imp = null; extSave(); tpRefresh(); toast('Tersimpan ' + valid.length + ' baris dari ' + p.file + '.')
@@ -993,6 +1015,7 @@ function extPanelData() {
       </div>
     </div>
     ${prospectImportHtml}
+    ${EXT_UI.imp && EXT_UI.imp.kind === 'prospect' ? extImpPreview() : ''}
     ${prospectBlastHtml}
     <div class="x-client-grid" role="group" aria-label="Pilih klien">${clientCards}</div>
     ${profileSectionHtml}
@@ -1005,7 +1028,7 @@ function extPanelData() {
         ${canSalary ? `<div class="tp-row-actions">
           <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-cli-pos-add" data-id="${esc(selClient)}">${ic('Plus', 16)} Tambah Posisi</button>
           <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-cli-sal-save" data-id="${esc(selClient)}">${ic('Check', 16)} Simpan Rincian Gaji</button>
-        </div>` : `<span class="tp-hint">Input &amp; perubahan gaji dikelola oleh Direktur / Manajer Operasional.</span>`}
+        </div>` : `<span class="tp-hint">Input &amp; perubahan gaji dikelola oleh Direktur Utama.</span>`}
       </div>
       <div class="tp-table-wrap">
         <table class="tp-table">
@@ -1014,23 +1037,164 @@ function extPanelData() {
         </table>
       </div>
     </div>
+  </section>`
+}
+
+function extPanelInfoClient() {
+  const isSA = typeof tpIsSuperAdmin === 'function' ? tpIsSuperAdmin() : (!!TP_SESS && TP_SESS.id === 'direktur')
+  const isCli = typeof tpIsKlien === 'function' && tpIsKlien()
+  const isMc = !!TP_SESS && TP_SESS.id === 'pic_mc'
+  if (!isSA && !isCli && !isMc) {
+    return tpEmpty('Halaman Informasi Client dibatasi untuk Direktur Utama, PIC Marketing Communication, dan Klien terkait.')
+  }
+  const clients = extAllClients()
+  const selClient = isCli
+    ? extNormClient((TP_SESS && TP_SESS.brand) || '')
+    : (clients.includes(extNormClient(EXT_UI.infoClient || '')) ? extNormClient(EXT_UI.infoClient) : (clients[0] || ''))
+  if (!isCli && selClient) EXT_UI.infoClient = selClient
+  const pr = selClient ? extGetClientProfile(selClient) : null
+  const canEditData = isSA || isMc
+  const agg = (window.PortalSchema && typeof window.PortalSchema.aggregateClientCrossModuleMetrics === 'function')
+    ? window.PortalSchema.aggregateClientCrossModuleMetrics(typeof TP !== 'undefined' ? TP : {}, EXT, selClient || '__none__')
+    : { postsCount: 0, videosCount: 0, totalViews: 0, liveSessionsCount: 0, liveOrders: 0, kolCampaignsCount: 0, kolDetailsCount: 0, scheduledCount: 0, incidentCount: 0, recommendationsCount: 0, monitoringCount: 0 }
+
+  const ds = EXT.data || { rekomendasi: [], monitoring: [] }
+  const matchCli = (row) => selClient && extNormClient(row && (row.klien || row.brand || row.client || '')).toLowerCase() === selClient.toLowerCase()
+  const rekList = (Array.isArray(ds.rekomendasi) ? ds.rekomendasi : [])
+    .map((r, i) => ({ ...r, _idx: i }))
+    .filter(matchCli)
+    .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')))
+  const monList = (Array.isArray(ds.monitoring) ? ds.monitoring : [])
+    .map((r, i) => ({ ...r, _idx: i }))
+    .filter(matchCli)
+    .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')))
+  const today = extToday()
+
+  return `
+  <section class="tp-card" aria-label="Informasi Data Client">
+    <div class="tp-head">
+      <div>
+        <h2 class="tp-h2">Informasi Client${selClient ? ' · ' + esc(selClient) : ''}</h2>
+        <p class="tp-sub">Ringkasan informasi profil klien, metrik sinkron lintas modul, catatan rekomendasi, serta monitoring khusus untuk klien yang dipilih.</p>
+      </div>
+      <div class="tp-row-actions">
+        ${!isCli ? `<label class="tp-field" style="margin:0;min-width:210px">
+          <span class="tp-sr">Pilih klien</span>
+          <select class="tp-input" data-x-filter="infoClient" aria-label="Pilih klien untuk Informasi Client">
+            ${clients.map((c) => `<option value="${esc(c)}" ${c === selClient ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </label>` : ''}
+        ${isSA && selClient ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="x-cli-profile" data-id="${esc(selClient)}">${ic('Pencil', 16)} Ubah Profil</button>` : ''}
+      </div>
+    </div>
+    ${pr ? `
+    <div class="x-profile-card" style="margin-top:.85rem">
+      <div class="x-profile-head">
+        <div>
+          <span class="tp-kicker" style="color:var(--ocean)">Profil &amp; Cakupan Layanan Klien</span>
+          <h3 class="tp-section-t">${esc(pr.name)} ${pr.status === 'PROSPECT' ? '<span class="tp-chip tp-chip--warn">PROSPECT</span>' : '<span class="tp-chip tp-chip--ok">ACTIVE</span>'}</h3>
+        </div>
+        <div class="tp-row-actions">
+          ${(pr.service_scopes || ['Integrasi Penuh']).map((s) => `<span class="tp-chip tp-chip--info">${esc(s)}</span>`).join('')}
+        </div>
+      </div>
+      <dl class="tp-dl x-profile-dl">
+        <div><dt>Email Kontak</dt><dd>${esc(pr.email || 'Belum diisi')}</dd></div>
+        <div><dt>No. WhatsApp / Telepon</dt><dd>${esc(pr.wa_number || pr.phone || 'Belum diisi')}</dd></div>
+        <div><dt>PIC Kontak Klien</dt><dd>${esc(pr.pic_contact || 'Belum diisi')}</dd></div>
+        <div><dt>Alamat</dt><dd>${esc(pr.address || 'Belum diisi')}</dd></div>
+        <div style="grid-column:1 / -1"><dt>Catatan Klien</dt><dd>${esc(pr.brand_notes || 'Belum ada catatan.')}</dd></div>
+        <div style="grid-column:1 / -1"><dt>Rincian Operasional</dt><dd>${esc(pr.operational_details || 'Belum ada rincian operasional.')}</dd></div>
+      </dl>
+    </div>` : tpEmpty('Belum ada data klien terpilih.')}
+    <div class="tp-stats-row" style="margin-top:1rem">
+      <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Laporan Konten</span><span class="tp-stat-v">${tpNum(agg.postsCount)}</span><span class="tp-stat-s">${tpCompact(agg.totalViews)} total views · ${tpNum(agg.videosCount)} video</span></div>
+      <div class="tp-stat tp-stat--blue2"><span class="tp-stat-l">Laporan Live &amp; KOL</span><span class="tp-stat-v">${tpNum(agg.liveSessionsCount)} / ${tpNum(agg.kolCampaignsCount)}</span><span class="tp-stat-s">${tpNum(agg.liveOrders)} pesanan · ${tpNum(agg.kolDetailsCount)} KOL terdaftar</span></div>
+      <div class="tp-stat tp-stat--blue3"><span class="tp-stat-l">Kalender &amp; Insiden</span><span class="tp-stat-v">${tpNum(agg.scheduledCount)} / ${tpNum(agg.incidentCount)}</span><span class="tp-stat-s">jadwal aktif &amp; tiket insiden</span></div>
+      <div class="tp-stat tp-stat--blue1"><span class="tp-stat-l">Rekomendasi &amp; Monitoring</span><span class="tp-stat-v">${tpNum(agg.recommendationsCount)} / ${tpNum(agg.monitoringCount)}</span><span class="tp-stat-s">catatan &amp; baris metrik klien</span></div>
+    </div>
   </section>
-  <section class="tp-card"><div class="tp-head"><div><h2 class="tp-h2">Data Klien (Rekomendasi &amp; Monitoring)</h2>
-    <p class="tp-sub">Rekomendasi dan monitoring klien dari spreadsheet. Data terakhir diimpor: ${last ? esc(last) : 'belum ada impor'}.</p></div></div>
-    ${can ? `<div class="x-row">Jenis data: <select aria-label="Jenis data" data-x-filter="dsJenis">${Object.keys(EXT_DATA).map((k) => `<option value="${k}" ${EXT_UI.dsJenis === k ? 'selected' : ''}>${EXT_DATA[k].label}</option>`).join('')}</select>
+
+  <section class="tp-card" style="margin-top:1rem" aria-label="Rekomendasi Klien">
+    <div class="tp-head">
+      <div>
+        <h3 class="tp-h2">Rekomendasi untuk ${esc(selClient || 'Klien')} (${tpNum(rekList.length)})</h3>
+        <p class="tp-sub">Saran strategis dan rencana tindak lanjut khusus klien ini (tersinkron langsung dengan Supabase).</p>
+      </div>
+    </div>
+    ${canEditData && selClient ? `
+    <form class="tp-form" data-x-form="infocli-rek-add" data-client="${esc(selClient)}" style="margin:.65rem 0 1rem">
+      <div style="display:grid;grid-template-columns:165px 1fr auto;gap:.65rem;align-items:end">
+        <div class="tp-field" style="margin:0"><label for="ic-rek-tgl">Tanggal</label>
+          <input id="ic-rek-tgl" name="tanggal" type="date" class="tp-input" required value="${today}"></div>
+        <div class="tp-field" style="margin:0"><label for="ic-rek-txt">Isi Rekomendasi Klien <span class="tp-req">(wajib)</span></label>
+          <input id="ic-rek-txt" name="rekomendasi" class="tp-input" required placeholder="Contoh: Tingkatkan live malam 19.00–21.00 untuk dorong konversi"></div>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Plus', 16)} Tambah Rekomendasi</button>
+      </div>
+    </form>` : ''}
+    <div class="tp-table-wrap">
+      <table class="tp-table">
+        <thead><tr><th>Tanggal</th><th>Klien</th><th>Rekomendasi</th>${canEditData ? '<th>Aksi</th>' : ''}</tr></thead>
+        <tbody>${rekList.length ? rekList.map((r) => `
+          <tr>
+            <td class="tabular-nums">${esc(r.tanggal || today)}</td>
+            <td><strong>${esc(r.klien || selClient)}</strong></td>
+            <td>${esc(r.rekomendasi)}</td>
+            ${canEditData ? `<td><button type="button" class="tp-ib tp-ib--bad" data-tp-act="x-infocli-rek-del" data-id="${esc(r.id || '')}" data-idx="${r._idx}">${ic('Trash2', 14)}<span>Hapus</span></button></td>` : ''}
+          </tr>`).join('') : `<tr><td colspan="${canEditData ? 4 : 3}">Belum ada rekomendasi untuk ${esc(selClient || 'klien ini')}.</td></tr>`}</tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tp-card" style="margin-top:1rem" aria-label="Monitoring Klien">
+    <div class="tp-head">
+      <div>
+        <h3 class="tp-h2">Monitoring Kinerja · ${esc(selClient || 'Klien')} (${tpNum(monList.length)})</h3>
+        <p class="tp-sub">Pantauan indikator dan capaian khusus klien ini dari waktu ke waktu.</p>
+      </div>
+    </div>
+    ${canEditData && selClient ? `
+    <form class="tp-form" data-x-form="infocli-mon-add" data-client="${esc(selClient)}" style="margin:.65rem 0 1rem">
+      <div style="display:grid;grid-template-columns:165px 1fr 160px auto;gap:.65rem;align-items:end">
+        <div class="tp-field" style="margin:0"><label for="ic-mon-tgl">Tanggal</label>
+          <input id="ic-mon-tgl" name="tanggal" type="date" class="tp-input" required value="${today}"></div>
+        <div class="tp-field" style="margin:0"><label for="ic-mon-met">Nama Metrik <span class="tp-req">(wajib)</span></label>
+          <input id="ic-mon-met" name="metrik" class="tp-input" required placeholder="Contoh: Engagement Rate IG / GMV Live"></div>
+        <div class="tp-field" style="margin:0"><label for="ic-mon-val">Nilai <span class="tp-req">(wajib)</span></label>
+          <input id="ic-mon-val" name="nilai" class="tp-input" required placeholder="Contoh: 4,8% atau 125"></div>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Plus', 16)} Tambah Monitoring</button>
+      </div>
+    </form>` : ''}
+    <div class="tp-table-wrap">
+      <table class="tp-table">
+        <thead><tr><th>Tanggal</th><th>Klien</th><th>Metrik</th><th>Nilai</th>${canEditData ? '<th>Aksi</th>' : ''}</tr></thead>
+        <tbody>${monList.length ? monList.map((r) => `
+          <tr>
+            <td class="tabular-nums">${esc(r.tanggal || today)}</td>
+            <td><strong>${esc(r.klien || selClient)}</strong></td>
+            <td>${esc(r.metrik)}</td>
+            <td class="tabular-nums"><strong>${esc(r.nilai)}</strong></td>
+            ${canEditData ? `<td><button type="button" class="tp-ib tp-ib--bad" data-tp-act="x-infocli-mon-del" data-id="${esc(r.id || '')}" data-idx="${r._idx}">${ic('Trash2', 14)}<span>Hapus</span></button></td>` : ''}
+          </tr>`).join('') : `<tr><td colspan="${canEditData ? 5 : 4}">Belum ada data monitoring untuk ${esc(selClient || 'klien ini')}.</td></tr>`}</tbody>
+      </table>
+    </div>
+  </section>
+
+  ${canEditData ? `
+  <section class="tp-card" style="margin-top:1rem" aria-label="Impor Ekspor Rekomendasi dan Monitoring">
+    <div class="tp-head">
+      <div>
+        <h3 class="tp-h2" style="font-size:1.05rem">Impor / Ekspor Massal Rekomendasi &amp; Monitoring</h3>
+        <p class="tp-sub">Unggah Excel/CSV atau hubungkan ke Google Sheets untuk mengisi data rekomendasi atau monitoring banyak klien sekaligus.</p>
+      </div>
+    </div>
+    <div class="x-row">Jenis data: <select aria-label="Jenis data" data-x-filter="dsJenis">${Object.keys(EXT_DATA).map((k) => `<option value="${k}" ${EXT_UI.dsJenis === k ? 'selected' : ''}>${EXT_DATA[k].label}</option>`).join('')}</select>
       <input type="file" accept=".csv,.xlsx,.xls" data-ext-file="data" aria-label="Pilih berkas data klien">
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-import" data-id="data">${ic('FileUp', 16)} Impor Google Sheets</button>
-      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="data">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>` : `<div class="x-row"><span class="tp-hint">Impor data hanya untuk PIC Marketing Communication dan Manajer Operasional.</span>
-      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="data">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button></div>`}
-    </section>
-    ${extImpPreview()}
-    <section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem">Sumber data impor</h3>
-      <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Berkas</th><th>Jenis</th><th>Waktu impor</th><th>Oleh</th><th>Valid</th><th>Gagal</th><th>Alasan gagal (maks 10)</th></tr></thead>
-      <tbody>${EXT.sources.slice().reverse().map((s) => `<tr><td>${esc(s.file)}</td><td>${esc(EXT_DATA[s.jenis].label)}</td><td>${esc(s.waktu)}</td><td>${esc(s.oleh)}</td><td>${s.valid}</td><td>${s.gagal}</td><td class="tp-hint">${s.alasan.map(esc).join('<br>') || 'Tidak ada'}</td></tr>`).join('') || '<tr><td colspan="7">Belum ada impor.</td></tr>'}</tbody></table></div></section>
-    <section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem">Rekomendasi klien (20 terbaru)</h3>
-      <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Klien</th><th>Rekomendasi</th><th>Tanggal</th><th>Sumber</th></tr></thead><tbody>${table(ds.rekomendasi, ['klien', 'rekomendasi', 'tanggal'])}</tbody></table></div></section>
-    <section class="tp-card"><h3 class="tp-h2" style="font-size:1.05rem">Monitoring klien (20 terbaru)</h3>
-      <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Klien</th><th>Metrik</th><th>Nilai</th><th>Tanggal</th><th>Sumber</th></tr></thead><tbody>${table(ds.monitoring, ['klien', 'metrik', 'nilai', 'tanggal'])}</tbody></table></div></section>`
+      <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="data">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button>
+    </div>
+    ${EXT_UI.imp && EXT_UI.imp.kind === 'data' ? extImpPreview() : ''}
+  </section>` : ''}`
 }
 
 /* ---------- 3. Pembayaran & Pengeluaran (Direktur & Sekretaris) ---------- */
@@ -1224,7 +1388,7 @@ function extPphHitung(c, gross) {
   return { gross, pengurang, kena, pajak, rinci }
 }
 function extCfg(kind, i, field, value) {
-  if (!extCan('pphUbah')) return toast('Hanya Manajer Operasional yang bisa mengubah konfigurasi.')
+  if (!extCan('pphUbah')) return toast('Hanya Direktur Utama atau Sekretaris yang bisa mengubah konfigurasi.')
   const c = EXT.pph
   if (kind === 'b') c.brackets[i][field] = value.trim()
   else if (kind === 'p') c.pengurang = value.trim()
@@ -1291,8 +1455,8 @@ function extPphExport() {
   extDl('rekap-pph-keuangan' + (p ? '-' + p : '') + '.csv', '\uFEFF' + lines.map(extCsvLine).join('\n'))
 }
 function extPanelPph() {
-  if (typeof tpIsSuperAdmin === 'function' ? !tpIsSuperAdmin() : (!TP_SESS || TP_SESS.id !== 'direktur')) {
-    return tpEmpty('Menu PPh 21 & Keuangan dibatasi khusus untuk Direktur Utama (SUPER_ADMIN).')
+  if (!extCanFinance()) {
+    return tpEmpty('Menu PPh 21 & Keuangan dibatasi khusus untuk Direktur Utama dan Sekretaris.')
   }
   const c = EXT.pph, edit = extCan('pphUbah'), dis = edit ? '' : 'disabled', v = c.verif
   const statusTxt = v.status === 'terverifikasi' ? `<span class="x-badge x-s-terunggah">${ic('Check', 14)} Terverifikasi ${esc(v.oleh)}, ${esc(v.kapan)}</span>` : `<span class="x-badge x-s-perlu_diperbarui">${ic('AlertTriangle', 14)} BELUM DIVERIFIKASI AKUNTAN</span>`
@@ -1301,7 +1465,7 @@ function extPanelPph() {
   const tOut = keu.filter((x) => x.jenis === 'pengeluaran').reduce((s, x) => s + extParseRp(x.nominal), 0)
   const r = EXT_UI.calc
   return `<section class="tp-card"><h2 class="tp-h2">Konfigurasi PPh 21</h2>
-    <p class="tp-hint">Tarif, batas, dan parameter sengaja dikosongkan. Akuntan mengisinya (Manajer Operasional mengubah). Direktur memverifikasi. Setiap perubahan menaikkan versi dan mengembalikan status ke belum diverifikasi. Versi ${c.versi} ${statusTxt}</p>
+    <p class="tp-hint">Tarif, batas, dan parameter diatur oleh Direktur Utama atau Sekretaris. Setiap perubahan menaikkan versi dan mengembalikan status ke belum diverifikasi. Versi ${c.versi} ${statusTxt}</p>
     <div class="tp-table-wrap"><table class="tp-table"><thead><tr><th>Lapisan</th><th>Batas bawah (Rp)</th><th>Batas atas (Rp)</th><th>Tarif (%)</th></tr></thead><tbody>
     ${c.brackets.map((b, i) => `<tr><td>Lapisan ${i + 1}</td>
       <td><input ${dis} value="${esc(b.bawah)}" placeholder="belum diisi" data-x-cfg="b:${i}:bawah"></td>
@@ -1311,7 +1475,7 @@ function extPanelPph() {
       Dasar hukum: <input ${dis} value="${esc(c.dasar)}" placeholder="belum diisi akuntan" data-x-cfg="m:0:dasar">
       Berlaku mulai: <input ${dis} type="date" value="${esc(c.berlaku)}" data-x-cfg="m:0:berlaku"></div>
     ${extCan('pphVerif') ? `<button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-pph-verif">Tandai terverifikasi (pihak berwenang)</button>` : ''}
-    ${!edit ? '<p class="tp-hint">Pengubahan konfigurasi hanya untuk Manajer Operasional.</p>' : ''}</section>
+    ${!edit ? '<p class="tp-hint">Pengubahan konfigurasi hanya untuk Direktur Utama atau Sekretaris.</p>' : ''}</section>
   <section class="tp-card"><h2 class="tp-h2">Hitung PPh 21 (simulasi)</h2>
     <div class="x-row">Bruto bulanan (Rp): <input id="xg-gross" type="text" inputmode="numeric"><button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-pph-calc">Hitung</button></div>
     ${r ? (r.error ? `<p><strong>${esc(r.error)}</strong></p>` : `<p>Versi konfigurasi ${r.versi}. Bruto ${rp(r.gross)}, pengurang ${rp(r.pengurang)}, penghasilan kena pajak ${rp(r.kena)}.</p>
@@ -1371,7 +1535,7 @@ function extLetterPdf(btnEl) {
   return toast('Fitur unduh PDF belum tersedia.')
 }
 function extLetterCommit() {
-  const p = EXT_UI.imp; if (!p || !extCan('suratImpor')) return toast('Hanya Manajer Operasional yang bisa mengimpor surat.')
+  const p = EXT_UI.imp; if (!p || !extCan('suratImpor')) return toast('Hanya Direktur Utama atau Sekretaris yang bisa mengimpor surat.')
   const def = EXT_LETTERS[p.type], list = EXT.letters[p.type], who = extWho(), stamp = tpNowStr()
   const dupValid = p.rows.some((r) => r.dup && !r.errors.length)
   if (EXT_UI.dupMode === 'perbarui' && dupValid && !EXT_UI.dupOk) return toast('Centang konfirmasi pembaruan terlebih dahulu.')
@@ -1394,8 +1558,8 @@ function extLetterCommit() {
   toast(`Ditambah ${added}, diperbarui ${updated}, dilewati ${skipped}.`)
 }
 function extPanelSurat() {
-  if (typeof tpIsSuperAdmin === 'function' ? !tpIsSuperAdmin() : (!TP_SESS || TP_SESS.id !== 'direktur')) {
-    return tpEmpty('Menu Surat & Spreadsheet dibatasi khusus untuk Direktur Utama (SUPER_ADMIN).')
+  if (!extCanFinance()) {
+    return tpEmpty('Menu Surat & Spreadsheet dibatasi khusus untuk Direktur Utama dan Sekretaris.')
   }
   const t = EXT_UI.letter, def = EXT_LETTERS[t], list = EXT.letters[t]
   const hdr = def.cols.map((c) => c[0])
@@ -1405,7 +1569,7 @@ function extPanelSurat() {
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-letter-export">${ic('Download', 16)} Ekspor data (Excel)</button>
       <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-export" data-id="letter">${ic('FileSpreadsheet', 16)} Ekspor Google Sheets</button>
       <button type="button" class="tp-btn tp-btn--primary" data-tp-act="x-letter-pdf">${ic('Download', 16)} Unduh Rekap Surat (PDF)</button>
-      ${extCan('suratImpor') ? `<input type="file" accept=".xlsx,.xls,.csv" data-ext-file="letter" aria-label="Pilih berkas surat"><button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-import" data-id="letter">${ic('FileUp', 16)} Impor Google Sheets</button>` : '<span class="tp-hint">Impor hanya untuk Manajer Operasional.</span>'}</div>
+      ${extCan('suratImpor') ? `<input type="file" accept=".xlsx,.xls,.csv" data-ext-file="letter" aria-label="Pilih berkas surat"><button type="button" class="tp-btn tp-btn--ghost" data-tp-act="x-gs-import" data-id="letter">${ic('FileUp', 16)} Impor Google Sheets</button>` : '<span class="tp-hint">Impor hanya untuk Direktur Utama dan Sekretaris.</span>'}</div>
     <p class="tp-hint">Kolom: ${hdr.join(', ')}. Format tanggal YYYY-MM-DD. Data tidak ditimpa tanpa konfirmasi.</p></section>
   ${extImpPreview()}
   <section class="tp-card"><div class="tp-table-wrap"><table class="tp-table"><thead><tr>${hdr.map((h) => `<th>${h}</th>`).join('')}<th>Diubah</th></tr></thead><tbody>
@@ -1426,7 +1590,7 @@ function extRowsFromMatrix(m) {
 
 function extGsImport(kind) {
   if (kind === 'data' && !extCan('dataImpor')) return toast('Jabatan Anda tidak bisa mengimpor data klien.')
-  if (kind === 'letter' && !extCan('suratImpor')) return toast('Hanya Manajer Operasional yang bisa mengimpor surat.')
+  if (kind === 'letter' && !extCan('suratImpor')) return toast('Hanya Direktur Utama atau Sekretaris yang bisa mengimpor surat.')
   const type = kind === 'data' ? EXT_UI.dsJenis : EXT_UI.letter
   const def = kind === 'data' ? EXT_DATA[type] : EXT_LETTERS[type]
   const colsTxt = def.cols.map((c) => c[0]).join(', ')
@@ -1522,7 +1686,7 @@ function extGsExport(kind) {
 
 /* ---------- 6. Data PIC / Karyawan & Rekap Gaji Otomatis ---------- */
 function extSaveEmpInline(empId) {
-  if (!extCan('empEdit')) return toast('Hanya Direktur atau Manajer Operasional yang dapat memperbarui data karyawan.')
+  if (!extCan('empEdit')) return toast('Hanya Direktur Utama atau Sekretaris yang dapat memperbarui data karyawan.')
   const emp = (EXT.employees || []).find((e) => e.id === empId)
   if (!emp) return
   const tr = document.querySelector(`tr[data-emp-row="${empId}"]`)
@@ -1547,7 +1711,7 @@ function extSaveEmpInline(empId) {
 }
 
 function extOpenEmpModal(empId) {
-  if (!extCan('empEdit')) return toast('Hanya Direktur atau Manajer Operasional yang dapat mengelola data karyawan.')
+  if (!extCan('empEdit')) return toast('Hanya Direktur Utama atau Sekretaris yang dapat mengelola data karyawan.')
   const emp = empId ? (EXT.employees || []).find((e) => e.id === empId) : null
   const roleOpts = EXT_POSITIONS.map((p) => `<option value="${esc(p.roleId)}" ${emp && emp.roleId === p.roleId ? 'selected' : ''}>${esc(p.position)}</option>`).join('')
   tpOpen(`<h2 id="tp-ov-title">${emp ? 'Ubah Data Karyawan' : 'Tambah Karyawan / Posisi Baru'}</h2>
@@ -1829,8 +1993,8 @@ async function extSendGajiWaOne(empId, btnEl) {
 }
 
 function extPanelKaryawan() {
-  if (typeof tpIsSuperAdmin === 'function' ? !tpIsSuperAdmin() : (!TP_SESS || TP_SESS.id !== 'direktur')) {
-    return tpEmpty('Menu Data Karyawan & Gaji dibatasi khusus untuk Direktur Utama (SUPER_ADMIN).')
+  if (!extCanFinance()) {
+    return tpEmpty('Menu Data Karyawan & Gaji dibatasi khusus untuk Direktur Utama dan Sekretaris.')
   }
   const canEdit = extCan('empEdit')
   const canGaji = extCan('gajiInput')
@@ -1877,7 +2041,7 @@ function extPanelKaryawan() {
       <div class="tp-head">
         <div>
           <h2 class="tp-h2">Data Karyawan &amp; Rekap Gaji Otomatis</h2>
-          <p class="tp-sub">Rincian alokasi gaji per klien di menu <strong>Data Klien</strong> otomatis terakumulasi ke menu Gaji ini. Dikelola khusus oleh Direktur Utama (SUPER_ADMIN).</p>
+          <p class="tp-sub">Rincian alokasi gaji per klien di menu <strong>Data Klien</strong> otomatis terakumulasi ke menu Gaji ini. Dikelola oleh Direktur Utama dan Sekretaris.</p>
         </div>
         <div class="tp-row-actions">
           ${canGaji ? `<button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="x-gaji-input">${ic('Plus', 16)} Input / Buat Data Gaji</button>` : ''}
@@ -1967,17 +2131,10 @@ function extPanelKaryawan() {
 }
 
 /* ---------- Penyambung navigasi & aksi ---------- */
-const TP_EXT_NOFILTER = ['pantau', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat']
-const TP_EXT_PANELS = { pantau: extPanelPantau, dataklien: extPanelData, karyawan: extPanelKaryawan, bayar: extPanelBayar, pph: extPanelPph, surat: extPanelSurat }
-Object.assign(TP_TITLES, { pantau: 'Pemantauan Konten', dataklien: 'Data Klien', karyawan: 'Data Karyawan', bayar: 'Pembayaran', pph: 'PPh 21 & Keuangan', surat: 'Surat & Spreadsheet' })
-Object.assign(TP_NAV_ICON, { pantau: 'Calendar', dataklien: 'FileUp', karyawan: 'Users', bayar: 'Send', pph: 'BarChart3', surat: 'FileText' })
-Object.assign(TP_NAV_BY_ROLE, {
-  direktur: [...TP_NAV_BY_ROLE.direktur, 'pantau', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat'],
-  sekretaris: ['ringkasan', 'bayar', 'chat', 'validasi', 'kalender', 'uploads', 'riwayat'],
-  manajer: [...TP_NAV_BY_ROLE.manajer, 'pantau', 'dataklien'],
-  pic_konten: [...TP_NAV_BY_ROLE.pic_konten, 'pantau', 'dataklien'],
-})
-TP_NAV_GROUPS.push(['Monitoring', ['pantau', 'dataklien']], ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']], ['Surat', ['surat']])
+const TP_EXT_NOFILTER = ['pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat']
+const TP_EXT_PANELS = { pantau: extPanelPantau, infoclient: extPanelInfoClient, dataklien: extPanelData, karyawan: extPanelKaryawan, bayar: extPanelBayar, pph: extPanelPph, surat: extPanelSurat }
+Object.assign(TP_TITLES, { pantau: 'Pemantauan Konten', infoclient: 'Informasi Client', dataklien: 'Data Klien', karyawan: 'Data Karyawan', bayar: 'Pembayaran', pph: 'PPh 21 & Keuangan', surat: 'Surat & Spreadsheet' })
+Object.assign(TP_NAV_ICON, { pantau: 'Calendar', infoclient: 'Users', dataklien: 'FileUp', karyawan: 'Users', bayar: 'Send', pph: 'BarChart3', surat: 'FileText' })
 
 Object.assign(TP_ACTS, {
   'x-ev': (el) => extOpenEv(el.dataset.id),
@@ -2043,6 +2200,36 @@ Object.assign(TP_ACTS, {
   'x-gaji-excel': () => extGajiExportExcel(),
   'x-gaji-gs': () => extGajiExportGs(),
   'x-gaji-pdf': (el) => extGajiExportPdf(el),
+  'x-infocli-rek-del': (el) => {
+    const id = el.dataset.id
+    const idx = Number(el.dataset.idx)
+    const list = (EXT.data && Array.isArray(EXT.data.rekomendasi)) ? EXT.data.rekomendasi : []
+    const pos = id ? list.findIndex((r) => r && r.id === id) : idx
+    const target = pos >= 0 ? list[pos] : null
+    if (!target) return
+    tpConfirm('Hapus rekomendasi klien?', `Hapus rekomendasi untuk ${esc(target.klien || 'klien')}?`, 'Ya, hapus', async () => {
+      EXT.data.rekomendasi.splice(pos, 1)
+      if (target.id && window.SBDB && typeof window.SBDB.deleteClientRecommendation === 'function') {
+        await window.SBDB.deleteClientRecommendation(target.id).catch(() => {})
+      }
+      extSave(); tpRefresh(); toast('Rekomendasi klien dihapus.')
+    }, 'bad')
+  },
+  'x-infocli-mon-del': (el) => {
+    const id = el.dataset.id
+    const idx = Number(el.dataset.idx)
+    const list = (EXT.data && Array.isArray(EXT.data.monitoring)) ? EXT.data.monitoring : []
+    const pos = id ? list.findIndex((r) => r && r.id === id) : idx
+    const target = pos >= 0 ? list[pos] : null
+    if (!target) return
+    tpConfirm('Hapus data monitoring?', `Hapus metrik ${esc(target.metrik || '')} untuk ${esc(target.klien || 'klien')}?`, 'Ya, hapus', async () => {
+      EXT.data.monitoring.splice(pos, 1)
+      if (target.id && window.SBDB && typeof window.SBDB.deleteClientMonitoring === 'function') {
+        await window.SBDB.deleteClientMonitoring(target.id).catch(() => {})
+      }
+      extSave(); tpRefresh(); toast('Data monitoring klien dihapus.')
+    }, 'bad')
+  },
 })
 
 document.addEventListener('submit', (e) => {
@@ -2054,9 +2241,13 @@ document.addEventListener('submit', (e) => {
     if (!extCan('clientManage')) return toast('Hanya Direktur (SUPER_ADMIN) yang dapat menambah klien.')
     const name = extNormClient(f.elements.name.value || '')
     if (!name) return toast('Nama klien wajib diisi.')
-    if (!extAllClients().some((c) => c.toLowerCase() === name.toLowerCase())) {
+    const isBrandNew = !extAllClients().some((c) => c.toLowerCase() === name.toLowerCase())
+    if (isBrandNew) {
       EXT.customClients = EXT.customClients || []
       EXT.customClients.push(name)
+      if (window.PortalSchema && typeof window.PortalSchema.initCleanClientWorkspace === 'function') {
+        window.PortalSchema.initCleanClientWorkspace(name, EXT, typeof TP !== 'undefined' ? TP : null)
+      }
     }
     const pr = extGetClientProfile(name)
     pr.name = name
@@ -2072,8 +2263,9 @@ document.addEventListener('submit', (e) => {
     pr.operational_details = String((f.elements.operational_details && f.elements.operational_details.value) || '').trim()
     pr.payroll_budget = Math.max(0, Number(f.elements.payroll_budget && f.elements.payroll_budget.value) || 0)
     EXT_UI.selectedClient = name
+    EXT_UI.infoClient = name
     if (typeof tpLog === 'function') { tpLog('PIC', 'KLIEN BARU', `${extWho()} menambahkan profil klien ${name}.`); tpSave() }
-    extSave(); tpCloseOverlay(true); tpRefresh(); toast('Profil klien "' + name + '" ditambahkan.')
+    extSave(); tpCloseOverlay(true); tpRefresh(); toast('Profil klien "' + name + '" ditambahkan (ruang kerja bersih 0 data).')
   } else if (kind === 'client-profile') {
     if (!extCan('clientManage')) return toast('Hanya Direktur (SUPER_ADMIN) yang dapat mengubah profil klien.')
     const oldName = extNormClient(f.dataset.client || EXT_UI.selectedClient)
@@ -2306,6 +2498,48 @@ document.addEventListener('submit', (e) => {
       toast(`Alokasi gaji ${emp.name} dari ${clientName} tersimpan ke rekap otomatis.`)
     }
     extSave(); tpSave(); tpCloseOverlay(true); tpRefresh()
+  } else if (kind === 'infocli-rek-add') {
+    const klien = extNormClient(f.dataset.client || EXT_UI.infoClient || '')
+    const tanggal = String((f.elements.tanggal && f.elements.tanggal.value) || extToday()).trim()
+    const rekomendasi = String((f.elements.rekomendasi && f.elements.rekomendasi.value) || '').trim()
+    if (!klien || !rekomendasi) return toast('Klien dan isi rekomendasi wajib diisi.')
+    EXT.data = EXT.data || { rekomendasi: [], monitoring: [] }
+    EXT.data.rekomendasi = EXT.data.rekomendasi || []
+    const row = {
+      id: 'rek-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+      klien,
+      tanggal,
+      rekomendasi,
+      _src: 'manual',
+      _waktu: tpNowStr(),
+    }
+    EXT.data.rekomendasi.unshift(row)
+    if (window.SBDB && typeof window.SBDB.upsertClientRecommendation === 'function') {
+      window.SBDB.upsertClientRecommendation({ ...row, brand: klien, recommendation_text: rekomendasi, rec_date: tanggal }).catch(() => {})
+    }
+    extSave(); tpRefresh(); toast(`Rekomendasi untuk ${klien} tersimpan.`)
+  } else if (kind === 'infocli-mon-add') {
+    const klien = extNormClient(f.dataset.client || EXT_UI.infoClient || '')
+    const tanggal = String((f.elements.tanggal && f.elements.tanggal.value) || extToday()).trim()
+    const metrik = String((f.elements.metrik && f.elements.metrik.value) || '').trim()
+    const nilai = String((f.elements.nilai && f.elements.nilai.value) || '').trim()
+    if (!klien || !metrik || !nilai) return toast('Klien, nama metrik, dan nilai wajib diisi.')
+    EXT.data = EXT.data || { rekomendasi: [], monitoring: [] }
+    EXT.data.monitoring = EXT.data.monitoring || []
+    const row = {
+      id: 'mon-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+      klien,
+      tanggal,
+      metrik,
+      nilai,
+      _src: 'manual',
+      _waktu: tpNowStr(),
+    }
+    EXT.data.monitoring.unshift(row)
+    if (window.SBDB && typeof window.SBDB.upsertClientMonitoring === 'function') {
+      window.SBDB.upsertClientMonitoring({ ...row, brand: klien, metric_name: metrik, metric_value: nilai, mon_date: tanggal }).catch(() => {})
+    }
+    extSave(); tpRefresh(); toast(`Monitoring ${metrik} untuk ${klien} tersimpan.`)
   }
 })
 

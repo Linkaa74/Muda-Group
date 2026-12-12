@@ -286,6 +286,90 @@ Object.entries(picStore).forEach(([k, d]) => {
 const picDataset = (kind) => picStore[kind] || { rows: [], orig: [], source: { type: 'empty' }, log: [] }
 const origRows = (kind) => (picStore[kind] && picStore[kind].orig) || []
 
+window.picSyncFromPortal = function (kind, rawRows, opts) {
+  if (!PIC[kind]) return
+  const existing = picStore[kind]
+  const forcePortal = opts && opts.force === true
+  const isClientSess = typeof TP_SESS !== 'undefined' && TP_SESS && TP_SESS.id === 'klien'
+  if (!forcePortal && !isClientSess && existing && existing.source && existing.source.type === 'file') return
+  const list = Array.isArray(rawRows) ? rawRows : []
+  const normBrand = (v) => {
+    const s = String(v || '').trim()
+    return typeof PortalSchema !== 'undefined' && PortalSchema.normalizeClientName ? (PortalSchema.normalizeClientName(s) || 'Tanpa Brand') : (s || 'Tanpa Brand')
+  }
+  const rows = list.map((r, i) => {
+    const brand = normBrand(r.brand)
+    const dStr = String(r.date || r.period || '').slice(0, 10)
+    const period = /^\d{4}-\d{2}/.test(dStr) ? dStr.slice(0, 7) : '2026-01'
+    if (kind === 'live') {
+      const views = Number(r.views) || 0
+      const peak = Number(r.peak) || views
+      const orders = Number(r.orders) || 0
+      return {
+        id: i + 1,
+        talent: String(r.talent || brand || 'Talent Live').trim(),
+        brand,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(dStr) ? dStr : `${period}-01`,
+        period,
+        duration: Number(r.durasi ?? r.duration) || 0,
+        peak,
+        avg: Number(r.avg) || views,
+        comments: Number(r.comments) || 0,
+        orders,
+      }
+    }
+    if (kind === 'performa') {
+      const views = Number(r.views) || 0
+      const likes = Number(r.likes) || 0
+      const comments = Number(r.comments) || 0
+      const shares = Number(r.shares) || 0
+      const subs = Number(r.subscribes) || 0
+      const er = r.er != null ? Number(r.er) : (views > 0 ? Math.min(100, Number((((likes + comments + shares) / views) * 100).toFixed(2))) : 0)
+      const conv = r.conv != null ? Number(r.conv) : (views > 0 ? Math.min(100, Number(((subs / views) * 100).toFixed(2))) : 0)
+      return {
+        id: i + 1,
+        brand,
+        period,
+        followers: Number(r.followers) || 0,
+        er: isFinite(er) ? er : 0,
+        conv: isFinite(conv) ? conv : 0,
+      }
+    }
+    const views = Number(r.views) || 0
+    const likes = Number(r.likes) || 0
+    const comments = Number(r.comments) || 0
+    const shares = Number(r.shares) || 0
+    const reach = r.reach != null ? Number(r.reach) : Math.max(views, Math.round(views * 0.85))
+    const visits = r.visits != null ? Number(r.visits) : (likes + comments + shares)
+    return {
+      id: i + 1,
+      brand,
+      period,
+      views,
+      reach,
+      visits,
+      followers: Number(r.followers) || 0,
+    }
+  })
+  picStore[kind] = {
+    rows,
+    orig: rows.map((x) => ({ ...x })),
+    source: rows.length ? { type: 'portal', name: 'Sinkron Portal Live', count: rows.length } : { type: 'empty' },
+    log: [],
+    nextId: rows.length + 1,
+  }
+  if (S.pic[kind]) {
+    const whoKey = PIC[kind].whoKey
+    const whoVals = uniqSorted(rows.map((r) => r[whoKey]))
+    if (isClientSess && TP_SESS.brand) {
+      const clientTarget = normBrand(TP_SESS.brand)
+      S.pic[kind].who = whoVals.includes(clientTarget) ? clientTarget : 'all'
+    } else if (S.pic[kind].who !== 'all' && !whoVals.includes(S.pic[kind].who)) {
+      S.pic[kind].who = 'all'
+    }
+  }
+}
+
 S.pic = {
   portofolio: { who: 'all', win: 'all', sort: { k: 'views', dir: -1 }, tab: 'data', edit: false, page: 0, q: '', undo: [] },
   performa: { who: 'all', win: 'all', sort: { k: 'score', dir: -1 }, tab: 'data', edit: false, page: 0, q: '', undo: [] },

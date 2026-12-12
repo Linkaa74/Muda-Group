@@ -12,7 +12,7 @@ create table if not exists public.app_users (
   avatar_url text not null default '',
   employee_id text not null default '',
   bio text not null default '',
-  role text not null check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'PIC', 'Client')),
+  role text not null check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'MANAJER_OPERASIONAL', 'GRAPHIC_DESIGN', 'CONTENT_CREATOR', 'LIVE', 'KOL', 'ADMIN_HANDLING', 'MARCOM', 'PIC', 'Client')),
   portal_role_id text not null default 'pic_konten',
   client_id text not null default '',
   brand text,
@@ -41,7 +41,7 @@ begin
   loop
     execute format('alter table public.app_users drop constraint if exists %I', cname);
   end loop;
-  alter table public.app_users add constraint app_users_role_check check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'PIC', 'Client'));
+  alter table public.app_users add constraint app_users_role_check check (role in ('SUPER_ADMIN', 'SEKRETARIS', 'MANAJER_OPERASIONAL', 'GRAPHIC_DESIGN', 'CONTENT_CREATOR', 'LIVE', 'KOL', 'ADMIN_HANDLING', 'MARCOM', 'PIC', 'Client'));
 exception when others then null;
 end $$;
 
@@ -781,6 +781,77 @@ create policy "document_validations_staff_write" on public.document_validations
   for all using (public.is_super_admin_or_secretary() or (public.current_client_brand() is null and auth.role() = 'authenticated'))
   with check (public.is_super_admin_or_secretary() or (public.current_client_brand() is null and auth.role() = 'authenticated'));
 
+-- 16. Informasi Client: Rekomendasi & Monitoring per Klien
+create table if not exists public.client_recommendations (
+  id text primary key,
+  client_id text not null default '',
+  brand text not null,
+  recommendation text not null,
+  rec_date date not null default current_date,
+  source text not null default 'Manual',
+  pic_email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_client_recommendations_brand on public.client_recommendations (lower(brand), rec_date desc);
+
+create table if not exists public.client_monitoring (
+  id text primary key,
+  client_id text not null default '',
+  brand text not null,
+  metric_name text not null,
+  metric_value text not null default '',
+  mon_date date not null default current_date,
+  source text not null default 'Manual',
+  pic_email text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_client_monitoring_brand on public.client_monitoring (lower(brand), mon_date desc);
+
+alter table public.client_recommendations enable row level security;
+alter table public.client_monitoring enable row level security;
+
+drop policy if exists "client_recommendations_read" on public.client_recommendations;
+create policy "client_recommendations_read" on public.client_recommendations
+  for select using (
+    public.is_super_admin_or_secretary()
+    or (public.current_client_brand() is not null and lower(brand) = lower(public.current_client_brand()))
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
+drop policy if exists "client_recommendations_write" on public.client_recommendations;
+create policy "client_recommendations_write" on public.client_recommendations
+  for all using (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  )
+  with check (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
+drop policy if exists "client_monitoring_read" on public.client_monitoring;
+create policy "client_monitoring_read" on public.client_monitoring
+  for select using (
+    public.is_super_admin_or_secretary()
+    or (public.current_client_brand() is not null and lower(brand) = lower(public.current_client_brand()))
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
+drop policy if exists "client_monitoring_write" on public.client_monitoring;
+create policy "client_monitoring_write" on public.client_monitoring
+  for all using (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  )
+  with check (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
 -- Enable Supabase Realtime Sync across core workspace tables
 do $$
 begin
@@ -797,6 +868,9 @@ begin
     begin alter publication supabase_realtime add table public.landing_portfolios; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.workspace_chats; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.document_validations; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.client_recommendations; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.client_monitoring; exception when duplicate_object then null; end;
   end if;
 end $$;
+
 

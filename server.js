@@ -96,8 +96,8 @@ async function authorizePortalMutation(req, { requireAdmin = false, requireSuper
   if (requireFinance && !['direktur', 'super_admin', 'sekretaris'].includes(portalRole)) {
     return { ok: false, status: 403, error: 'Menu Pembayaran hanya dapat diakses oleh Direktur Utama atau Sekretaris.' };
   }
-  if (requireAdmin && !['direktur', 'super_admin', 'manajer'].includes(portalRole)) {
-    return { ok: false, status: 403, error: 'Penghapusan berkas memerlukan akses Direktur atau Manajer.' };
+  if (requireAdmin && !['direktur', 'super_admin', 'manajer', 'manajer_operasional'].includes(portalRole)) {
+    return { ok: false, status: 403, error: 'Penghapusan berkas memerlukan akses Direktur atau Manajer Operasional.' };
   }
   return { ok: true, email: portalUser, role: portalRole };
 }
@@ -890,6 +890,135 @@ app.delete('/api/kol-details/:id', async (req, res) => {
   }
 });
 
+app.get('/api/client-recommendations', async (req, res) => {
+  try {
+    let items = readJsonData('client-recommendations.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('client_recommendations').select('*').order('rec_date', { ascending: false }).limit(300);
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/client-recommendations', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const brand = PortalSchema.normalizeClientName(b.brand || b.klien || '');
+    const recommendation = String(b.recommendation || b.rekomendasi || '').trim().slice(0, 1000);
+    if (!brand || !recommendation) return res.status(400).json({ error: 'Nama klien dan rekomendasi wajib diisi.' });
+    const record = {
+      id: String(b.id || ('rek-' + Date.now().toString(36))).trim().slice(0, 64),
+      client_id: String(b.client_id || brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')).trim().slice(0, 64),
+      brand,
+      recommendation,
+      rec_date: String(b.rec_date || b.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      source: String(b.source || b.sumber || 'Manual').trim().slice(0, 80),
+      pic_email: String(b.pic_email || auth.email || '').trim().slice(0, 160),
+      updated_at: new Date().toISOString(),
+    };
+    const cur = readJsonData('client-recommendations.json', []);
+    const arr = Array.isArray(cur) ? cur.slice() : [];
+    const idx = arr.findIndex((x) => x && x.id === record.id);
+    if (idx >= 0) arr[idx] = { ...arr[idx], ...record };
+    else arr.unshift(record);
+    writeJsonData('client-recommendations.json', arr.slice(0, 500));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('client_recommendations').upsert(record, { onConflict: 'id' });
+    return res.json({ ok: true, item: record });
+  } catch (err) {
+    console.warn('[Client Rec POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan rekomendasi klien.' });
+  }
+});
+
+app.delete('/api/client-recommendations/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    const cur = readJsonData('client-recommendations.json', []);
+    writeJsonData('client-recommendations.json', (Array.isArray(cur) ? cur : []).filter((x) => x && x.id !== id));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('client_recommendations').delete().eq('id', id);
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.warn('[Client Rec DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus rekomendasi klien.' });
+  }
+});
+
+app.get('/api/client-monitoring', async (req, res) => {
+  try {
+    let items = readJsonData('client-monitoring.json', []);
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) {
+      const r = await sb.from('client_monitoring').select('*').order('mon_date', { ascending: false }).limit(300);
+      if (!r.error && Array.isArray(r.data)) items = r.data;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, items: Array.isArray(items) ? items : [] });
+  } catch {
+    return res.json({ ok: true, items: [] });
+  }
+});
+
+app.post('/api/client-monitoring', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const brand = PortalSchema.normalizeClientName(b.brand || b.klien || '');
+    const metricName = String(b.metric_name || b.metrik || '').trim().slice(0, 160);
+    if (!brand || !metricName) return res.status(400).json({ error: 'Nama klien dan metrik monitoring wajib diisi.' });
+    const record = {
+      id: String(b.id || ('mon-' + Date.now().toString(36))).trim().slice(0, 64),
+      client_id: String(b.client_id || brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')).trim().slice(0, 64),
+      brand,
+      metric_name: metricName,
+      metric_value: String(b.metric_value || b.nilai || '').trim().slice(0, 160),
+      mon_date: String(b.mon_date || b.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      source: String(b.source || b.sumber || 'Manual').trim().slice(0, 80),
+      pic_email: String(b.pic_email || auth.email || '').trim().slice(0, 160),
+      updated_at: new Date().toISOString(),
+    };
+    const cur = readJsonData('client-monitoring.json', []);
+    const arr = Array.isArray(cur) ? cur.slice() : [];
+    const idx = arr.findIndex((x) => x && x.id === record.id);
+    if (idx >= 0) arr[idx] = { ...arr[idx], ...record };
+    else arr.unshift(record);
+    writeJsonData('client-monitoring.json', arr.slice(0, 500));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('client_monitoring').upsert(record, { onConflict: 'id' });
+    return res.json({ ok: true, item: record });
+  } catch (err) {
+    console.warn('[Client Mon POST]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menyimpan data monitoring klien.' });
+  }
+});
+
+app.delete('/api/client-monitoring/:id', async (req, res) => {
+  try {
+    const auth = await authorizePortalMutation(req, { requireAdmin: false });
+    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    const id = String(req.params.id || '').trim().slice(0, 64);
+    const cur = readJsonData('client-monitoring.json', []);
+    writeJsonData('client-monitoring.json', (Array.isArray(cur) ? cur : []).filter((x) => x && x.id !== id));
+    const sb = getServiceRoleSupabase() || getServerSupabase();
+    if (sb) await sb.from('client_monitoring').delete().eq('id', id);
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.warn('[Client Mon DELETE]', err && err.message);
+    return res.status(500).json({ error: 'Gagal menghapus data monitoring klien.' });
+  }
+});
+
 app.get('/api/chats', async (req, res) => {
   try {
     const roomId = String(req.query.room_id || '').trim().slice(0, 80);
@@ -1312,27 +1441,20 @@ Pengguna saat ini sedang login di dalam Dashboard Portal sebagai:
 
 Panduan lengkap Portal Transparansi Muda Group:
 1. Hak & Cakupan Jabatan:
-   - direktur (Direktur Utama): melihat semua brand & laporan (Konten, Live, KOL, Kalender yang terintegrasi dengan Laporan Live, Laporan Konten, Google Calendar, dan jadwal seluruh PIC beserta Catatan PIC bersama Manajer Operasional, Performa Brand, Pemantauan Konten, Data Klien beserta Rincian Gaji per Klien untuk tiap posisi, Data Karyawan & Rekap Gaji Otomatis, PPh 21 & Keuangan untuk verifikasi, Surat & Spreadsheet, Risiko & Insiden, Riwayat), mengelola nama karyawan yang bertugas (handle) di setiap posisi, mengatur rincian alokasi gaji per klien & input data gaji karyawan, mengatur tautan dokumen (Doc/PDF) Content Planner serta rentang tanggal aktif/batas waktu (deadline) pengisian beserta penguncian sistem otomatis untuk PIC, membagikan tautan Content Planner khusus klien (jadwal kalender brand terkait saja), mencetak & mengunduh PDF Report Kinerja Perusahaan, dan menetapkan jabatan PIC.
-   - manajer (Manajer Operasional): mengelola Kalender yang terintegrasi dengan Laporan Live, Laporan Konten, Google Calendar, dan jadwal gabungan keseluruhan PIC (membaca Catatan PIC, tambah jadwal minggu ini, pindah jadwal tanggal, ubah status draf/terjadwal/tayang, bukti materi), mengelola tautan Content Planner serta rentang tanggal aktif/batas waktu pengisian untuk PIC, membagikan tautan Content Planner khusus klien, Laporan Konten/Live/KOL, Pemantauan Konten, Risiko & Insiden per klien, Performa Brand, dan mencetak/mengunduh PDF Report Kinerja Perusahaan. Catatan: Menu PPh 21, Pembayaran / SDM Keuangan, Suratan, dan Dokumen/Template Dokumen khusus hanya diakses oleh Direktur Utama (SUPER_ADMIN).
-   - pic_konten (PIC Konten / Marketing Communication): menambah & mengimpor Excel atau Google Sheets Laporan Konten, mencatat followers bulanan, Analisis Video, serta menambah/mengelola Laporan Konten, jadwal & Catatan di Kalender selama pengisian belum dikunci otomatis melewati batas waktu dari Direktur/Manajer Operasional.
-   - pic_live (PIC Live): menambah & mengimpor Excel atau Google Sheets Laporan Live, melihat corong penjualan & Analisis Live Talent, mencatat insiden platform beserta bukti & mengajukan jeda platform di Risiko & Insiden, mengajukan Pembayaran, serta menambah/mengelola Laporan Live, jadwal & Catatan di Kalender selama pengisian belum dikunci otomatis melewati batas waktu.
-   - talent_video (Talent Video): melengkapi posisi Talent Live untuk produksi video, melihat jadwal syuting/posting di Kalender, serta memantau analisis Video & Performa Brand.
-   - pic_kol (PIC KOL): mengelola kampanye KOL per Produk, mengajukan Pembayaran, melihat Performa Brand & Riwayat, serta mengisi jadwal & Catatan di Kalender lewat tombol "Tambah jadwal minggu ini" selama pengisian belum dikunci otomatis melewati batas waktu.
-   - pic_desain (PIC Desain): mengunggah materi ke jadwal, mengelola Aset Desain, serta mengisi jadwal & Catatan di Kalender lewat tombol "Tambah jadwal minggu ini" selama pengisian belum dikunci otomatis melewati batas waktu.
-   - pic_mc (PIC Marketing Communication): memantau Data Klien & rekomendasi (termasuk impor/ekspor Google Sheets), serta mengisi jadwal & Catatan di Kalender lewat tombol "Tambah jadwal minggu ini" selama pengisian belum dikunci otomatis melewati batas waktu.
-   - klien (Klien / Brand Owner): meninjau laporan brand miliknya (Konten, Live, KOL), menulis Arahan / target & promo, menekan "Setujui & kunci" untuk mengunci laporan secara permanen, berdiskusi per laporan, serta menyetujui jeda platform pada Risiko & Insiden. Khusus untuk Content Planner / Kalender (baik di tab Kalender maupun tautan Content Planner yang dibagikan ke klien di #/planner-klien), jadwal postingan dari seluruh PIC sudah terintegrasi ke kalender klien HANYA untuk brand milik klien tersebut saja (tidak menampilkan brand lain, metrik laporan, catatan internal PIC, tautan Doc/PDF internal, atau Google Calendar) dan bersifat baca-saja.
+   - direktur (SUPER_ADMIN / Direktur Utama): semua menu terbuka (Laporan Konten, Video, Live, KOL, Kalender, Aset, Materi, Unggahan, Informasi Risiko & Riwayat, Monitoring, Informasi Client, Data Klien, Karyawan, Pembayaran, PPh 21, Surat, Validasi Dokumen, Room Chat, Pengaturan, Pengaturan Sistem) serta Role Tester untuk menguji tampilan tiap jabatan.
+   - sekretaris (SEKRETARIS / Sekretaris): hanya mengakses Pembayaran, SDM & Keuangan (Karyawan), PPh 21, Surat, Room Chat, dan Pengaturan.
+   - manajer (MANAJER_OPERASIONAL / Manajer Operasional): mengakses Ringkasan, Konten, Video, Live, KOL, Kalender, Aset, Materi, Unggahan, Informasi (Risiko & Riwayat), Room Chat, dan Pengaturan. Menu PPh 21, Pembayaran, Surat, Karyawan, Data Klien, Informasi Client, dan Sistem tidak tersedia untuk peran ini.
+   - pic_desain (GRAPHIC_DESIGN): Ringkasan, Kalender, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_konten (CONTENT_CREATOR): Ringkasan, Kalender, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_live (LIVE): Ringkasan, Laporan Live, Kalender, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_kol (KOL): Ringkasan, KOL, Kalender, Riwayat, Risiko, Room Chat, Pengaturan.
+   - admin_handling (ADMIN_HANDLING): Ringkasan, Kalender, Unggahan, Risiko, Riwayat, Monitoring, Room Chat, Pengaturan.
+   - pic_mc (MARCOM): Ringkasan, Monitoring, Risiko, Riwayat, Room Chat, Laporan Konten, Informasi Client (Data Klien, Rekomendasi & Monitoring per Klien), Pengaturan.
+   - klien (Client / Brand Owner): Ringkasan, Laporan Konten, Laporan Live, KOL, Kalender (Planner khusus brand miliknya), Informasi Client (Rekomendasi & Monitoring miliknya), Informasi (Risiko & Riwayat), Room Chat (#global-tim & #klien-<brand> miliknya), Pengaturan.
 2. Aturan Penting Dashboard:
-   - Kalender terintegrasi langsung dengan Laporan Live, Laporan Konten, dan Google Calendar untuk tim internal (gunakan tombol "Sign in with Google" di panel Kalender untuk melihat acara Google Calendar, membuat/mengubah/menghapus acara Google Calendar, atau mengirim jadwal ke Google Calendar dengan konfirmasi terlebih dahulu). Kalender juga memiliki tombol "Tambah jadwal minggu ini" dengan isian ringkas: Tanggal, Jam, Brand, Jenis unggahan, Status, dan Catatan.
-   - Content Planner Klien (#/planner-klien/<brand> dan tab Kalender saat login sebagai Klien) terintegrasi dengan jadwal postingan PIC sesuai brand klien tersebut saja dan dibatasi hanya menampilkan jadwal kalender baca-saja agar data brand lain dan internal agensi tetap aman.
-   - Data Karyawan & Rincian Gaji per Klien: Direktur dan Manajer Operasional dapat memperbarui nama karyawan yang handle setiap posisi (termasuk Talent Live dan Talent Video) di menu Data Karyawan. Di menu Data Klien, mengklik kartu klien menampilkan Rincian Alokasi Gaji per Posisi; setiap nominal per klien tersebut otomatis terakumulasi ke menu Gaji di halaman Data Karyawan, dengan hak akses input/pembuatan data gaji dipegang oleh Direktur dan Manajer Operasional.
-   - Informasi Tambahan & Batas Waktu (Deadline): Direktur atau Manajer Operasional dapat mengirimkan tautan daftar Content Planner (Doc/PDF/Spreadsheet) dan menetapkan rentang tanggal aktif serta tanggal maksimal pengisian. Jika penguncian otomatis aktif dan melewati tanggal maksimal, seluruh form tambah/ubah/hapus/impor/pindah tanggal bagi PIC otomatis terkunci sampai Direktur atau Manajer Operasional membukanya kembali.
-   - Semua alur Excel (Laporan Konten, Laporan Live, Laporan Berkala, Data Klien, Rekap Gaji Karyawan, PPh 21 & Keuangan, Surat & Spreadsheet, Performa Brand, Analisis LIVE Talent, Cakupan Portofolio) juga mendukung Ekspor dan/atau Impor langsung dengan Google Sheets setelah masuk dengan akun Google.
-   - Menu Report di kanan atas (dan Template Dokumen untuk Manajer) menyediakan pratinjau sekaligus tombol "Unduh PDF" dan Cetak.
-   - Tombol "Ubah" / "Hapus" tidak aktif jika laporan sudah berstatus Terkunci (sudah disetujui klien), jika pengisian PIC terkunci otomatis melewati batas waktu, atau jika jabatan tidak memiliki izin edit pada bagian tersebut.
-   - "Impor Excel" / "Impor Google Sheets" memvalidasi baris berdasarkan template resmi; baris yang salah ditandai dan tidak disimpan.
-   - "Batalkan / Ulangi" (Undo/Redo) membatalkan aksi terakhir pengguna sendiri selama item belum dikunci atau diubah pihak lain.
-   - Menu "Pengaturan" mengatur ukuran huruf, kontras tinggi, aksen biru, kepadatan tabel, dan halaman awal.
-   - Jika pengguna baru atau bingung letak tombol di layar, sarankan memulai Panduan Interaktif Spotlight (set suggestTour = true).
+   - Kalender terintegrasi langsung dengan Laporan Live, Laporan Konten, KOL, dan Google Calendar serta menampilkan TIMELINE FIX TIAP BULAN secara seragam di seluruh bulan.
+   - Room Chat terintegrasi real-time dengan Supabase dan otomatis memiliki room #global-tim serta #klien-<brand> mengikuti daftar klien aktif.
+   - Informasi Client memusatkan Informasi Data Client, ringkasan metrik lintas modul, Rekomendasi, dan Monitoring tersegmentasi per klien. Menu Pembayaran hanya tersedia untuk Direktur dan Sekretaris.
 
 Aturan jawaban:
 - Jawab langsung pada kebutuhan peran ${roleLabel} dan konteks halaman "${activeTab}".

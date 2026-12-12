@@ -365,6 +365,8 @@ const PIC_ASSIGN = {
   'okta@manajemen.id': 'manajer',
   'pic.admin': 'admin_handling',
   'admin@upsociety.id': 'admin_handling',
+  'bagas@admin': 'admin_handling',
+  'bagas@admin.id': 'admin_handling',
   'samudra@konten': 'pic_konten',
   'samudra@konten.id': 'pic_konten',
   'rizky@live': 'pic_live',
@@ -377,28 +379,32 @@ const PIC_ASSIGN = {
   'faiza@kol.id': 'pic_kol',
   'pic.mc': 'pic_mc',
   'mc@upsociety.id': 'pic_mc',
+  'nadia@mc': 'pic_mc',
+  'nadia@mc.id': 'pic_mc',
 }
 const PIC_EMAIL_MAP = {
   'ariqoh@direktur': 'ariqoh@direktur.id',
   'sekretaris': 'sekretaris@upsociety.id',
   'okta@manajemen': 'okta@manajemen.id',
   'pic.admin': 'admin@upsociety.id',
+  'bagas@admin': 'bagas@admin.id',
   'samudra@konten': 'samudra@konten.id',
   'rizky@live': 'rizky@live.id',
   'dinda@talentvideo': 'dinda@talentvideo.id',
   'arofi@desain': 'arofi@desain.id',
   'faiza@kol': 'faiza@kol.id',
   'pic.mc': 'mc@upsociety.id',
+  'nadia@mc': 'nadia@mc.id',
   direktur: 'ariqoh@direktur.id',
   sekretaris: 'sekretaris@upsociety.id',
   manajer: 'okta@manajemen.id',
-  admin_handling: 'admin@upsociety.id',
+  admin_handling: 'bagas@admin.id',
   pic_konten: 'samudra@konten.id',
   pic_live: 'rizky@live.id',
   talent_video: 'dinda@talentvideo.id',
   pic_desain: 'arofi@desain.id',
   pic_kol: 'faiza@kol.id',
-  pic_mc: 'mc@upsociety.id',
+  pic_mc: 'nadia@mc.id',
 }
 const CLIENT_BRANDS = {
   'klien.milkypedia@demo.test': 'Milkypedia',
@@ -410,26 +416,55 @@ const DEMO_USERS = {
   'ariqoh@direktur.id': { user: { name: 'Ariqoh', username: 'ariqoh@direktur', email: 'ariqoh@direktur.id', role: 'pic', rbacRole: 'SUPER_ADMIN' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'sekretaris': { user: { name: 'Sekretaris Muda Group', username: 'sekretaris', email: 'sekretaris@upsociety.id', role: 'pic', rbacRole: 'SEKRETARIS', portal_role_id: 'sekretaris' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'sekretaris@upsociety.id': { user: { name: 'Sekretaris Muda Group', username: 'sekretaris', email: 'sekretaris@upsociety.id', role: 'pic', rbacRole: 'SEKRETARIS', portal_role_id: 'sekretaris' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'okta@manajemen.id': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'admin@upsociety.id': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'samudra@konten': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'samudra@konten.id': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'rizky@live': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'rizky@live.id': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'dinda@talentvideo': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'dinda@talentvideo.id': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'arofi@desain': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'arofi@desain.id': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'faiza@kol': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'faiza@kol.id': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'pic.mc': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
-  'mc@upsociety.id': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'PIC' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'okta@manajemen': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'MANAJER_OPERASIONAL', portal_role_id: 'manajer' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'okta@manajemen.id': { user: { name: 'Okta', username: 'okta@manajemen', email: 'okta@manajemen.id', role: 'pic', rbacRole: 'MANAJER_OPERASIONAL', portal_role_id: 'manajer' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'pic.admin': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'ADMIN_HANDLING', portal_role_id: 'admin_handling' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'admin@upsociety.id': { user: { name: 'Demo Admin Handling', username: 'pic.admin', email: 'admin@upsociety.id', role: 'pic', rbacRole: 'ADMIN_HANDLING', portal_role_id: 'admin_handling' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'bagas@admin': { user: { name: 'Bagas', username: 'bagas@admin', email: 'bagas@admin.id', role: 'pic', rbacRole: 'ADMIN_HANDLING', portal_role_id: 'admin_handling' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'bagas@admin.id': { user: { name: 'Bagas', username: 'bagas@admin', email: 'bagas@admin.id', role: 'pic', rbacRole: 'ADMIN_HANDLING', portal_role_id: 'admin_handling' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'samudra@konten': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'CONTENT_CREATOR', portal_role_id: 'pic_konten' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'samudra@konten.id': { user: { name: 'Samudra', username: 'samudra@konten', email: 'samudra@konten.id', role: 'pic', rbacRole: 'CONTENT_CREATOR', portal_role_id: 'pic_konten' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'rizky@live': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'LIVE', portal_role_id: 'pic_live' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'rizky@live.id': { user: { name: 'Rizky', username: 'rizky@live', email: 'rizky@live.id', role: 'pic', rbacRole: 'LIVE', portal_role_id: 'pic_live' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'dinda@talentvideo': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'CONTENT_CREATOR', portal_role_id: 'talent_video' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'dinda@talentvideo.id': { user: { name: 'Dinda', username: 'dinda@talentvideo', email: 'dinda@talentvideo.id', role: 'pic', rbacRole: 'CONTENT_CREATOR', portal_role_id: 'talent_video' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'arofi@desain': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'GRAPHIC_DESIGN', portal_role_id: 'pic_desain' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'arofi@desain.id': { user: { name: 'Arofi', username: 'arofi@desain', email: 'arofi@desain.id', role: 'pic', rbacRole: 'GRAPHIC_DESIGN', portal_role_id: 'pic_desain' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'faiza@kol': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'KOL', portal_role_id: 'pic_kol' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'faiza@kol.id': { user: { name: 'Faiza', username: 'faiza@kol', email: 'faiza@kol.id', role: 'pic', rbacRole: 'KOL', portal_role_id: 'pic_kol' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'pic.mc': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'MARCOM', portal_role_id: 'pic_mc' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'mc@upsociety.id': { user: { name: 'Demo PIC Marketing Communication', username: 'pic.mc', email: 'mc@upsociety.id', role: 'pic', rbacRole: 'MARCOM', portal_role_id: 'pic_mc' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'nadia@mc': { user: { name: 'Nadia', username: 'nadia@mc', email: 'nadia@mc.id', role: 'pic', rbacRole: 'MARCOM', portal_role_id: 'pic_mc' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
+  'nadia@mc.id': { user: { name: 'Nadia', username: 'nadia@mc', email: 'nadia@mc.id', role: 'pic', rbacRole: 'MARCOM', portal_role_id: 'pic_mc' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'klien.milkypedia@demo.test': { user: { name: 'Demo Klien Milkypedia', email: 'klien.milkypedia@demo.test', phone: '081200000000', role: 'user', rbacRole: 'Client' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
   'klien.alto@demo.test': { user: { name: 'Demo Klien Alto', email: 'klien.alto@demo.test', phone: '081200000000', role: 'user', rbacRole: 'Client' }, hash: '7dbb7f051b44d7d54584a7bc6c32f00da5a3b5e6973485b9fb176fe56346b3e3' },
 }
 
+const CANONICAL_TO_PORTAL_ID = {
+  SUPER_ADMIN: 'direktur',
+  SEKRETARIS: 'sekretaris',
+  MANAJER_OPERASIONAL: 'manajer',
+  GRAPHIC_DESIGN: 'pic_desain',
+  CONTENT_CREATOR: 'pic_konten',
+  LIVE: 'pic_live',
+  KOL: 'pic_kol',
+  ADMIN_HANDLING: 'admin_handling',
+  MARCOM: 'pic_mc',
+  CLIENT: 'klien',
+}
+const PORTAL_TO_CANONICAL_ROLE = {
+  direktur: 'SUPER_ADMIN',
+  sekretaris: 'SEKRETARIS',
+  manajer: 'MANAJER_OPERASIONAL',
+  pic_desain: 'GRAPHIC_DESIGN',
+  pic_konten: 'CONTENT_CREATOR',
+  talent_video: 'CONTENT_CREATOR',
+  pic_live: 'LIVE',
+  pic_kol: 'KOL',
+  admin_handling: 'ADMIN_HANDLING',
+  pic_mc: 'MARCOM',
+  klien: 'Client',
+}
 
 /* Sesi yang disimpan: { id, name, full_name, avatar_url, employee_id, bio, email | username, brand, rbacRole }. id = 'klien' atau id jabatan PIC. */
 function sessionFor(user) {
@@ -453,9 +488,10 @@ function sessionFor(user) {
       allowed_submenus: Array.isArray(user.allowed_submenus) ? user.allowed_submenus : null,
     }
   }
-  const jobId = user.portal_role_id || PIC_ASSIGN[user.email] || PIC_ASSIGN[user.username] || ''
+  const canonicalUpper = String(user.rbacRole || '').trim().toUpperCase().replace(/\s+/g, '_')
+  const jobId = user.portal_role_id || CANONICAL_TO_PORTAL_ID[canonicalUpper] || PIC_ASSIGN[user.email] || PIC_ASSIGN[user.username] || ''
   const email = String(user.email || PIC_EMAIL_MAP[user.username] || PIC_EMAIL_MAP[jobId] || user.username || '').trim().toLowerCase()
-  const rbacRole = user.rbacRole || (jobId === 'direktur' ? 'SUPER_ADMIN' : (jobId === 'sekretaris' ? 'SEKRETARIS' : 'PIC'))
+  const rbacRole = (canonicalUpper && canonicalUpper !== 'PIC' ? user.rbacRole : '') || PORTAL_TO_CANONICAL_ROLE[jobId] || 'PIC'
   return {
     id: jobId,
     name: user.full_name || user.name,
@@ -475,22 +511,22 @@ function sessionFor(user) {
 /* Jabatan, urut sesuai struktur tim */
 const PIC_JOBS = [
   { id: 'direktur', label: 'Direktur', desc: 'Memantau performa seluruh klien dan kesehatan akun. Melihat semua laporan.' },
-  { id: 'sekretaris', label: 'Sekretaris', desc: 'Mengelola modul Pembayaran, kas operasional, validasi dokumen, dan koordinasi Room Chat.' },
-  { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, dan kalender.' },
-  { id: 'pic_konten', label: 'PIC Konten', desc: 'Mengunggah video dan mencatat performanya.' },
+  { id: 'sekretaris', label: 'Sekretaris', desc: 'Mengelola modul Pembayaran, SDM & Keuangan, PPh 21, Surat, dan koordinasi Room Chat.' },
+  { id: 'manajer', label: 'Manajer Operasional', desc: 'Mengelola laporan, status risiko akun, aset, dan kalender.' },
+  { id: 'pic_konten', label: 'Content Creator', desc: 'Mengelola jadwal konten, unggahan produksi, dan pemantauan performa konten.' },
   { id: 'pic_live', label: 'PIC Live', desc: 'Dashboard live: jadwal siaran, penonton, penjualan, dan insiden dari platform.' },
   { id: 'talent_video', label: 'Talent Video', desc: 'Talent khusus produksi video klien, memantau jadwal syuting/tayang video di Kalender dan Analisis Video.' },
-  { id: 'pic_desain', label: 'PIC Desain', desc: 'Mengunggah materi visual untuk setiap jadwal posting. Aset desain hanya dilihat.' },
-  { id: 'pic_kol', label: 'KOL', desc: 'Mengisi data kampanye KOL per produk. Tanggal posting KOL tampil di kalender Manajer Operasional.' },
-  { id: 'pic_mc', label: 'PIC Marketing Communication', desc: 'Memantau monitoring klien dan rekomendasi klien. Impor data klien dari spreadsheet.' },
-  { id: 'admin_handling', label: 'Admin Handling', desc: 'Melihat jadwal posting, planner, dan proses konten. Memberi catatan ACC atau tidak ACC pada jadwal.' },
+  { id: 'pic_desain', label: 'Graphic Design', desc: 'Mengunggah materi visual dan memantau jadwal produksi desain di Kalender.' },
+  { id: 'pic_kol', label: 'KOL', desc: 'Mengisi data kampanye KOL. Tanggal posting KOL tampil di kalender Manajer Operasional.' },
+  { id: 'pic_mc', label: 'Marcom', desc: 'Memantau Informasi Client (data klien, rekomendasi, monitoring), laporan konten, serta informasi risiko & riwayat.' },
+  { id: 'admin_handling', label: 'Admin Handling', desc: 'Melihat jadwal posting, planner, unggahan, monitoring, dan informasi risiko & riwayat.' },
 ]
 
 /* Bentuk objek akun dari sesi (dipakai header dan sapaan) */
 function roleAccount(s) {
   if (s.id === 'klien') return { name: s.name || 'Klien', email: s.email || '', role: 'user', company: s.brand || '', jabatan: 'Klien (Owner)', rbacRole: 'Client' }
   const j = PIC_JOBS.find((x) => x.id === s.id) || { label: 'PIC' }
-  return { name: s.name || j.label, email: s.email || s.pic_email || '', role: 'pic', jabatan: j.label, company: 'Muda Group', rbacRole: s.rbacRole || (s.id === 'direktur' ? 'SUPER_ADMIN' : 'PIC') }
+  return { name: s.name || j.label, email: s.email || s.pic_email || '', role: 'pic', jabatan: j.label, company: 'Muda Group', rbacRole: s.rbacRole || PORTAL_TO_CANONICAL_ROLE[s.id] || 'PIC' }
 }
 
 const picNav = [
