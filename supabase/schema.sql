@@ -87,6 +87,8 @@ create table if not exists public.content_calendar (
   content_type text not null default 'Video',
   title text not null,
   concept text not null default '',
+  concept_flow text not null default '',
+  manager_reference text not null default '',
   status text not null default 'YELLOW' check (status in ('GREEN', 'YELLOW', 'RED')),
   caption text not null default '',
   hashtags text not null default '',
@@ -123,6 +125,13 @@ create table if not exists public.media_assets (
   annual_refresh_acc boolean not null default false,
   annual_refresh_acc_by text,
   annual_refresh_acc_at timestamptz,
+  has_signature boolean not null default false,
+  signature_hash text not null default '',
+  signature_signer text not null default '',
+  signature_role text not null default '',
+  signature_qr_payload text not null default '',
+  signature_data_url text not null default '',
+  signature_validated_at timestamptz,
   payload jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -265,7 +274,10 @@ create table if not exists public.workspace_chats (
   avatar_url text not null default '',
   message text not null,
   attachment_url text not null default '',
-  created_at timestamptz not null default now()
+  mentions jsonb not null default '[]'::jsonb,
+  is_edited boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_workspace_chats_room_created on public.workspace_chats (room_id, created_at desc);
@@ -327,6 +339,8 @@ alter table public.content_calendar add column if not exists platforms jsonb not
 alter table public.content_calendar add column if not exists content_pillar text not null default 'Awareness';
 alter table public.content_calendar add column if not exists content_type text not null default 'Video';
 alter table public.content_calendar add column if not exists concept text not null default '';
+alter table public.content_calendar add column if not exists concept_flow text not null default '';
+alter table public.content_calendar add column if not exists manager_reference text not null default '';
 alter table public.content_calendar add column if not exists caption text not null default '';
 alter table public.content_calendar add column if not exists hashtags text not null default '';
 alter table public.content_calendar add column if not exists reference_link text not null default '';
@@ -341,6 +355,18 @@ alter table public.content_calendar add column if not exists client_feedback_not
 alter table public.content_calendar add column if not exists client_feedback_at timestamptz;
 alter table public.content_calendar add column if not exists created_at timestamptz not null default now();
 alter table public.content_calendar add column if not exists updated_at timestamptz not null default now();
+
+alter table public.workspace_chats add column if not exists mentions jsonb not null default '[]'::jsonb;
+alter table public.workspace_chats add column if not exists is_edited boolean not null default false;
+alter table public.workspace_chats add column if not exists updated_at timestamptz not null default now();
+
+alter table public.media_assets add column if not exists has_signature boolean not null default false;
+alter table public.media_assets add column if not exists signature_hash text not null default '';
+alter table public.media_assets add column if not exists signature_signer text not null default '';
+alter table public.media_assets add column if not exists signature_role text not null default '';
+alter table public.media_assets add column if not exists signature_qr_payload text not null default '';
+alter table public.media_assets add column if not exists signature_data_url text not null default '';
+alter table public.media_assets add column if not exists signature_validated_at timestamptz;
 
 do $$
 begin
@@ -581,7 +607,7 @@ create policy "calendar_universal_read" on public.content_calendar
     )
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
     )
   );
 
@@ -852,11 +878,53 @@ create policy "client_monitoring_write" on public.client_monitoring
     or (public.current_client_brand() is null and auth.role() = 'authenticated')
   );
 
+-- 17. Kalender Visit Lokasi (Terintegrasi dengan Kalender PIC & Klien)
+create table if not exists public.visit_schedules (
+  id text primary key,
+  visit_date date not null,
+  visit_time text not null default '10:00',
+  brand text not null,
+  client_id text not null default '',
+  location text not null default '',
+  pic_name text not null default '',
+  pic_email text not null default '',
+  purpose text not null default '',
+  status text not null default 'YELLOW',
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_visit_schedules_date on public.visit_schedules (visit_date, brand);
+grant select, insert, update, delete on public.visit_schedules to authenticated;
+alter table public.visit_schedules enable row level security;
+
+drop policy if exists "visit_schedules_read" on public.visit_schedules;
+create policy "visit_schedules_read" on public.visit_schedules
+  for select using (
+    public.is_super_admin()
+    or (public.current_client_brand() is not null and lower(brand) = lower(public.current_client_brand()))
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
+drop policy if exists "visit_schedules_write" on public.visit_schedules;
+create policy "visit_schedules_write" on public.visit_schedules
+  for all using (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  )
+  with check (
+    public.is_super_admin()
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
+  );
+
 -- Enable Supabase Realtime Sync across core workspace tables
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     begin alter publication supabase_realtime add table public.content_calendar; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.visit_schedules; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.media_assets; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.app_users; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.clients; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.subsidiaries; exception when duplicate_object then null; end;
@@ -872,5 +940,6 @@ begin
     begin alter publication supabase_realtime add table public.client_monitoring; exception when duplicate_object then null; end;
   end if;
 end $$;
+
 
 

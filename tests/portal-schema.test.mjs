@@ -238,12 +238,12 @@ test('restricted director-only menus, secretary financial menus, 9-role strict R
   const secResolved = PortalSchema.resolveDynamicNav(['ringkasan', 'bayar', 'pph', 'karyawan', 'chat', 'validasi'], {}, null, secretary);
   assert.deepEqual(secResolved, ['bayar', 'pph', 'karyawan', 'chat']);
 
-  assert.deepEqual(PortalSchema.getRoleMenuIds(graphic), ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
-  assert.deepEqual(PortalSchema.getRoleMenuIds(creator), ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
-  assert.deepEqual(PortalSchema.getRoleMenuIds(livePic), ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan']);
-  assert.deepEqual(PortalSchema.getRoleMenuIds(kolPic), ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan']);
-  assert.deepEqual(PortalSchema.getRoleMenuIds(adminHandling), ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan']);
-  assert.deepEqual(PortalSchema.getRoleMenuIds(marcom), ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(graphic), ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(creator), ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(livePic), ['ringkasan', 'live', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(kolPic), ['ringkasan', 'kol', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(adminHandling), ['ringkasan', 'kalender', 'visit', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan']);
+  assert.deepEqual(PortalSchema.getRoleMenuIds(marcom), ['ringkasan', 'kalender', 'visit', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan']);
   assert.deepEqual(PortalSchema.getRoleMenuIds(clientAlto), ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan']);
 
   const clientScoped = PortalSchema.filterByPicEmail([
@@ -369,7 +369,45 @@ test('initCleanClientWorkspace initializes zero-data client workspace and buildA
   assert.equal(PortalSchema.buildAnalysisRowsFromPortal(tpState, 'live', altoSess).length, 1);
 });
 
+test('position labels hide raw SQL role enums, buildChatMentionCandidates resolves JS team members without SQL, and QR TTD stamp generates deterministic SVG', () => {
+  assert.equal(PortalSchema.positionLabelOf({ role: 'SUPER_ADMIN', position_title: 'SUPER_ADMIN' }), 'Direktur Utama');
+  assert.equal(PortalSchema.positionLabelOf({ role: 'MANAJER_OPERASIONAL', position_title: '' }), 'Manajer Operasional');
+  assert.equal(PortalSchema.positionLabelOf({ role: 'PIC', portal_role_id: 'pic_desain', position_title: 'Graphic Desain' }), 'Graphic Desain');
 
+  const candidates = PortalSchema.buildChatMentionCandidates(
+    [
+      { email: 'ariqoh@direktur.id', full_name: 'Ariqoh Salma', role: 'SUPER_ADMIN', position_title: 'Direktur Utama', active: true },
+      { email: 'okta@manajemen.id', name: 'Okta Wijaya', role: 'MANAJER_OPERASIONAL', active: true }
+    ],
+    [{ nama: 'Samudra Pratama', posisi: 'PIC Konten', email: 'samudra@konten.id', aktif: true }],
+    { pic_desain: { id: 'pic_desain', pic: 'Arofi Nugroho', role: 'Graphic Desain', email: 'arofi@desain.id' } }
+  );
+  assert.equal(candidates.length, 4);
+  assert.equal(candidates[0].position, 'Direktur Utama');
+  assert.equal(candidates[1].position, 'Manajer Operasional');
 
+  const mentions = PortalSchema.extractChatMentions('Halo @Ariqoh Salma (Direktur Utama) dan @Samudra Pratama tolong cek jadwal', candidates);
+  assert.equal(mentions.length, 2);
+  assert.equal(mentions[0].email, 'ariqoh@direktur.id');
+  assert.equal(mentions[1].email, 'samudra@konten.id');
 
+  const sigPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const stamp = PortalSchema.buildDocumentSignatureStamp({
+    docId: 'up-123',
+    docTitle: 'Brief Kampanye',
+    docType: 'Dokumen PDF',
+    signerName: 'Ariqoh Salma',
+    signerRole: 'Direktur Utama',
+    signerEmail: 'ariqoh@direktur.id',
+    signatureDataUrl: sigPng,
+    validatedAt: '2026-12-12T00:00:00.000Z'
+  });
+  assert.equal(stamp.has_signature, true);
+  assert.match(stamp.verification_hash, /^MG-TTD-/);
+  assert.match(stamp.signature_qr_payload, /MUDAGROUP\|TTD\|/);
 
+  const svg = PortalSchema.renderSignatureQrSvg(stamp.signature_qr_payload, 72);
+  assert.match(svg, /^<svg /);
+  assert.match(svg, /width="72" height="72"/);
+  assert.match(svg, /<rect /);
+});

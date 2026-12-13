@@ -57,7 +57,9 @@ const TP_CAPS = {
   kol: ['pic_kol'],
   incident: ['pic_live'],
   risk: ['manajer'],
-  kalender: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'klien'],
+  kalender: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc', 'klien'],
+  plannerShare: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc'],
+  visit: ['direktur', 'manajer', 'admin_handling', 'pic_konten', 'pic_live', 'talent_video', 'pic_kol', 'pic_desain', 'pic_mc'],
   infoclient: ['direktur', 'pic_mc', 'klien'],
   chat: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling', 'klien'],
   validasi: ['direktur', 'sekretaris', 'manajer', 'pic_konten', 'pic_desain', 'pic_live', 'talent_video', 'pic_kol', 'pic_mc', 'admin_handling'],
@@ -134,10 +136,11 @@ const TP_FIELDS = {
     { k: 'title', l: 'Judul Konten', t: 'text', r: 1, who: 'PIC', hint: 'Contoh: Tutorial serum pagi untuk kulit sensitif.' },
     { k: 'content_type', l: 'Jenis / Format Konten', t: 'select', o: TP_FORMATS, r: 1, who: 'PIC' },
     { k: 'platforms', l: 'Platform Publikasi (Multi-pilih)', t: 'multicheck', o: ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Threads', 'X', 'TikTok'], r: 1, who: 'PIC', hint: 'Pilih satu atau lebih platform tempat konten ini dipublikasikan.' },
-    { k: 'concept', l: 'Konsep & Alur Konten', t: 'textarea', who: 'PIC', hint: 'Hook pembuka, visual scene, CTA, atau arahan talent.' },
+    { k: 'concept', l: 'Contoh Konsep / Alur Konten', t: 'textarea', who: 'PIC', hint: 'Hook pembuka, visual scene, CTA, atau contoh alur konten untuk tim kreatif & desain.' },
+    { k: 'manager_reference', l: 'Referensi dari Manajer Operasional', t: 'textarea', who: 'PIC', hint: 'Arahan visual atau referensi spesifik dari Manajer Operasional.' },
     { k: 'caption', l: 'Caption / Catatan PIC', t: 'textarea', r: 1, who: 'PIC', hint: 'Tulis draf caption lengkap atau catatan jadwal untuk dibaca tim & klien.' },
     { k: 'hashtags', l: 'Hashtags', t: 'text', who: 'PIC', hint: 'Contoh: #MudaGroup #SkincareRutin #PromoBulanIni' },
-    { k: 'reference_link', l: 'Tautan Referensi (URL)', t: 'text', who: 'PIC', hint: 'Opsional (diawali https://). Atau unggah berkas media referensi di bawah.' },
+    { k: 'reference_link', l: 'URL', t: 'text', who: 'PIC', hint: 'Opsional (diawali https://). Atau unggah berkas lampiran media di bawah.' },
     { k: 'status', l: 'Status', t: 'select', o: [['YELLOW', 'Tertunda / Terjadwal (Kuning)'], ['GREEN', 'Selesai / Tayang tepat waktu (Hijau)'], ['RED', 'Dibatalkan / Tidak tayang (Merah)']], who: 'PIC' },
   ],
   brandFollowers: [
@@ -181,7 +184,7 @@ function tpDefaultAppUsers() {
 
 function tpDefaultSystemConfigs() {
   return {
-    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'materi', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
+    navOrder: ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'materi', 'kalender', 'visit', 'uploads', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
     navOverrides: {},
     dashboardWidgets: [
       { id: 'kpi', label: 'Ringkasan Kinerja & KPI', enabled: true },
@@ -201,6 +204,7 @@ function tpSeed() {
     kolDetails: [],
     brandFollowers: [],
     scheduledPosts: [],
+    visitSchedules: [],
     designAssets: [],
     uploads: [],
     workspaceChats: [],
@@ -238,6 +242,7 @@ function tpLoad() {
         if (!d.plannerConfig || typeof d.plannerConfig !== 'object') d.plannerConfig = tpDefaultPlannerConfig()
         if (!Array.isArray(d.plannerConfig.links)) d.plannerConfig.links = []
         if (!Array.isArray(d.uploads)) d.uploads = []
+        if (!Array.isArray(d.visitSchedules)) d.visitSchedules = []
         if (!Array.isArray(d.kolDetails)) d.kolDetails = []
         if (!Array.isArray(d.workspaceChats)) d.workspaceChats = []
         if (!Array.isArray(d.documentValidations)) d.documentValidations = []

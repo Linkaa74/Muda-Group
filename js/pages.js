@@ -19,22 +19,33 @@ const EDITORIAL_IMAGES = {
 }
 
 /* ---------- Beranda ---------- */
+function mgResolveFrontImg(raw, fallback) {
+  const s = String(raw || '').trim()
+  if (!s) return fallback
+  return (/^https?:\/\/|^data:image\//i.test(s) || s.startsWith('/')) ? s : A(s)
+}
+
 function heroSection() {
-  const renderLogoItems = (extra = false) => clients.map((c) => {
-    const src = c.src.startsWith('/') ? c.src : A(c.src)
-    return `
-      <li class="flex h-12 shrink-0 items-center justify-center px-1 sm:h-14 ${extra ? 'logo-marquee-extra' : ''}">
-        <img loading="eager" decoding="async" referrerpolicy="no-referrer" src="${src}" alt="Logo ${esc(c.name)}" class="${c.cls || 'h-10 sm:h-11'} w-auto max-w-[160px] object-contain opacity-100 transition-transform duration-300 hover:scale-105" />
-      </li>`
-  }).join('')
-  const groupHtml = `${renderLogoItems(false)}${renderLogoItems(true)}`
   const fc = typeof mgFrontConfig === 'function' ? mgFrontConfig() : {
     heroKicker: 'Agensi Pemasaran Digital & Teknologi',
     heroHeadline: 'Klien yang Kuat Dibangun dengan Strategi Terukur',
     heroSubtitle: 'Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.',
     ctaPrimary: 'Mulai Booking Jasa',
     ctaSecondary: 'Lihat Portofolio',
+    heroThumb: 'hero-team-transparent.png',
   }
+  const marqueeList = (typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : clients).filter((c) => c && c.is_active !== false && (c.src || c.logo_url))
+  const renderLogoItems = (extra = false) => marqueeList.map((c) => {
+    const rawSrc = c.logo_url || c.src || ''
+    const src = mgResolveFrontImg(rawSrc, '')
+    if (!src) return ''
+    return `
+      <li class="flex h-12 shrink-0 items-center justify-center px-1 sm:h-14 ${extra ? 'logo-marquee-extra' : ''}">
+        <img loading="eager" decoding="async" referrerpolicy="no-referrer" src="${esc(src)}" alt="Logo ${esc(c.name)}" class="${esc(c.cls || 'h-10 sm:h-11')} w-auto max-w-[160px] object-contain opacity-100 transition-transform duration-300 hover:scale-105" />
+      </li>`
+  }).join('')
+  const groupHtml = `${renderLogoItems(false)}${renderLogoItems(true)}`
+  const heroThumbUrl = mgResolveFrontImg(fc.heroThumb, EDITORIAL_IMAGES.hero)
   return `
   <section id="beranda" class="hero-surface overflow-hidden text-white">
     <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-6 pt-10 sm:pt-14 lg:grid-cols-12 lg:gap-10 lg:pt-16">
@@ -53,7 +64,7 @@ function heroSection() {
       </div>
       <div class="hero-in-delay relative flex items-end justify-center lg:col-span-6">
         <div aria-hidden="true" class="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(circle_at_50%_55%,rgba(56,189,248,0.22),transparent_68%)]"></div>
-        <img src="${EDITORIAL_IMAGES.hero}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye klien" class="relative z-10 mx-auto max-h-[340px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[430px] lg:max-h-[490px]" />
+        <img src="${esc(heroThumbUrl)}" loading="eager" decoding="async" referrerpolicy="no-referrer" alt="Tim strategi dan kreatif Muda Group berkolaborasi meninjau kampanye klien" class="relative z-10 mx-auto max-h-[340px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_18px_36px_rgba(2,12,27,0.45)] sm:max-h-[430px] lg:max-h-[490px]" />
       </div>
     </div>
     <div class="border-y border-slate-200 bg-white py-8 text-[#0F172A]">
@@ -133,7 +144,7 @@ function aboutSection() {
       <div class="grid items-start gap-12 lg:grid-cols-12">
         <div class="lg:col-span-5">
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${EDITORIAL_IMAGES.about}" alt="Tim Muda Group meninjau panduan klien dan materi produksi" class="aspect-[4/3] w-full object-cover" />
+            <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(mgResolveFrontImg(fc.aboutThumb, EDITORIAL_IMAGES.about))}" alt="Tim Muda Group meninjau panduan klien dan materi produksi" class="aspect-[4/3] w-full object-cover" />
           </div>
           <div class="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-6">
             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#0284C7]">Visi Perusahaan</p>

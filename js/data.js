@@ -143,9 +143,18 @@ const MG_FRONT_DEFAULT = {
   heroSubtitle: 'Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.',
   ctaPrimary: 'Mulai Booking Jasa',
   ctaSecondary: 'Lihat Portofolio',
+  heroThumb: 'hero-team-transparent.png',
   aboutTitle: 'Tentang Muda Group',
   aboutSubtitle: 'Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.',
+  aboutThumb: '/src/assets/images/about_creative_team_1796360889479.jpg',
   visi: 'Menjadi perusahaan teknologi adidaya global yang unggul, inovatif, dan berlandaskan nilai-nilai keimanan serta kemanusiaan, untuk menghadirkan kemajuan dan kebermanfaatan bagi mitra, masyarakat, dan lingkungan.',
+  marqueeClients: clients.map((c, idx) => ({
+    id: 'mq-' + String(c.name || idx).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    name: c.name,
+    logo_url: c.src,
+    cls: c.cls || 'h-9 sm:h-11',
+    is_active: true,
+  })),
 }
 
 const subsidiaries = [
@@ -169,8 +178,24 @@ function mgFrontConfig() {
 
 function mgSaveFrontConfig(cfg) {
   const next = Object.assign({}, MG_FRONT_DEFAULT, cfg || {}, { updatedAt: new Date().toISOString() })
+  if (!Array.isArray(next.marqueeClients) || !next.marqueeClients.length) {
+    next.marqueeClients = MG_FRONT_DEFAULT.marqueeClients.map((x) => Object.assign({}, x))
+  }
   try { localStorage.setItem(MG_FRONT_KEY, JSON.stringify(next)) } catch { /* ignore */ }
   return next
+}
+
+function mgMarqueeClients() {
+  const fc = mgFrontConfig()
+  const list = Array.isArray(fc.marqueeClients) && fc.marqueeClients.length ? fc.marqueeClients : MG_FRONT_DEFAULT.marqueeClients
+  return list.map((c, idx) => ({
+    id: c.id || 'mq-' + idx,
+    name: c.name || 'Klien',
+    src: c.logo_url || c.src || '',
+    logo_url: c.logo_url || c.src || '',
+    cls: c.cls || 'h-9 sm:h-11',
+    is_active: c.is_active !== false,
+  }))
 }
 
 function mgSubsidiaries() {

@@ -77,15 +77,15 @@
   };
 
   var STRICT_ROLE_MENUS = {
-    SUPER_ADMIN: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
+    SUPER_ADMIN: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
     SEKRETARIS: ['bayar', 'karyawan', 'pph', 'surat', 'chat', 'pengaturan'],
-    MANAJER_OPERASIONAL: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
-    GRAPHIC_DESIGN: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-    CONTENT_CREATOR: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-    LIVE: ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-    KOL: ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-    ADMIN_HANDLING: ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
-    MARCOM: ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
+    MANAJER_OPERASIONAL: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
+    GRAPHIC_DESIGN: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    CONTENT_CREATOR: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    LIVE: ['ringkasan', 'live', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    KOL: ['ringkasan', 'kol', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+    ADMIN_HANDLING: ['ringkasan', 'kalender', 'visit', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
+    MARCOM: ['ringkasan', 'kalender', 'visit', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
     Client: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan']
   };
 
@@ -909,6 +909,274 @@
     });
   }
 
+  var POSITION_LABELS = {
+    SUPER_ADMIN: 'Direktur Utama',
+    DIREKTUR: 'Direktur Utama',
+    SEKRETARIS: 'Sekretaris',
+    MANAJER_OPERASIONAL: 'Manajer Operasional',
+    MANAJER: 'Manajer Operasional',
+    GRAPHIC_DESIGN: 'Graphic Desain',
+    PIC_DESAIN: 'Graphic Desain',
+    DESAIN: 'Graphic Desain',
+    CONTENT_CREATOR: 'PIC Konten',
+    PIC_KONTEN: 'PIC Konten',
+    KONTEN: 'PIC Konten',
+    TALENT_VIDEO: 'Talent Video',
+    LIVE: 'PIC Live',
+    PIC_LIVE: 'PIC Live',
+    KOL: 'PIC KOL',
+    PIC_KOL: 'PIC KOL',
+    ADMIN_HANDLING: 'Admin Handling',
+    MARCOM: 'Marketing Communication',
+    PIC_MC: 'Marketing Communication',
+    CLIENT: 'Klien',
+    KLIEN: 'Klien',
+    PIC: 'Tim PIC'
+  };
+
+  var RAW_ENUM_SET = {
+    SUPER_ADMIN: true,
+    SEKRETARIS: true,
+    MANAJER_OPERASIONAL: true,
+    GRAPHIC_DESIGN: true,
+    CONTENT_CREATOR: true,
+    LIVE: true,
+    KOL: true,
+    ADMIN_HANDLING: true,
+    MARCOM: true,
+    PIC: true,
+    CLIENT: true
+  };
+
+  function positionLabelFromRole(roleOrId) {
+    var key = String(roleOrId || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (!key) return 'Tim Muda Group';
+    if (POSITION_LABELS[key]) return POSITION_LABELS[key];
+    return POSITION_LABELS[CANONICAL_ROLE_MAP[key]] || 'Tim Muda Group';
+  }
+
+  function positionLabelOf(userRec, fallbackRole) {
+    var u = userRec && typeof userRec === 'object' ? userRec : {};
+    var explicit = cleanDashValue(u.position_title || u.posisi || u.jabatan, '');
+    if (explicit) {
+      var up = explicit.toUpperCase().replace(/[\s-]+/g, '_');
+      if (!RAW_ENUM_SET[up]) return explicit;
+      return positionLabelFromRole(up);
+    }
+    if (u.portal_role_id) return positionLabelFromRole(u.portal_role_id);
+    if (u.role) return positionLabelFromRole(u.role);
+    if (u.id && POSITION_LABELS[String(u.id).toUpperCase().replace(/[\s-]+/g, '_')]) {
+      return positionLabelFromRole(u.id);
+    }
+    return positionLabelFromRole(fallbackRole || 'PIC');
+  }
+
+  function buildChatMentionCandidates(appUsers, employees, picJobs) {
+    var seen = {};
+    var out = [];
+    var pushItem = function (rawName, rawPos, rawEmail, rawAvatar, rawRole, rawPortalId) {
+      var name = cleanDashValue(rawName, '');
+      if (!name) return;
+      var email = normEmail(rawEmail);
+      var key = email || name.toLowerCase();
+      if (seen[key]) {
+        if (!seen[key].position && rawPos) seen[key].position = positionLabelOf({ position_title: rawPos, role: rawRole, portal_role_id: rawPortalId });
+        if (!seen[key].avatar_url && rawAvatar) seen[key].avatar_url = safeProfileImageUrl(rawAvatar);
+        return;
+      }
+      var pos = positionLabelOf({ position_title: rawPos, role: rawRole, portal_role_id: rawPortalId }, rawRole || rawPortalId);
+      var entry = {
+        id: email || key.replace(/[^a-z0-9]+/g, '-'),
+        email: email,
+        name: name,
+        position: pos,
+        label: name + ' (' + pos + ')',
+        avatar_url: safeProfileImageUrl(rawAvatar),
+        handle: '@' + name
+      };
+      seen[key] = entry;
+      out.push(entry);
+    };
+
+    (Array.isArray(appUsers) ? appUsers : []).forEach(function (u) {
+      if (!u || u.active === false) return;
+      pushItem(u.full_name || u.name || u.email, u.position_title, u.email, u.avatar_url, u.role, u.portal_role_id);
+    });
+    (Array.isArray(employees) ? employees : []).forEach(function (e) {
+      if (!e || e.aktif === false) return;
+      pushItem(e.nama || e.name, e.posisi, e.email, e.avatar_url, e.role, e.portal_role_id);
+    });
+    if (picJobs && typeof picJobs === 'object') {
+      Object.keys(picJobs).forEach(function (k) {
+        var j = picJobs[k];
+        if (!j || j.id === 'klien') return;
+        pushItem(j.pic || j.name, j.role || j.title, j.email, j.avatar_url, j.rbacRole, j.id || k);
+      });
+    }
+    return out;
+  }
+
+  function extractChatMentions(text, candidates) {
+    var msg = String(text || '');
+    if (!msg || msg.indexOf('@') === -1) return [];
+    var list = Array.isArray(candidates) ? candidates : [];
+    var matched = [];
+    var seen = {};
+    list.forEach(function (c) {
+      if (!c || !c.name) return;
+      var escName = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      var re = new RegExp('@' + escName + '(?:\\s*\\([^)]+\\))?(?=$|[\\s.,!?:;])', 'i');
+      if (re.test(msg)) {
+        var k = c.email || c.name.toLowerCase();
+        if (!seen[k]) {
+          seen[k] = true;
+          matched.push({ name: c.name, position: c.position || '', email: c.email || '' });
+        }
+      }
+    });
+    if (!matched.length) {
+      var genericRe = /@([A-Za-z0-9][A-Za-z0-9._-]{1,36})/g;
+      var m;
+      while ((m = genericRe.exec(msg)) !== null) {
+        var handle = m[1];
+        if (!seen[handle.toLowerCase()]) {
+          seen[handle.toLowerCase()] = true;
+          matched.push({ name: handle, position: '', email: '' });
+        }
+      }
+    }
+    return matched;
+  }
+
+  function simpleHashHex(str) {
+    var h1 = 0x811c9dc5;
+    var h2 = 0x9e3779b9;
+    var s = String(str || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 = (Math.imul(h2 ^ ch, 0x85ebca6b) + (i * 17)) >>> 0;
+    }
+    var part1 = ('00000000' + h1.toString(16)).slice(-8);
+    var part2 = ('00000000' + h2.toString(16)).slice(-8);
+    return (part1 + part2).toUpperCase();
+  }
+
+  function buildDocumentSignatureStamp(opts) {
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var sigUrl = safeSignatureDataUrl(o.signatureDataUrl || o.signature_data_url || '');
+    if (!sigUrl) return null;
+    var ts = o.validatedAt || o.signature_validated_at || new Date().toISOString();
+    var signerName = cleanDashValue(o.signerName || o.signer_name, 'Penandatangan');
+    var signerRole = positionLabelOf({ position_title: o.signerRole || o.signer_role }, o.signerRole || 'PIC');
+    var docTitle = cleanDashValue(o.docTitle || o.doc_title, 'Dokumen Resmi');
+    var docType = cleanDashValue(o.docType || o.doc_type, 'Dokumen');
+    var hash = cleanDashValue(o.existingHash || o.verification_hash, '');
+    if (!hash) {
+      hash = 'MG-TTD-' + simpleHashHex((o.docId || '') + '|' + docTitle + '|' + signerName + '|' + ts).slice(0, 10);
+    }
+    var qrPayload = ['MUDAGROUP', 'TTD', hash, signerName, signerRole, docType, docTitle, String(ts).slice(0, 10)].join('|');
+    return {
+      has_signature: true,
+      verification_hash: hash,
+      signature_hash: hash,
+      signature_signer: signerName,
+      signature_role: signerRole,
+      signature_data_url: sigUrl,
+      signature_qr_payload: qrPayload,
+      signature_validated_at: ts
+    };
+  }
+
+  function renderSignatureQrSvg(payloadText, sizePx) {
+    var payload = String(payloadText || 'MUDAGROUP-TTD').trim();
+    var size = Math.max(48, Math.min(180, Number(sizePx) || 76));
+    var n = 25;
+    var grid = [];
+    var locked = [];
+    for (var r = 0; r < n; r++) {
+      grid.push(new Array(n).fill(0));
+      locked.push(new Array(n).fill(false));
+    }
+    var setMod = function (row, col, val, lock) {
+      if (row < 0 || row >= n || col < 0 || col >= n) return;
+      grid[row][col] = val ? 1 : 0;
+      if (lock) locked[row][col] = true;
+    };
+    var drawFinder = function (top, left) {
+      for (var dr = -1; dr <= 7; dr++) {
+        for (var dc = -1; dc <= 7; dc++) {
+          var rr = top + dr;
+          var cc = left + dc;
+          if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+          if (dr === -1 || dr === 7 || dc === -1 || dc === 7) {
+            setMod(rr, cc, 0, true);
+          } else {
+            var onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+            var inCore = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+            setMod(rr, cc, (onBorder || inCore) ? 1 : 0, true);
+          }
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, n - 7);
+    drawFinder(n - 7, 0);
+    // Alignment pattern for version-2 (25x25) at (18, 18) -> center (18,18) span 16..20
+    for (var ar = -2; ar <= 2; ar++) {
+      for (var ac = -2; ac <= 2; ac++) {
+        var onEdge = Math.abs(ar) === 2 || Math.abs(ac) === 2 || (ar === 0 && ac === 0);
+        setMod(18 + ar, 18 + ac, onEdge ? 1 : 0, true);
+      }
+    }
+    // Timing patterns
+    for (var i = 8; i < n - 8; i++) {
+      setMod(6, i, i % 2 === 0 ? 1 : 0, true);
+      setMod(i, 6, i % 2 === 0 ? 1 : 0, true);
+    }
+    // Dark module & reserve format info strips
+    setMod(n - 8, 8, 1, true);
+    for (var f = 0; f <= 8; f++) {
+      if (f !== 6) {
+        locked[8][f] = true;
+        locked[f][8] = true;
+      }
+    }
+    for (var f2 = n - 8; f2 < n; f2++) {
+      locked[8][f2] = true;
+      locked[f2][8] = true;
+    }
+
+    var seedStr = payload + '|' + simpleHashHex(payload);
+    var seed = 0x811c9dc5;
+    for (var s = 0; s < seedStr.length; s++) {
+      seed = (Math.imul(seed ^ seedStr.charCodeAt(s), 0x01000193) >>> 0);
+    }
+    for (var row = 0; row < n; row++) {
+      for (var col = 0; col < n; col++) {
+        if (locked[row][col]) continue;
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        var bit = ((seed >>> 24) ^ ((row * 3 + col * 5) & 7)) & 1;
+        grid[row][col] = bit ? 1 : 0;
+      }
+    }
+
+    var rects = '';
+    for (var ry = 0; ry < n; ry++) {
+      for (var rx = 0; rx < n; rx++) {
+        if (grid[ry][rx]) {
+          rects += '<rect x="' + (rx + 1) + '" y="' + (ry + 1) + '" width="1" height="1"/>';
+        }
+      }
+    }
+    var viewSpan = n + 2;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + viewSpan + ' ' + viewSpan + '" shape-rendering="crispEdges" role="img" aria-label="QR Validasi Tanda Tangan" class="tp-sig-qr-svg">' +
+      '<rect width="' + viewSpan + '" height="' + viewSpan + '" fill="#ffffff" rx="1"/>' +
+      '<g fill="#0c2649">' + rects + '</g>' +
+      '</svg>';
+  }
+
   return {
     ONE_YEAR_MS: ONE_YEAR_MS,
     CAL_STATUS_META: CAL_STATUS_META,
@@ -919,6 +1187,7 @@
     RESTRICTED_DIRECTOR_ONLY_MENUS: RESTRICTED_DIRECTOR_ONLY_MENUS,
     CANONICAL_ROLE_MAP: CANONICAL_ROLE_MAP,
     STRICT_ROLE_MENUS: STRICT_ROLE_MENUS,
+    POSITION_LABELS: POSITION_LABELS,
     DEFAULT_WA_PAYROLL_TEMPLATE: DEFAULT_WA_PAYROLL_TEMPLATE,
     FIXED_MONTHLY_TIMELINE: FIXED_MONTHLY_TIMELINE,
     normEmail: normEmail,
@@ -938,6 +1207,12 @@
     parseKolRows: parseKolRows,
     safeSignatureDataUrl: safeSignatureDataUrl,
     canonicalRoleOf: canonicalRoleOf,
+    positionLabelFromRole: positionLabelFromRole,
+    positionLabelOf: positionLabelOf,
+    buildChatMentionCandidates: buildChatMentionCandidates,
+    extractChatMentions: extractChatMentions,
+    buildDocumentSignatureStamp: buildDocumentSignatureStamp,
+    renderSignatureQrSvg: renderSignatureQrSvg,
     getRoleMenuIds: getRoleMenuIds,
     canRoleAccessMenu: canRoleAccessMenu,
     filterIncidentsByClient: filterIncidentsByClient,

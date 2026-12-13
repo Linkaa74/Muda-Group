@@ -272,7 +272,7 @@ async function tpSaveForm(form) {
       const safeRef = window.PortalSchema && typeof window.PortalSchema.safeExternalUrl === 'function'
         ? window.PortalSchema.safeExternalUrl(v.reference_link)
         : tpSafeUrl(v.reference_link)
-      if (!safeRef) return toast('Tautan Referensi harus berupa URL valid berawalan http:// atau https://')
+      if (!safeRef) return toast('URL harus berupa alamat valid berawalan http:// atau https://')
       v.reference_link = safeRef
     }
     if (v.content_pillar && window.PortalSchema && typeof window.PortalSchema.normalizeContentPillar === 'function') {
@@ -285,6 +285,8 @@ async function tpSaveForm(form) {
     v.note = v.caption
     v.hashtags = String(v.hashtags || '').trim()
     v.concept = String(v.concept || '').trim()
+    v.concept_flow = v.concept
+    v.manager_reference = String(v.manager_reference || '').trim()
     v.client_id = String(v.brand || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   }
 
@@ -2004,6 +2006,7 @@ function tpRefresh() {
   const sig = a && root.contains(a) ? { id: a.id || '', act: a.dataset.tpAct || '', did: a.dataset.id || '' } : null
   Object.assign(root.dataset, { size: TP_PREFS.size, font: TP_PREFS.font, accent: TP_PREFS.accent, contrast: TP_PREFS.contrast, density: TP_PREFS.density, motion: TP_PREFS.motion })
   root.innerHTML = tpShell()
+  if (TP_UI.tab === 'validasi' && typeof window.tpInitSignaturePad === 'function') window.tpInitSignaturePad()
   tpApplyPrefs()
   const nextSide = $('#tp-side'); if (nextSide) nextSide.scrollTop = sideTop
   const nextPanel = $('#tp-panel'); if (nextPanel) nextPanel.scrollTop = panelTop
@@ -2191,7 +2194,9 @@ function tpCalItems(monthIso, picFilter = 'ALL', typeFilter = 'ALL', opts = {}) 
         content_pillar: s.content_pillar || '',
         content_type: cType,
         format: cType,
-        concept: s.concept || '',
+        concept: s.concept_flow || s.concept || '',
+        concept_flow: s.concept_flow || s.concept || '',
+        manager_reference: s.manager_reference || '',
         caption: s.caption || s.note || '',
         hashtags: s.hashtags || '',
         reference_link: s.reference_link || '',
@@ -2278,7 +2283,35 @@ function tpCalItems(monthIso, picFilter = 'ALL', typeFilter = 'ALL', opts = {}) 
         note: ev.description || '',
       }))
     : []
-  return [...posts, ...konten, ...live, ...kol, ...desain, ...gcal]
+  const visits = (TP.visitSchedules || [])
+    .filter((v) => !v.isDeleted && (v.visit_date || v.date) && String(v.visit_date || v.date).slice(0, 7) === monthIso && okBrand(v))
+    .map((v) => {
+      const dIso = String(v.visit_date || v.date).slice(0, 10)
+      const stUpper = String(v.status || 'TERJADWAL').toUpperCase()
+      const picUser = (TP.appUsers || []).find((u) => u && v.pic_email && String(u.email || '').toLowerCase() === String(v.pic_email).toLowerCase())
+      const picRoleKey = (picUser && picUser.portal_role_id) || 'manajer'
+      return {
+        id: v.id,
+        _col: 'visitSchedules',
+        _pic: picRoleKey,
+        _picLabel: v.pic_name || 'Tim Visit',
+        _typeLabel: 'Kalender Visit',
+        date: dIso,
+        time: v.visit_time || '',
+        brand: normBr(v.brand || ''),
+        platform: v.location || 'Visit Lokasi',
+        location: v.location || '',
+        pic_name: v.pic_name || '',
+        purpose: v.purpose || '',
+        format: 'Kalender Visit',
+        title: (v.brand ? v.brand + ' — ' : '') + (v.location || 'Kunjungan Lokasi'),
+        visitStatus: stUpper,
+        status: stUpper === 'SELESAI' ? 'GREEN' : 'YELLOW',
+        isLocked: false,
+        note: [v.purpose, v.notes].filter(Boolean).join(' · '),
+      }
+    })
+  return [...posts, ...konten, ...live, ...kol, ...desain, ...visits, ...gcal]
     .filter((item) => picFilter === 'ALL' || item._pic === picFilter)
     .filter((item) => typeFilter === 'ALL' || item._col === typeFilter)
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
@@ -2643,6 +2676,7 @@ const TP_ACTS = {
   },
   'chat-room': (el) => {
     TP_UI.chatRoom = el.dataset.id || '#global-tim'
+    TP_UI.chatEditId = ''
     tpRefresh()
     requestAnimationFrame(() => {
       const stream = document.getElementById('tp-chat-stream')
@@ -2650,6 +2684,102 @@ const TP_ACTS = {
       const inp = document.getElementById('tp-chat-input')
       if (inp) inp.focus({ preventScroll: true })
     })
+  },
+  'chat-tag-toggle': () => {
+    const menu = document.getElementById('tp-chat-tag-menu')
+    if (!menu) return
+    const nextHidden = !menu.hidden
+    menu.hidden = nextHidden
+    if (!nextHidden) {
+      menu.querySelectorAll('.tp-chat-tag-item').forEach((btn) => { btn.hidden = false })
+    }
+  },
+  'chat-tag-pick': (el) => {
+    const name = String(el.dataset.name || '').trim()
+    const pos = String(el.dataset.pos || '').trim()
+    const inp = document.getElementById('tp-chat-input')
+    const menu = document.getElementById('tp-chat-tag-menu')
+    if (menu) menu.hidden = true
+    if (!inp || !name) return
+    const insertStr = `@${name}${pos ? ' (' + pos + ')' : ''} `
+    const curVal = inp.value || ''
+    const replaced = curVal.replace(/@[A-Za-z0-9._-]*$/, '')
+    inp.value = replaced + (replaced && !/\s$/.test(replaced) ? ' ' : '') + insertStr
+    inp.focus({ preventScroll: true })
+  },
+  'chat-edit': (el) => {
+    TP_UI.chatEditId = el.dataset.id || ''
+    tpRefresh()
+  },
+  'chat-edit-cancel': () => {
+    TP_UI.chatEditId = ''
+    tpRefresh()
+  },
+  'chat-del': (el) => {
+    const id = el.dataset.id
+    if (!id) return
+    tpConfirm('Hapus pesan chat ini?', 'Pesan yang dihapus akan hilang dari riwayat percakapan untuk seluruh tim.', 'Ya, hapus pesan', () => {
+      TP.workspaceChats = (TP.workspaceChats || []).filter((m) => m.id !== id)
+      tpSave(); tpRefresh(); toast('Pesan chat dihapus.')
+      if (window.SBDB && typeof window.SBDB.deleteWorkspaceChat === 'function') {
+        window.SBDB.deleteWorkspaceChat(id).catch(() => {})
+      }
+    }, 'bad')
+  },
+  'chat-clear': (el) => {
+    const roomId = el.dataset.room || TP_UI.chatRoom || '#global-tim'
+    tpConfirm('Bersihkan seluruh riwayat chat di saluran ini?', `Seluruh pesan di saluran <strong>${esc(roomId)}</strong> akan dihapus permanen. Lanjutkan?`, 'Ya, bersihkan semua', () => {
+      TP.workspaceChats = (TP.workspaceChats || []).filter((m) => String(m.room_id || '#global-tim') !== roomId)
+      TP_UI.chatEditId = ''
+      tpLog(tpActorTag(), 'BERSIHKAN CHAT', `Membersihkan seluruh riwayat chat di ${roomId}.`)
+      tpSave(); tpRefresh(); toast('Seluruh pesan di saluran berhasil dibersihkan.')
+      if (window.SBDB && typeof window.SBDB.clearWorkspaceChats === 'function') {
+        window.SBDB.clearWorkspaceChats(roomId).catch(() => {})
+      }
+    }, 'bad')
+  },
+  'visit-new': (el) => tpOpenVisitModal(null, el.dataset.day || ''),
+  'visit-edit': (el) => tpOpenVisitModal(el.dataset.id),
+  'visit-toggle': (el) => tpToggleVisitStatus(el.dataset.id),
+  'visit-del': (el) => tpDeleteVisitSchedule(el.dataset.id),
+  'front-img-reset': (el) => {
+    const k = el.dataset.key
+    if (!k || !tpIsSuperAdmin()) return
+    const defVal = k === 'heroThumb' ? 'hero-team-transparent.png' : 'images/16420.jpg'
+    const inp = document.getElementById(k === 'heroThumb' ? 'fc-hero-thumb' : 'fc-about-thumb')
+    if (inp) inp.value = defVal
+    tpPersistFrontConfigPatch({ [k]: defVal }, 'Thumbnail dikembalikan ke gambar bawaan.')
+  },
+  'mq-add': () => tpOpenMarqueeModal(null),
+  'mq-edit': (el) => tpOpenMarqueeModal(el.dataset.id),
+  'mq-toggle': (el) => tpToggleMarqueeItem(el.dataset.id),
+  'mq-del': (el) => tpDeleteMarqueeItem(el.dataset.id),
+  'mq-reset': () => tpResetMarqueeItems(),
+  'validasi-del': (el) => {
+    const id = el.dataset.id
+    if (!id) return
+    const item = (TP.documentValidations || []).find((v) => v && v.id === id)
+    if (!item) return
+    tpConfirm('Hapus TTD pada arsip dokumen ini?', `Tanda tangan digital &amp; QR verifikasi untuk <strong>${esc(item.document_title || item.doc_title || 'Dokumen')}</strong> akan dihapus permanen.`, 'Ya, hapus TTD', () => {
+      TP.documentValidations = (TP.documentValidations || []).filter((v) => v.id !== id)
+      ;(TP.uploads || []).forEach((u) => {
+        if (u && (u.validation_id === id || (item.verification_hash && u.verification_hash === item.verification_hash))) {
+          u.has_signature = false
+          u.validation_id = ''
+          u.verification_hash = ''
+          u.signature_hash = ''
+          u.signature_signer = ''
+          u.signature_role = ''
+          u.signature_data_url = ''
+          u.signature_qr_payload = ''
+        }
+      })
+      tpLog(tpActorTag(), 'HAPUS TTD', `Menghapus validasi TTD untuk "${item.document_title || item.doc_title || id}".`)
+      tpSave(); tpRefresh(); toast('Tanda tangan digital & QR verifikasi dihapus.')
+      if (window.SBDB && typeof window.SBDB.deleteDocumentValidation === 'function') {
+        window.SBDB.deleteDocumentValidation(id).catch(() => {})
+      }
+    }, 'bad')
   },
   'role-restore': () => tpRestoreSuperAdmin(),
   'val-clear-pad': () => {
@@ -2719,7 +2849,220 @@ function tpRestoreSuperAdmin() {
   try { localStorage.setItem(TP_SESSION_KEY, JSON.stringify(TP_SESS)) } catch {}
   TP_UI.tab = 'ringkasan'
   tpRefresh()
-  toast('Kembali ke akun Direktur Utama (SUPER_ADMIN).')
+  toast('Kembali ke akun Direktur Utama.')
+}
+
+/* ---------- Kalender Visit CRUD Helpers ---------- */
+function tpOpenVisitModal(visitId, defaultDay) {
+  if (!tpCan('visit')) return toast('Jabatan Anda tidak memiliki akses mengubah Kalender Visit.')
+  const list = Array.isArray(TP.visitSchedules) ? TP.visitSchedules : []
+  const v = visitId ? list.find((x) => x.id === visitId) : null
+  const clients = typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS
+  const defDate = (v && (v.visit_date || v.date)) || defaultDay || TP_UI.calDay || tpIso(new Date())
+  const defPicName = (v && v.pic_name) || (TP_SESS && (TP_SESS.full_name || TP_SESS.name)) || ''
+  const defPicEmail = (v && v.pic_email) || tpCurrentEmail()
+  tpOpen(`
+    <h2 id="tp-ov-title">${v ? 'Ubah Jadwal Visit' : 'Tambah Jadwal Visit Lokasi'}</h2>
+    <p class="tp-hint" style="margin-bottom:.85rem">Catat agenda kunjungan lapangan, shooting, dan pengumpulan aset klien agar tersinkron ke Kalender tim.</p>
+    <form class="tp-form" data-tp-form="visit-save" data-id="${esc(v ? v.id : '')}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="vs-date">Tanggal Visit <span class="tp-req">(wajib)</span></label>
+          <input id="vs-date" name="visit_date" type="date" class="tp-input" required value="${esc(String(defDate).slice(0, 10))}"></div>
+        <div class="tp-field"><label for="vs-time">Jam Kunjungan</label>
+          <input id="vs-time" name="visit_time" type="time" class="tp-input" value="${esc((v && v.visit_time) || '10:00')}"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="vs-brand">Klien <span class="tp-req">(wajib)</span></label>
+          <select id="vs-brand" name="brand" class="tp-input" required>
+            ${clients.map((b) => `<option value="${esc(b)}" ${(v ? v.brand === b : (TP_UI.brand === b)) ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+          </select></div>
+        <div class="tp-field"><label for="vs-status">Status Visit</label>
+          <select id="vs-status" name="status" class="tp-input">
+            <option value="TERJADWAL" ${(!v || String(v.status || '').toUpperCase() !== 'SELESAI') ? 'selected' : ''}>Terjadwal</option>
+            <option value="SELESAI" ${(v && String(v.status || '').toUpperCase() === 'SELESAI') ? 'selected' : ''}>Selesai</option>
+          </select></div>
+      </div>
+      <div class="tp-field"><label for="vs-loc">Lokasi Visit / Alamat <span class="tp-req">(wajib)</span></label>
+        <input id="vs-loc" name="location" class="tp-input" required value="${esc((v && v.location) || '')}" placeholder="Contoh: Studio Cabang Bandung / Store Utama"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
+        <div class="tp-field"><label for="vs-pic">Nama PIC Visit</label>
+          <input id="vs-pic" name="pic_name" class="tp-input" value="${esc(defPicName)}" placeholder="Nama PIC yang bertugas"></div>
+        <div class="tp-field"><label for="vs-email">Email PIC</label>
+          <input id="vs-email" name="pic_email" type="email" class="tp-input" value="${esc(defPicEmail)}" placeholder="pic@mudagroup.id"></div>
+      </div>
+      <div class="tp-field"><label for="vs-purpose">Tujuan Visit / Agenda Pengambilan Konten <span class="tp-req">(wajib)</span></label>
+        <input id="vs-purpose" name="purpose" class="tp-input" required value="${esc((v && v.purpose) || '')}" placeholder="Contoh: Shooting Reels batch 2 &amp; foto produk baru"></div>
+      <div class="tp-field"><label for="vs-notes">Catatan Tambahan / Kebutuhan Aset</label>
+        <textarea id="vs-notes" name="notes" class="tp-input" rows="2" placeholder="Peralatan kamera, talent, atau properti yang perlu dibawa">${esc((v && v.notes) || '')}</textarea></div>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Jadwal Visit</button>
+      </div>
+    </form>`)
+}
+
+async function tpSaveVisitSchedule(form) {
+  if (!tpCan('visit')) return toast('Akses ditolak.')
+  const id = String(form.dataset.id || '').trim()
+  const visit_date = String(form.elements.visit_date.value || '').slice(0, 10)
+  const visit_time = String(form.elements.visit_time.value || '').trim()
+  const brand = String(form.elements.brand.value || '').trim()
+  const status = String(form.elements.status.value || 'TERJADWAL').toUpperCase() === 'SELESAI' ? 'SELESAI' : 'TERJADWAL'
+  const location = String(form.elements.location.value || '').trim()
+  const pic_name = String(form.elements.pic_name.value || '').trim() || tpJobLabel()
+  const pic_email = String(form.elements.pic_email.value || '').trim().toLowerCase() || tpCurrentEmail()
+  const purpose = String(form.elements.purpose.value || '').trim()
+  const notes = String(form.elements.notes.value || '').trim()
+  if (!visit_date || !location || !purpose) return toast('Tanggal, lokasi, dan tujuan visit wajib diisi.')
+  const client_id = brand ? brand.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : ''
+  TP.visitSchedules = Array.isArray(TP.visitSchedules) ? TP.visitSchedules : []
+  let rec
+  if (id) {
+    rec = TP.visitSchedules.find((x) => x.id === id)
+    if (rec) Object.assign(rec, { visit_date, visit_time, brand, client_id, location, pic_name, pic_email, purpose, notes, status, updated_at: new Date().toISOString() })
+  }
+  if (!rec) {
+    rec = {
+      id: id || ('visit-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6)),
+      visit_date,
+      visit_time,
+      brand,
+      client_id,
+      location,
+      pic_name,
+      pic_email,
+      purpose,
+      notes,
+      status,
+      created_at: new Date().toISOString(),
+    }
+    TP.visitSchedules.unshift(rec)
+  }
+  if (window.SBDB && typeof window.SBDB.upsertVisitSchedule === 'function') {
+    await window.SBDB.upsertVisitSchedule(rec).catch(() => {})
+  }
+  tpLog(tpActorTag(), 'KALENDER VISIT', `${pic_name} menjadwalkan visit ${brand} di "${location}" pada ${visit_date}.`)
+  tpSave(); tpCloseOverlay(true); tpRefresh(); toast('Jadwal visit berhasil disimpan.')
+}
+
+async function tpToggleVisitStatus(visitId) {
+  if (!tpCan('visit') || !visitId) return
+  const rec = (TP.visitSchedules || []).find((x) => x.id === visitId)
+  if (!rec) return
+  rec.status = String(rec.status || '').toUpperCase() === 'SELESAI' ? 'TERJADWAL' : 'SELESAI'
+  rec.updated_at = new Date().toISOString()
+  if (window.SBDB && typeof window.SBDB.upsertVisitSchedule === 'function') {
+    await window.SBDB.upsertVisitSchedule(rec).catch(() => {})
+  }
+  tpSave(); tpRefresh(); toast(`Status visit diubah menjadi ${rec.status === 'SELESAI' ? 'Selesai' : 'Terjadwal'}.`)
+}
+
+function tpDeleteVisitSchedule(visitId) {
+  if (!tpCan('visit') || !visitId) return
+  const rec = (TP.visitSchedules || []).find((x) => x.id === visitId)
+  tpConfirm('Hapus jadwal visit ini?', `Kunjungan ke <strong>${esc((rec && rec.location) || 'lokasi ini')}</strong> akan dihapus dari Kalender Visit.`, 'Ya, hapus', () => {
+    TP.visitSchedules = (TP.visitSchedules || []).filter((x) => x.id !== visitId)
+    tpLog(tpActorTag(), 'HAPUS VISIT', `Menghapus jadwal visit ${(rec && rec.location) || visitId}.`)
+    tpSave(); tpRefresh(); toast('Jadwal visit dihapus.')
+    if (window.SBDB && typeof window.SBDB.deleteVisitSchedule === 'function') {
+      window.SBDB.deleteVisitSchedule(visitId).catch(() => {})
+    }
+  }, 'bad')
+}
+
+/* ---------- CMS Front Config & Marquee Logo Klien ---------- */
+function tpPersistFrontConfigPatch(patch, okMsg) {
+  const cur = typeof mgFrontConfig === 'function' ? mgFrontConfig() : {}
+  const payload = { ...cur, ...patch }
+  const hdrs = Object.assign({ 'Content-Type': 'application/json' }, window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {})
+  return fetch('/api/front-config', { method: 'POST', headers: hdrs, body: JSON.stringify(payload) })
+    .then((r) => r.json().catch(() => ({})))
+    .then((d) => {
+      if (typeof mgSaveFrontConfig === 'function') mgSaveFrontConfig(d.config || payload)
+      if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+      tpSave(); tpRefresh()
+      if (okMsg) toast(okMsg)
+    })
+    .catch(() => {
+      if (typeof mgSaveFrontConfig === 'function') mgSaveFrontConfig(payload)
+      if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
+      tpRefresh()
+      if (okMsg) toast(okMsg)
+    })
+}
+
+function tpOpenMarqueeModal(mqId) {
+  if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama yang dapat mengubah logo klien berjalan.')
+  const list = typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : []
+  const item = mqId ? list.find((m) => m.id === mqId) : null
+  tpOpen(`
+    <h2 id="tp-ov-title">${item ? 'Ubah Logo Klien Berjalan' : 'Tambah Logo Klien Berjalan'}</h2>
+    <p class="tp-hint" style="margin-bottom:.85rem">Logo aktif tampil di animasi seamless marquee pada halaman depan Beranda.</p>
+    <form class="tp-form" data-tp-form="mq-save" data-id="${esc(item ? item.id : '')}">
+      <div class="tp-field"><label for="mq-name">Nama Klien / Brand <span class="tp-req">(wajib)</span></label>
+        <input id="mq-name" name="name" class="tp-input" required value="${esc(item ? item.name : '')}" placeholder="Contoh: Alto / Brand Baru"></div>
+      <div class="tp-field"><label for="mq-logo">URL Logo / Path Gambar <span class="tp-req">(wajib)</span></label>
+        <input id="mq-logo" name="logo" class="tp-input" required value="${esc(item ? (item.logo || '') : '')}" placeholder="logos/logo.png atau https://...">
+        <div style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem;flex-wrap:wrap">
+          <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 15)} Unggah Logo PNG/SVG
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-tp-mq-file style="display:none">
+          </label>
+          <span id="mq-logo-status" class="tp-hint"></span>
+        </div>
+      </div>
+      <label class="tp-check"><input type="checkbox" name="active" ${(!item || item.active !== false) ? 'checked' : ''}><span>Tampilkan logo pada animasi halaman depan</span></label>
+      <div class="tp-form-actions">
+        <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
+        <button type="submit" class="tp-btn tp-btn--primary">${ic('Check', 18)} Simpan Logo Klien</button>
+      </div>
+    </form>`)
+}
+
+function tpSaveMarqueeItem(form) {
+  if (!tpIsSuperAdmin()) return toast('Akses ditolak.')
+  const id = String(form.dataset.id || '').trim()
+  const name = String(form.elements.name.value || '').trim()
+  const logo = String(form.elements.logo.value || '').trim()
+  const active = !!form.elements.active.checked
+  if (!name || !logo) return toast('Nama klien dan URL logo wajib diisi.')
+  const list = (typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : []).map((x) => ({ ...x }))
+  if (id) {
+    const it = list.find((m) => m.id === id)
+    if (it) Object.assign(it, { name, logo, active })
+  } else {
+    list.push({ id: 'mq-' + Date.now().toString(36), name, logo, active })
+  }
+  tpCloseOverlay(true)
+  tpPersistFrontConfigPatch({ marqueeClients: list }, `Logo klien "${name}" disimpan ke halaman depan.`)
+}
+
+function tpToggleMarqueeItem(mqId) {
+  if (!tpIsSuperAdmin() || !mqId) return
+  const list = (typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : []).map((x) => ({ ...x }))
+  const it = list.find((m) => m.id === mqId)
+  if (!it) return
+  it.active = it.active === false
+  tpPersistFrontConfigPatch({ marqueeClients: list }, `Logo "${it.name}" ${it.active ? 'ditampilkan' : 'disembunyikan'}.`)
+}
+
+function tpDeleteMarqueeItem(mqId) {
+  if (!tpIsSuperAdmin() || !mqId) return
+  const list = typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : []
+  const it = list.find((m) => m.id === mqId)
+  tpConfirm('Hapus logo klien dari marquee?', `Logo <strong>${esc((it && it.name) || 'klien ini')}</strong> akan dihapus dari animasi halaman depan.`, 'Ya, hapus', () => {
+    const next = list.filter((m) => m.id !== mqId)
+    tpPersistFrontConfigPatch({ marqueeClients: next }, 'Logo klien dihapus dari marquee.')
+  }, 'bad')
+}
+
+function tpResetMarqueeItems() {
+  if (!tpIsSuperAdmin()) return
+  tpConfirm('Kembalikan daftar logo klien bawaan?', 'Daftar logo marquee akan dikembalikan ke daftar klien awal Muda Group.', 'Ya, reset bawaan', () => {
+    const defList = (typeof MG_FRONT_DEFAULT !== 'undefined' && Array.isArray(MG_FRONT_DEFAULT.marqueeClients))
+      ? MG_FRONT_DEFAULT.marqueeClients.map((x) => ({ ...x }))
+      : []
+    tpPersistFrontConfigPatch({ marqueeClients: defList }, 'Logo klien marquee dikembalikan ke bawaan.')
+  }, 'warn')
 }
 
 function tpOpenPortfolioModal(portId) {
@@ -2850,50 +3193,53 @@ async function tpDeleteSubsidiary(subId) {
 }
 
 function tpOpenAdminUserModal(emailId) {
-  if (!tpIsSuperAdmin()) return toast('Hanya Direktur (SUPER_ADMIN) yang dapat mengelola akun & RBAC.')
+  if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama yang dapat mengelola akun & akses tim.')
   TP.appUsers = Array.isArray(TP.appUsers) ? TP.appUsers : (typeof tpDefaultAppUsers === 'function' ? tpDefaultAppUsers() : [])
   const u = emailId ? TP.appUsers.find((x) => x.email.toLowerCase() === String(emailId).toLowerCase()) : null
   const roleJobs = (typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : []).map((j) => `<option value="${esc(j.id)}" ${(u && u.portal_role_id === j.id) ? 'selected' : ''}>${esc(j.label)}</option>`).join('')
-  const subMenuChoices = ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'chat', 'validasi', 'uploads', 'pengaturan']
+  const subMenuChoices = ['ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'visit', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'chat', 'validasi', 'uploads', 'pengaturan']
   const curSubs = (u && Array.isArray(u.allowed_submenus)) ? u.allowed_submenus : []
   const roleUpper = u ? String(u.role || '').toUpperCase() : ''
+  const posInputVal = (u && window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function')
+    ? window.PortalSchema.positionLabelOf(u)
+    : (u ? (u.position_title || '') : '')
   tpOpen(`
     <h2 id="tp-ov-title">${u ? 'Ubah Akses User' : 'Tambah Whitelist User'}</h2>
-    <p class="tp-hint" style="margin-bottom:.8rem">Daftarkan email karyawan atau klien ke tabel <code>app_users</code> dan atur peran serta sub-menu opsional.</p>
+    <p class="tp-hint" style="margin-bottom:.8rem">Daftarkan email karyawan atau klien ke sistem portal dan atur posisi serta sub-menu opsional.</p>
     <form class="tp-form" data-tp-form="admin-user" data-orig-email="${esc(u ? u.email : '')}">
-      <div class="tp-field"><label for="au-email">Email Login Supabase <span class="tp-req">(wajib)</span></label>
+      <div class="tp-field"><label for="au-email">Email Login Portal <span class="tp-req">(wajib)</span></label>
         <input id="au-email" name="email" type="email" required value="${esc(u ? u.email : '')}" placeholder="nama@perusahaan.id"></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
         <div class="tp-field"><label for="au-name">Nama Lengkap <span class="tp-req">(wajib)</span></label>
           <input id="au-name" name="name" required value="${esc(u ? u.name : '')}" placeholder="Nama karyawan / PIC"></div>
         <div class="tp-field"><label for="au-wa">Nomor WhatsApp</label>
           <input id="au-wa" name="wa_number" value="${esc(u ? (u.wa_number || '') : '')}" placeholder="62812..."></div>
-        <div class="tp-field"><label for="au-role">Peran RBAC</label>
+        <div class="tp-field"><label for="au-role">Posisi Utama</label>
           <select id="au-role" name="role">
-            <option value="PIC" ${(!u || roleUpper === 'PIC') ? 'selected' : ''}>PIC (Karyawan)</option>
-            <option value="SEKRETARIS" ${(roleUpper === 'SEKRETARIS') ? 'selected' : ''}>SEKRETARIS (Keuangan &amp; Surat)</option>
-            <option value="MANAJER_OPERASIONAL" ${(roleUpper === 'MANAJER_OPERASIONAL') ? 'selected' : ''}>MANAJER_OPERASIONAL</option>
-            <option value="CONTENT_CREATOR" ${(roleUpper === 'CONTENT_CREATOR') ? 'selected' : ''}>CONTENT_CREATOR</option>
-            <option value="GRAPHIC_DESIGN" ${(roleUpper === 'GRAPHIC_DESIGN') ? 'selected' : ''}>GRAPHIC_DESIGN</option>
-            <option value="LIVE" ${(roleUpper === 'LIVE') ? 'selected' : ''}>LIVE</option>
-            <option value="KOL" ${(roleUpper === 'KOL') ? 'selected' : ''}>KOL</option>
-            <option value="ADMIN_HANDLING" ${(roleUpper === 'ADMIN_HANDLING') ? 'selected' : ''}>ADMIN_HANDLING</option>
-            <option value="MARCOM" ${(roleUpper === 'MARCOM') ? 'selected' : ''}>MARCOM</option>
-            <option value="Client" ${(u && String(u.role) === 'Client') ? 'selected' : ''}>Client (Pemilik Klien)</option>
-            <option value="SUPER_ADMIN" ${(roleUpper === 'SUPER_ADMIN') ? 'selected' : ''}>SUPER_ADMIN (Direktur)</option>
+            <option value="PIC" ${(!u || roleUpper === 'PIC') ? 'selected' : ''}>Tim PIC (Umum)</option>
+            <option value="SEKRETARIS" ${(roleUpper === 'SEKRETARIS') ? 'selected' : ''}>Sekretaris (Keuangan &amp; Surat)</option>
+            <option value="MANAJER_OPERASIONAL" ${(roleUpper === 'MANAJER_OPERASIONAL') ? 'selected' : ''}>Manajer Operasional</option>
+            <option value="CONTENT_CREATOR" ${(roleUpper === 'CONTENT_CREATOR') ? 'selected' : ''}>PIC Konten</option>
+            <option value="GRAPHIC_DESIGN" ${(roleUpper === 'GRAPHIC_DESIGN') ? 'selected' : ''}>Graphic Desain</option>
+            <option value="LIVE" ${(roleUpper === 'LIVE') ? 'selected' : ''}>PIC Live</option>
+            <option value="KOL" ${(roleUpper === 'KOL') ? 'selected' : ''}>PIC KOL</option>
+            <option value="ADMIN_HANDLING" ${(roleUpper === 'ADMIN_HANDLING') ? 'selected' : ''}>Admin Handling</option>
+            <option value="MARCOM" ${(roleUpper === 'MARCOM') ? 'selected' : ''}>Marketing Communication</option>
+            <option value="Client" ${(u && String(u.role) === 'Client') ? 'selected' : ''}>Klien (Pemilik Klien)</option>
+            <option value="SUPER_ADMIN" ${(roleUpper === 'SUPER_ADMIN') ? 'selected' : ''}>Direktur Utama</option>
           </select></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem">
-        <div class="tp-field"><label for="au-portal-role">Jabatan Portal (jika PIC)</label>
+        <div class="tp-field"><label for="au-portal-role">Jabatan Portal (jika Tim PIC)</label>
           <select id="au-portal-role" name="portal_role_id"><option value="klien">Klien (Pemilik Klien)</option>${roleJobs}</select></div>
-        <div class="tp-field"><label for="au-brand">Klien (jika Client)</label>
+        <div class="tp-field"><label for="au-brand">Klien (jika Akun Klien)</label>
           <select id="au-brand" name="brand"><option value="">Tidak terikat klien</option>${(typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS).map((b) => `<option value="${esc(b)}" ${(u && u.brand === b) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
       </div>
       <div class="tp-field"><label for="au-pos">Keterangan Posisi</label>
-        <input id="au-pos" name="position_title" value="${esc(u ? (u.position_title || '') : '')}" placeholder="Contoh: Content Creator / Pemilik Klien"></div>
+        <input id="au-pos" name="position_title" value="${esc(posInputVal)}" placeholder="Contoh: Graphic Desain / Pemilik Klien"></div>
       <div class="tp-field"><label>Sub-menu Opsional yang Diizinkan (kosongkan = bawaan jabatan)</label>
-        <div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.3rem">
-          ${subMenuChoices.map((sm) => `<label style="display:inline-flex;align-items:center;gap:.3rem;font-size:.85rem;padding:.25rem .5rem;border:1px solid var(--border);border-radius:8px"><input type="checkbox" name="allowed_submenus" value="${esc(sm)}" ${curSubs.includes(sm) ? 'checked' : ''}> ${esc((typeof TP_TITLES !== 'undefined' && TP_TITLES[sm]) || sm)}</label>`).join('')}
+        <div class="tp-submenu-grid">
+          ${subMenuChoices.map((sm) => `<label class="tp-submenu-opt"><input type="checkbox" class="tp-submenu-chk" name="allowed_submenus" value="${esc(sm)}" ${curSubs.includes(sm) ? 'checked' : ''}><span>${esc((typeof TP_TITLES !== 'undefined' && TP_TITLES[sm]) || sm)}</span></label>`).join('')}
         </div>
       </div>
       <label class="tp-check"><input type="checkbox" name="active" ${(!u || u.active !== false) ? 'checked' : ''}><span>Akun aktif dan diizinkan masuk portal</span></label>
@@ -2917,7 +3263,8 @@ function tpSaveAdminUser(form) {
   const brand = role === 'Client' ? (String(form.elements.brand.value || '').trim() || '') : null
   if (role === 'Client' && !brand) return toast('Pilih nama klien untuk akun Client.')
   const client_id = brand ? String(brand).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : ''
-  const position_title = String(form.elements.position_title.value || '').trim() || (role === 'Client' ? 'Klien (Brand Owner)' : role)
+  const position_title = String(form.elements.position_title.value || '').trim()
+    || (window.PortalSchema && typeof window.PortalSchema.positionLabelFromRole === 'function' ? window.PortalSchema.positionLabelFromRole(role) : role)
   const restrictedMenus = (window.PortalSchema && window.PortalSchema.RESTRICTED_DIRECTOR_ONLY_MENUS) || ['pph', 'karyawan', 'surat', 'template', 'admin', 'bayar', 'dataklien']
   const allowFinance = role === 'SUPER_ADMIN' || role === 'SEKRETARIS'
   const allowed_submenus = [...form.querySelectorAll('input[name="allowed_submenus"]:checked')]
@@ -3093,6 +3440,9 @@ document.addEventListener('change', (e) => {
     if (k === 'brand') TP_UI.brand = t.value
     if (k === 'calPic') TP_UI.calPic = t.value
     if (k === 'calType') TP_UI.calType = t.value
+    if (k === 'visitStatus') TP_UI.visitStatus = t.value
+    if (k === 'visitBrand') TP_UI.visitBrand = t.value
+    if (k === 'visitMonth') TP_UI.visitMonth = t.value
     if (k === 'platform') TP_UI.platform = t.value
     if (k === 'product') { TP_UI.product = t.value; TP_UI.kolSlide = 0 }
     if (k === 'dType') TP_UI.dType = t.value
@@ -3227,11 +3577,61 @@ document.addEventListener('change', (e) => {
         toast((err && err.message) || 'Gagal membaca file Excel/CSV KOL.')
       }
     })()
+  } else if (t.matches('[data-tp-front-img]')) {
+    const key = t.dataset.tpFrontImg
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file || !key || typeof tpUploadFileToServer !== 'function') return
+    const st = document.getElementById(`fc-${key}-status`)
+    if (st) st.textContent = `Mengunggah "${file.name}"...`
+    tpUploadFileToServer(file).then((up) => {
+      if (!up.ok) {
+        if (st) st.textContent = up.error || 'Gagal mengunggah gambar.'
+        return toast(up.error || 'Gagal mengunggah gambar.')
+      }
+      const inp = document.getElementById(key === 'heroThumb' ? 'fc-hero-thumb' : 'fc-about-thumb')
+      if (inp) inp.value = up.url
+      if (st) st.textContent = `Gambar "${up.fileName}" siap disimpan.`
+      toast(`Thumbnail "${up.fileName}" siap. Klik Simpan Konfigurasi Halaman Depan.`)
+    })
+  } else if (t.matches('[data-tp-mq-file]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file || typeof tpUploadFileToServer !== 'function') return
+    const st = document.getElementById('mq-logo-status')
+    if (st) st.textContent = `Mengunggah logo "${file.name}"...`
+    tpUploadFileToServer(file).then((up) => {
+      if (!up.ok) {
+        if (st) st.textContent = up.error || 'Gagal mengunggah logo.'
+        return toast(up.error || 'Gagal mengunggah logo klien.')
+      }
+      const inp = document.getElementById('mq-logo')
+      if (inp) inp.value = up.url
+      if (st) st.textContent = `Logo "${up.fileName}" siap disimpan.`
+    })
   }
 })
 document.addEventListener('input', (e) => {
   const t = e.target
-  if (!(t instanceof HTMLElement) || !t.matches('[data-gs-bind]')) return
+  if (!(t instanceof HTMLElement)) return
+  if (t.id === 'tp-chat-input') {
+    const menu = document.getElementById('tp-chat-tag-menu')
+    if (!menu) return
+    const val = String(t.value || '')
+    const m = val.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/)
+    if (m) {
+      const q = m[1].toLowerCase()
+      menu.hidden = false
+      menu.querySelectorAll('.tp-chat-tag-item').forEach((btn) => {
+        const hay = ((btn.dataset.name || '') + ' ' + (btn.dataset.pos || '')).toLowerCase()
+        btn.hidden = Boolean(q && !hay.includes(q))
+      })
+    } else if (!menu.hidden && !val.includes('@')) {
+      menu.hidden = true
+    }
+    return
+  }
+  if (!t.matches('[data-gs-bind]')) return
   const b = t.dataset.gsBind
   if (b === 'exp-newTitle' && TP_UI.gsExp) TP_UI.gsExp.newTitle = t.value
   else if (b === 'exp-input' && TP_UI.gsExp) TP_UI.gsExp.spreadsheetInput = t.value
@@ -3305,31 +3705,27 @@ document.addEventListener('submit', (e) => {
     tpLog(tpActorTag(), 'PROFIL AKUN', `${fullName} memperbarui profil${employeeId ? ' · NIK ' + employeeId : ''}.`)
     tpSave(); tpRefresh(); toast('Profil akun berhasil diperbarui.')
   } else if (k === 'front-config') {
-    if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama (SUPER_ADMIN) yang dapat mengubah Halaman Depan.')
+    if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama yang dapat mengubah Halaman Depan.')
+    const curFront = typeof mgFrontConfig === 'function' ? mgFrontConfig() : {}
     const payload = {
+      ...curFront,
       heroKicker: String(f.elements.heroKicker.value || '').trim(),
       heroHeadline: String(f.elements.heroHeadline.value || '').trim(),
       heroSubtitle: String(f.elements.heroSubtitle.value || '').trim(),
       ctaPrimary: String(f.elements.ctaPrimary.value || '').trim(),
       ctaSecondary: String(f.elements.ctaSecondary.value || '').trim(),
+      heroThumb: String((f.elements.heroThumb && f.elements.heroThumb.value) || curFront.heroThumb || 'hero-team-transparent.png').trim(),
+      aboutThumb: String((f.elements.aboutThumb && f.elements.aboutThumb.value) || curFront.aboutThumb || 'images/16420.jpg').trim(),
       aboutTitle: String(f.elements.aboutTitle.value || '').trim(),
       aboutSubtitle: String(f.elements.aboutSubtitle.value || '').trim(),
       visi: String(f.elements.visi.value || '').trim(),
     }
-    const hdrs = Object.assign({ 'Content-Type': 'application/json' }, window.SBDB && typeof window.SBDB.buildAuthHeaders === 'function' ? window.SBDB.buildAuthHeaders() : {})
-    fetch('/api/front-config', { method: 'POST', headers: hdrs, body: JSON.stringify(payload) })
-      .then((r) => r.json().catch(() => ({})))
-      .then((d) => {
-        if (typeof mgSaveFrontConfig === 'function') mgSaveFrontConfig(d.config || payload)
-        if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
-        tpLog('PIC', 'CMS BERANDA', 'Direktur memperbarui teks Halaman Depan.')
-        tpSave(); tpRefresh(); toast('Konfigurasi Halaman Depan tersimpan.')
-      })
-      .catch(() => {
-        if (typeof mgSaveFrontConfig === 'function') mgSaveFrontConfig(payload)
-        if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData()
-        tpRefresh(); toast('Tersimpan secara lokal.')
-      })
+    tpPersistFrontConfigPatch(payload, 'Konfigurasi Halaman Depan (termasuk thumbnail & logo) tersimpan.')
+    tpLog('PIC', 'CMS BERANDA', 'Direktur memperbarui teks & thumbnail Halaman Depan.')
+  } else if (k === 'mq-save') {
+    tpSaveMarqueeItem(f)
+  } else if (k === 'visit-save') {
+    tpSaveVisitSchedule(f)
   } else if (k === 'sub-save') {
     if (!tpIsSuperAdmin()) return toast('Akses ditolak.')
     const subId = String(f.dataset.id || '').trim()
@@ -3533,13 +3929,25 @@ document.addEventListener('submit', (e) => {
     const roomId = String(f.dataset.room || TP_UI.chatRoom || '#global-tim')
     const message = String((f.elements.message && f.elements.message.value) || '').trim()
     if (!message || !TP_SESS) return
+    const candidates = window.PortalSchema && typeof window.PortalSchema.buildChatMentionCandidates === 'function'
+      ? window.PortalSchema.buildChatMentionCandidates(TP.appUsers || [], (typeof EXT !== 'undefined' && EXT.employees) || [], typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : [])
+      : []
+    const mentions = window.PortalSchema && typeof window.PortalSchema.extractChatMentions === 'function'
+      ? window.PortalSchema.extractChatMentions(message, candidates)
+      : []
+    const myEmail = tpCurrentEmail()
+    const myRec = (TP.appUsers || []).find((u) => u && String(u.email || '').toLowerCase() === myEmail)
+    const senderPos = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+      ? window.PortalSchema.positionLabelOf(myRec || TP_SESS, TP_SESS.rbacRole || TP_SESS.id)
+      : tpJobLabel()
     const payload = {
       id: 'chat-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
       room_id: roomId,
-      sender_email: tpCurrentEmail(),
+      sender_email: myEmail,
       sender_name: TP_SESS.full_name || TP_SESS.name || tpJobLabel(),
-      sender_role: tpIsSuperAdmin() ? 'SUPER_ADMIN' : (tpIsKlien() ? 'Client' : (TP_SESS.rbacRole || TP_SESS.id || 'PIC')),
+      sender_role: senderPos,
       sender_avatar: TP_SESS.avatar_url || '',
+      mentions,
       message,
       created_at: new Date().toISOString(),
     }
@@ -3550,6 +3958,8 @@ document.addEventListener('submit', (e) => {
       window.SBDB.sendWorkspaceChat(payload).catch(() => {})
     }
     f.elements.message.value = ''
+    const tagMenu = document.getElementById('tp-chat-tag-menu')
+    if (tagMenu) tagMenu.hidden = true
     tpSave(); tpRefresh()
     requestAnimationFrame(() => {
       const stream = document.getElementById('tp-chat-stream')
@@ -3557,6 +3967,27 @@ document.addEventListener('submit', (e) => {
       const inp = document.getElementById('tp-chat-input')
       if (inp) inp.focus({ preventScroll: true })
     })
+  } else if (k === 'chat-edit-save') {
+    const id = String(f.dataset.id || '').trim()
+    const nextMsg = String((f.elements.message && f.elements.message.value) || '').trim()
+    if (!id || !nextMsg) return
+    const item = (TP.workspaceChats || []).find((m) => m.id === id)
+    if (!item) return
+    const candidates = window.PortalSchema && typeof window.PortalSchema.buildChatMentionCandidates === 'function'
+      ? window.PortalSchema.buildChatMentionCandidates(TP.appUsers || [], (typeof EXT !== 'undefined' && EXT.employees) || [], typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : [])
+      : []
+    const mentions = window.PortalSchema && typeof window.PortalSchema.extractChatMentions === 'function'
+      ? window.PortalSchema.extractChatMentions(nextMsg, candidates)
+      : []
+    item.message = nextMsg
+    item.mentions = mentions
+    item.is_edited = true
+    item.edited_at = new Date().toISOString()
+    TP_UI.chatEditId = ''
+    if (window.SBDB && typeof window.SBDB.updateWorkspaceChat === 'function') {
+      window.SBDB.updateWorkspaceChat(id, { message: nextMsg, mentions, is_edited: true, edited_at: item.edited_at }).catch(() => {})
+    }
+    tpSave(); tpRefresh(); toast('Pesan chat diperbarui.')
   } else if (k === 'validasi-sign') {
     if (!TP_SESS) return
     const documentTitle = String((f.elements.document_title && f.elements.document_title.value) || '').trim()
@@ -3578,27 +4009,45 @@ document.addEventListener('submit', (e) => {
           hash = Array.from(new Uint8Array(buf)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
         }
       } catch {}
+      const myPos = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+        ? window.PortalSchema.positionLabelOf(TP_SESS, TP_SESS.position_title || tpJobLabel())
+        : (TP_SESS.position_title || tpJobLabel())
+      const signerName = TP_SESS.full_name || TP_SESS.name || tpJobLabel()
+      const stamp = window.PortalSchema && typeof window.PortalSchema.buildDocumentSignatureStamp === 'function'
+        ? window.PortalSchema.buildDocumentSignatureStamp({
+            signatureDataUrl: safeSig,
+            signerName,
+            signerRole: myPos,
+            docTitle: documentTitle,
+            docType: documentRef || 'Dokumen Validasi',
+            existingHash: hash,
+          })
+        : null
       const rec = {
         id: 'val-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
         document_title: documentTitle,
         document_ref: documentRef || ('DOC/' + new Date().toISOString().slice(0, 10).replace(/-/g, '')),
         signer_email: tpCurrentEmail(),
-        signer_name: TP_SESS.full_name || TP_SESS.name || tpJobLabel(),
-        signer_role: TP_SESS.position_title || tpJobLabel(),
+        signer_name: signerName,
+        signer_role: myPos,
         signature_data_url: safeSig,
-        verification_hash: hash,
+        verification_hash: (stamp && stamp.verification_hash) || hash,
+        qr_payload: (stamp && stamp.signature_qr_payload) || '',
         status,
         note,
         validated_at: new Date().toISOString(),
       }
       TP.documentValidations = TP.documentValidations || []
       TP.documentValidations.unshift(rec)
-      try { localStorage.setItem('muda_saved_sig_' + (tpCurrentEmail() || TP_SESS.id), safeSig) } catch {}
+      try {
+        if (tpCurrentEmail()) localStorage.setItem('muda_saved_sig_' + tpCurrentEmail(), safeSig)
+        if (TP_SESS.id) localStorage.setItem('muda_saved_sig_' + TP_SESS.id, safeSig)
+      } catch {}
       if (window.SBDB && typeof window.SBDB.saveDocumentValidation === 'function') {
         await window.SBDB.saveDocumentValidation(rec).catch(() => {})
       }
       tpLog('PIC', 'VALIDASI TTD', `${rec.signer_name} memvalidasi "${rec.document_title}" (${rec.verification_hash}).`)
-      tpSave(); tpRefresh(); toast(`Dokumen "${rec.document_title}" tervalidasi (${rec.verification_hash}).`)
+      tpSave(); tpRefresh(); toast(`Dokumen "${rec.document_title}" tervalidasi QR (${rec.verification_hash}).`)
     }
     saveStamp()
   }

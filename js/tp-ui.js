@@ -195,10 +195,10 @@ function tpShell() {
     return items ? `<p class="tp-nav-h">${esc(g)}</p>${items}` : ''
   }).join('') + `<p class="tp-nav-h">Integrasi</p><a class="tp-tab tp-nav-item tp-nav-ext" href="${esc(metaBizUrl)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 18)}<span>Meta Business</span></a>`
   const h = TP_HIST[TP_SESS.id] || { undo: [], redo: [] }
-  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), chat: tpPanelChat, validasi: tpPanelValidasi, riwayat: tpPanelLog, admin: tpPanelAdmin, pengaturan: tpPanelPengaturan }
+  const panels = { ...(typeof TP_EXT_PANELS !== 'undefined' ? TP_EXT_PANELS : {}), ringkasan: tpPanelHome, materi: tpPanelMateri, uploads: typeof tpPanelUploads === 'function' ? tpPanelUploads : () => tpEmpty('Memuat galeri unggahan...'), konten: tpPanelKonten, video: tpPanelVideo, live: tpPanelLive, kol: tpPanelKol, kalender: tpPanelKalender, visit: tpPanelVisit, aset: tpPanelAset, template: tpPanelTemplate, risiko: tpPanelRisk, performa: () => tpPanelAnalysis('performa'), livetalent: () => tpPanelAnalysis('live'), portofolio: () => tpPanelAnalysis('portofolio'), chat: tpPanelChat, validasi: tpPanelValidasi, riwayat: tpPanelLog, admin: tpPanelAdmin, pengaturan: tpPanelPengaturan }
   const menuAllowed = !window.PortalSchema || typeof window.PortalSchema.canRoleAccessMenu !== 'function' || window.PortalSchema.canRoleAccessMenu(TP_SESS, TP_UI.tab)
   const activePanelFn = menuAllowed ? (panels[TP_UI.tab] || (() => tpPanelCustomSub(TP_UI.tab))) : (panels[ids[0]] || tpPanelPengaturan)
-  const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'template', 'admin', 'chat', 'validasi', 'infoclient', 'dataklien', 'pantau', 'bayar', 'pph', 'surat', 'karyawan']
+  const noFilterTabs = ['pengaturan', 'performa', 'livetalent', 'kalender', 'visit', 'template', 'admin', 'chat', 'validasi', 'infoclient', 'dataklien', 'pantau', 'bayar', 'pph', 'surat', 'karyawan']
   const curTitle = tpTitleOf(TP_UI.tab)
   if (TP_UI.tab === 'validasi' && typeof window.tpInitSignaturePad === 'function') {
     setTimeout(() => window.tpInitSignaturePad(), 0)
@@ -277,7 +277,7 @@ function tpCalendarTimelineHtml() {
         { dateLabel: 'Tanggal 15', text: 'Mulai upload konten sesuai jadwal yang telah ditentukan.' }
       ]
   return `
-  <section class="tp-cal-timeline" aria-label="Timeline Fix Tiap Bulan">
+  <section class="tp-cal-timeline tp-cal-timeline--bottom" aria-label="Timeline Fix Tiap Bulan">
     <div class="tp-cal-timeline-head">
       <strong>${ic('Calendar', 16)} TIMELINE FIX TIAP BULAN</strong>
     </div>
@@ -452,11 +452,14 @@ function tpCalPostDetailHtml(s) {
     ctype ? `<span class="tp-cal-type-badge">${esc(ctype)}</span>` : '',
     platBadges,
   ].filter(Boolean).join('')
+  const conceptFlow = s.concept_flow || s.concept || ''
+  const mgrRef = s.manager_reference || ''
   const blocks = [
-    s.concept ? `<p><strong>Konsep:</strong> ${esc(s.concept)}</p>` : '',
+    conceptFlow ? `<p><strong>Contoh Konsep / Alur Konten:</strong> ${esc(conceptFlow)}</p>` : '',
+    mgrRef ? `<p><strong>Referensi dari Manajer Operasional:</strong> ${esc(mgrRef)}</p>` : '',
     s.caption ? `<p><strong>Caption:</strong> ${esc(s.caption)}</p>` : '',
     s.hashtags ? `<p class="tp-cal-hashtags">${esc(s.hashtags)}</p>` : '',
-    refUrl ? `<p><a class="tp-cal-ref-link" href="${esc(refUrl)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 13)} Lihat Referensi</a></p>` : '',
+    refUrl ? `<p><a class="tp-cal-ref-link" href="${esc(refUrl)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 13)} URL</a></p>` : '',
     !s.mediaUrl && safeMedia ? `<p><a class="tp-cal-ref-link" href="${esc(safeMedia)}" target="_blank" rel="noopener noreferrer" download>${ic('Download', 13)} Unduh Media / HD</a></p>` : '',
   ].filter(Boolean).join('')
   return `${badges ? `<div class="tp-cal-badges">${badges}</div>` : ''}${blocks ? `<div class="tp-cal-meta-block">${blocks}</div>` : ''}`
@@ -578,7 +581,6 @@ function tpClientCalendarBody(brandName, opts = {}) {
         <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="cal-next" aria-label="Bulan berikutnya">${ic('ChevronRight', 18)}</button>
         <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="cal-today">Hari ini</button>
       </div>
-      ${tpCalendarTimelineHtml()}
       <div class="tp-cal-scroll"><div class="tp-cal" role="grid" aria-label="Kalender content planner klien">
         <div class="tp-cal-row" role="row">${head}</div>
         <div class="tp-cal-grid">${cells}</div>
@@ -649,7 +651,7 @@ function tpPanelKalender() {
   const byPicOnly = picF === 'ALL' ? allMonth : allMonth.filter((x) => x._pic === picF)
   const items = typeF === 'ALL' ? byPicOnly : byPicOnly.filter((x) => x._col === typeF)
   const picCounts = { manajer: 0, direktur: 0, pic_konten: 0, pic_live: 0, talent_video: 0, pic_kol: 0, pic_desain: 0, pic_mc: 0, admin_handling: 0, gcal: 0 }
-  const typeCounts = { liveSessions: 0, postMetrics: 0, scheduledPosts: 0, kolCampaigns: 0, designAssets: 0, gcal: 0 }
+  const typeCounts = { liveSessions: 0, postMetrics: 0, scheduledPosts: 0, kolCampaigns: 0, designAssets: 0, visitSchedules: 0, gcal: 0 }
   allMonth.forEach((x) => { if (picCounts[x._pic] !== undefined) picCounts[x._pic]++ })
   byPicOnly.forEach((x) => { if (typeCounts[x._col] !== undefined) typeCounts[x._col]++ })
   const byDay = {}
@@ -693,6 +695,7 @@ function tpPanelKalender() {
     ['scheduledPosts', `Jadwal (${typeCounts.scheduledPosts})`],
     ['kolCampaigns', `KOL per Produk (${typeCounts.kolCampaigns})`],
     ['designAssets', `Aset Desain (${typeCounts.designAssets})`],
+    ['visitSchedules', `Kalender Visit (${typeCounts.visitSchedules})`],
   ]
   if (gwsOn || typeCounts.gcal > 0) typeOpts.push(['gcal', `Google Calendar (${typeCounts.gcal})`])
   const calFilterCard = (tone, label, value, sub, icon, typeId) => `
@@ -732,6 +735,7 @@ function tpPanelKalender() {
     const isLive = s._col === 'liveSessions'
     const isKonten = s._col === 'postMetrics'
     const isDesain = s._col === 'designAssets'
+    const isVisit = s._col === 'visitSchedules'
     const canManageSched = !subLocked && isSched && tpCan('kalender') && (TP_SESS.id === 'direktur' || TP_SESS.id === 'manajer' || s.owner === TP_SESS.id)
     const canManageReport = !subLocked && (isLive || isKonten) && !s.isLocked && tpCan(TP_EDIT_CAP[s._col])
     const canDrag = canManageSched || canManageReport
@@ -763,6 +767,11 @@ function tpPanelKalender() {
         <span>${ic('Share2', 14)} ${tpNum(s.shares)} share</span>
         ${er != null ? `<span>ER ${tpRate(er)}</span>` : ''}
       </div>`
+    } else if (isVisit) {
+      metricsHtml = `<div class="tp-cal-metrics">
+        ${s.location ? `<span>${ic('MapPin', 14)} ${esc(s.location)}</span>` : ''}
+        ${s.pic_name ? `<span>${ic('Users', 14)} ${esc(s.pic_name)}</span>` : ''}
+      </div>`
     }
     const viewCols = ['postMetrics', 'liveSessions', 'kolCampaigns']
     const actList = []
@@ -771,6 +780,13 @@ function tpPanelKalender() {
       actList.push(tpBtn('gcal-delete', 'Hapus', 'Trash2', `data-id="${esc(s.gcalId)}"`, 'bad'))
       if (s.htmlLink) {
         actList.push(`<a class="tp-ib tp-ib--ghost" href="${esc(s.htmlLink)}" target="_blank" rel="noopener noreferrer">${ic('ExternalLink', 16)}<span>Buka di Google Calendar</span></a>`)
+      }
+    } else if (isVisit) {
+      if (tpNavVisible('visit')) actList.push(tpBtn('tab', 'Buka Kalender Visit', 'MapPin', 'data-id="visit"', 'ghost'))
+      if (tpCan('visit')) {
+        actList.push(tpBtn('visit-toggle', s.visitStatus === 'SELESAI' ? 'Tandai Terjadwal' : 'Tandai Selesai', 'Check', `data-id="${esc(s.id)}"`, s.visitStatus === 'SELESAI' ? 'ghost' : 'ok'))
+        actList.push(tpBtn('visit-edit', 'Ubah', 'Pencil', `data-id="${esc(s.id)}"`, 'edit'))
+        actList.push(tpBtn('visit-del', 'Hapus', 'Trash2', `data-id="${esc(s.id)}"`, 'bad'))
       }
     } else if (canManageSched) {
       actList.push(tpBtn('edit', 'Ubah', 'Pencil', `data-col="scheduledPosts" data-id="${esc(s.id)}"`))
@@ -813,7 +829,9 @@ function tpPanelKalender() {
     const itemTitle = s.title || s.format || 'Jadwal Unggahan'
     const itemMeta = isGcal
       ? [s.location, s.endTime && !s.allDay ? `s.d. ${s.endTime} WIB` : ''].filter(Boolean).join(' · ')
-      : [s.brand, s.platform].filter(Boolean).join(' · ')
+      : isVisit
+        ? [s.brand, s.location].filter(Boolean).join(' · ')
+        : [s.brand, s.platform].filter(Boolean).join(' · ')
     const clientMsg = isLive ? s.clientTargetPromo : isKonten ? s.clientFeedback : ''
     const mergedClientNote = s.client_revision_note || s.client_feedback_note || (!isLive && !isKonten ? clientMsg : '')
     const plannerRevisionMsg = mergedClientNote
@@ -836,9 +854,9 @@ function tpPanelKalender() {
       </div>
       <p class="tp-cal-item-t">${esc(itemTitle)}</p>
       ${itemMeta ? `<p class="tp-hint">${esc(itemMeta)}</p>` : ''}
-      ${isGcal ? '' : tpCalPostDetailHtml(s)}
+      ${isGcal || isVisit ? '' : tpCalPostDetailHtml(s)}
       ${metricsHtml}
-      ${s.note ? `<div class="tp-cal-note"><strong>${isGcal ? 'Deskripsi Google Calendar:' : `Catatan (${esc(s._picLabel)}):`}</strong> ${esc(s.note)}</div>` : ''}
+      ${s.note ? `<div class="tp-cal-note"><strong>${isGcal ? 'Deskripsi Google Calendar:' : isVisit ? 'Catatan Visit:' : `Catatan (${esc(s._picLabel)}):`}</strong> ${esc(s.note)}</div>` : ''}
       ${(isLive || isKonten) && clientMsg ? `<div class="tp-cal-note"><strong>${isLive ? 'Target & promo klien' : 'Arahan klien'}:</strong> ${esc(clientMsg)}</div>` : ''}
       ${plannerRevisionMsg}
       ${matChip ? `<div style="margin:.3rem 0">${matChip}</div>` : ''}
@@ -849,6 +867,8 @@ function tpPanelKalender() {
   }).join('') : ''
   const dayAddButtons = []
   if (tpCan('kalender') && !subLocked) dayAddButtons.push(tpPrimary('new', 'Tambah jadwal minggu ini', 'Plus', `data-col="scheduledPosts" data-id="" data-day="${sel}"`))
+  if (tpCan('plannerShare')) dayAddButtons.push(tpSecondary('planner-share', 'Bagikan Planner Klien', 'Share2'))
+  if (tpCan('visit')) dayAddButtons.push(tpSecondary('visit-new', 'Tambah Jadwal Visit', 'MapPin', `data-day="${sel}"`))
   if (tpCan('live') && !subLocked) dayAddButtons.push(tpSecondary('new', 'Tambah Laporan Live', 'Radio', `data-col="liveSessions" data-id="" data-day="${sel}"`))
   if (tpCan('konten') && !subLocked) dayAddButtons.push(tpSecondary('new', 'Tambah Laporan Konten', 'Image', `data-col="postMetrics" data-id="" data-day="${sel}"`))
   if (gwsOn) dayAddButtons.push(tpSecondary('gcal-new', '+ Acara Google Calendar', 'Calendar', `data-day="${sel}"`))
@@ -890,8 +910,8 @@ function tpPanelKalender() {
         <h2 id="cal-h" class="tp-section-t" aria-live="polite">${first.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>
         <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="cal-next" aria-label="Bulan berikutnya">${ic('ChevronRight', 18)}</button>
         <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="cal-today">Hari ini</button>
+        ${tpCan('plannerShare') ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="planner-share" style="margin-left:auto">${ic('Share2', 15)} Bagikan Planner Klien</button>` : ''}
       </div>
-      ${tpCalendarTimelineHtml()}
       <div class="tp-cal-scroll"><div class="tp-cal" role="grid" aria-label="Kalender bulan ini">
         <div class="tp-cal-row" role="row">${head}</div>
         <div class="tp-cal-grid">${cells}</div>
@@ -924,7 +944,86 @@ function tpPanelKalender() {
         </section>`
       })()}
     </aside>
-  </div>`
+  </div>
+  ${tpCalendarTimelineHtml()}`
+}
+
+/* ---------- Kalender Visit (Jadwal Kunjungan Lokasi Klien) ---------- */
+function tpPanelVisit() {
+  const all = (Array.isArray(TP.visitSchedules) ? TP.visitSchedules : []).filter((v) => v && !v.isDeleted)
+  const stF = TP_UI.visitStatus || 'ALL'
+  const brF = TP_UI.visitBrand || (TP_UI.brand && TP_UI.brand !== 'ALL' ? TP_UI.brand : 'ALL')
+  const mF = TP_UI.visitMonth || TP_UI.calMonth || ''
+  const clients = typeof tpClientNames === 'function' ? tpClientNames() : TP_BRANDS
+  const filtered = all
+    .filter((v) => stF === 'ALL' || String(v.status || 'TERJADWAL').toUpperCase() === stF)
+    .filter((v) => brF === 'ALL' || (typeof tpNormClientName === 'function' ? tpNormClientName(v.brand) : v.brand) === brF)
+    .filter((v) => !mF || String(v.visit_date || v.date || '').slice(0, 7) === mF)
+    .slice()
+    .sort((a, b) => (String(a.visit_date || a.date || '') + String(a.visit_time || '')).localeCompare(String(b.visit_date || b.date || '') + String(b.visit_time || '')))
+
+  const totalScheduled = all.filter((v) => String(v.status || 'TERJADWAL').toUpperCase() !== 'SELESAI').length
+  const totalDone = all.filter((v) => String(v.status || '').toUpperCase() === 'SELESAI').length
+  const monthCount = all.filter((v) => String(v.visit_date || v.date || '').slice(0, 7) === (mF || tpIso(new Date()).slice(0, 7))).length
+
+  const cardsHtml = filtered.length ? filtered.map((v) => {
+    const dIso = String(v.visit_date || v.date || '').slice(0, 10)
+    const done = String(v.status || '').toUpperCase() === 'SELESAI'
+    return `
+    <article class="tp-card tp-visit-card">
+      <div class="tp-cal-item-h">
+        <strong>${dIso ? tpDayLong(dIso) : 'Tanggal belum ditentukan'}${v.visit_time ? ' · ' + esc(v.visit_time) + ' WIB' : ''}</strong>
+        <span class="tp-chip ${done ? 'tp-chip--ok' : 'tp-chip--warn'}">${ic(done ? 'Check' : 'Clock', 14)} ${done ? 'Selesai' : 'Terjadwal'}</span>
+        ${v.brand ? `<span class="tp-chip tp-chip--info">${esc(v.brand)}</span>` : ''}
+      </div>
+      <h3 class="tp-h3" style="margin:.45rem 0 .25rem">${esc(v.location || 'Lokasi Visit')}</h3>
+      <p class="tp-hint" style="margin:0 0 .35rem">${ic('Users', 14)} PIC Visit: <strong>${esc(v.pic_name || v.pic_email || 'Tim Produksi')}</strong></p>
+      ${v.purpose ? `<p style="margin:.25rem 0"><strong>Tujuan:</strong> ${esc(v.purpose)}</p>` : ''}
+      ${v.notes ? `<p class="tp-hint" style="margin:.25rem 0"><strong>Catatan:</strong> ${esc(v.notes)}</p>` : ''}
+      <div class="tp-row-actions" style="margin-top:.65rem">
+        ${dIso ? `<button type="button" class="tp-ib tp-ib--ghost" data-tp-act="cal-jump" data-day="${esc(dIso)}" data-cal-type="visitSchedules">${ic('Calendar', 14)}<span>Buka di Kalender</span></button>` : ''}
+        ${tpCan('visit') ? `
+          <button type="button" class="tp-ib ${done ? 'tp-ib--ghost' : 'tp-ib--ok'}" data-tp-act="visit-toggle" data-id="${esc(v.id)}">${ic('Check', 14)}<span>${done ? 'Tandai Terjadwal' : 'Tandai Selesai'}</span></button>
+          <button type="button" class="tp-ib tp-ib--edit" data-tp-act="visit-edit" data-id="${esc(v.id)}">${ic('Pencil', 14)}<span>Ubah</span></button>
+          <button type="button" class="tp-ib tp-ib--bad" data-tp-act="visit-del" data-id="${esc(v.id)}">${ic('Trash2', 14)}<span>Hapus</span></button>
+        ` : ''}
+      </div>
+    </article>`
+  }).join('') : tpEmpty('Belum ada jadwal visit lokasi untuk filter ini. Klik "+ Tambah Jadwal Visit" untuk membuat jadwal baru.')
+
+  return `
+  <div class="tp-head">
+    <div>
+      <h2 class="tp-h2">Kalender Visit Lokasi</h2>
+      <p class="tp-sub">Jadwal kunjungan lapangan, shooting, pengambilan konten, dan pengumpulan aset klien yang terintegrasi ke Kalender utama.</p>
+    </div>
+    ${tpCan('visit') ? `<button type="button" class="tp-btn tp-btn--primary" data-tp-act="visit-new">${ic('Plus', 18)} Tambah Jadwal Visit</button>` : ''}
+  </div>
+  <div class="tp-stats-row" style="margin-bottom:1rem">
+    ${tpStatCard('blue1', 'Total Jadwal Visit', tpNum(all.length), 'seluruh kunjungan tercatat', 'MapPin', 'visit')}
+    ${tpStatCard('blue2', 'Jadwal Aktif', tpNum(totalScheduled), 'menunggu pelaksanaan visit', 'Clock', 'visit')}
+    ${tpStatCard('blue3', 'Visit Selesai', tpNum(totalDone), 'kunjungan telah terlaksana', 'Check', 'visit')}
+    ${tpStatCard('blue1', 'Visit Bulan Dipilih', tpNum(monthCount), 'jadwal di bulan ini', 'Calendar', 'visit')}
+  </div>
+  <div class="tp-filters" role="group" aria-label="Filter Kalender Visit" style="margin-bottom:1rem">
+    <label>Status Visit
+      <select data-tp-filter="visitStatus">
+        <option value="ALL" ${stF === 'ALL' ? 'selected' : ''}>Semua Status</option>
+        <option value="TERJADWAL" ${stF === 'TERJADWAL' ? 'selected' : ''}>Terjadwal</option>
+        <option value="SELESAI" ${stF === 'SELESAI' ? 'selected' : ''}>Selesai</option>
+      </select>
+    </label>
+    <label>Klien
+      <select data-tp-filter="visitBrand">
+        <option value="ALL" ${brF === 'ALL' ? 'selected' : ''}>Semua Klien</option>
+        ${clients.map((b) => `<option value="${esc(b)}" ${brF === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+      </select>
+    </label>
+    <label>Bulan
+      <input type="month" class="tp-input tp-input--sm" data-tp-filter="visitMonth" value="${esc(mF)}">
+    </label>
+  </div>
+  <div style="display:grid;gap:.85rem">${cardsHtml}</div>`
 }
 
 /* ---------- Analisis (Performa Brand & Analisis Live Talent) di dalam dashboard ---------- */
@@ -2416,28 +2515,36 @@ function tpPanelCustomSub(tabId) {
 
 function tpPanelAdmin() {
   if (typeof tpIsSuperAdmin !== 'function' || !tpIsSuperAdmin()) {
-    return tpEmpty('Halaman Admin & Pengaturan Sistem hanya dapat diakses oleh Direktur Utama (SUPER_ADMIN).')
+    return tpEmpty('Halaman Admin & Pengaturan Sistem hanya dapat diakses oleh Direktur Utama.')
   }
   const users = Array.isArray(TP.appUsers) ? TP.appUsers : (typeof tpDefaultAppUsers === 'function' ? tpDefaultAppUsers() : [])
   const cfg = typeof tpEnsureSysCfg === 'function' ? tpEnsureSysCfg() : (TP.systemConfigs || { navOrder: [], navOverrides: {}, dashboardWidgets: [], customSubmenus: [] })
   const exp = window.PortalSchema ? window.PortalSchema.findExpiredAnnualAssets(TP.uploads) : []
-  const navPool = [...new Set([...(cfg.navOrder || []), 'ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'uploads', ...(cfg.customSubmenus || []).map((c) => c.id)])]
+  const navPool = [...new Set([...(cfg.navOrder || []), 'ringkasan', 'konten', 'video', 'live', 'kol', 'aset', 'kalender', 'visit', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'uploads', ...(cfg.customSubmenus || []).map((c) => c.id)])]
 
-  const userRows = users.map((u, idx) => `
+  const userRows = users.map((u, idx) => {
+    const posLbl = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+      ? window.PortalSchema.positionLabelOf(u)
+      : (u.position_title || 'Tim Muda Group')
+    const isDir = String(u.role || '').toUpperCase() === 'SUPER_ADMIN'
+    const isCli = String(u.role || '').toUpperCase() === 'CLIENT'
+    const detailTxt = u.brand ? ('Klien: ' + u.brand) : (u.wa_number ? ('WA: ' + u.wa_number) : 'Tim Internal')
+    return `
     <tr>
       <td>${idx + 1}</td>
       <td><strong>${esc(u.email)}</strong></td>
       <td>${esc(u.name)}</td>
-      <td>${tpChip(u.role === 'SUPER_ADMIN' ? 'ok' : u.role === 'Client' ? 'info' : 'mute', '', u.role)}</td>
-      <td>${esc(u.brand || u.position_title || u.portal_role_id || 'Umum')}</td>
-      <td>${Array.isArray(u.allowed_submenus) && u.allowed_submenus.length ? u.allowed_submenus.map((s) => esc(tpTitleOf(s))).join(', ') : '<span class="tp-hint">Bawaan peran</span>'}</td>
+      <td>${tpChip(isDir ? 'ok' : isCli ? 'info' : 'mute', '', posLbl)}</td>
+      <td>${esc(detailTxt)}</td>
+      <td>${Array.isArray(u.allowed_submenus) && u.allowed_submenus.length ? u.allowed_submenus.map((s) => esc(tpTitleOf(s))).join(', ') : '<span class="tp-hint">Bawaan jabatan</span>'}</td>
       <td>${u.active !== false ? tpChip('ok', 'Check', 'Aktif') : tpChip('warn', 'Lock', 'Nonaktif')}</td>
       <td><div class="tp-row-actions tp-actions--tight">
         <button type="button" class="tp-ib tp-ib--edit" data-tp-act="admin-user-edit" data-id="${esc(u.email)}">${ic('Pencil', 14)}<span>Ubah</span></button>
         <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="admin-user-toggle" data-id="${esc(u.email)}"><span>${u.active !== false ? 'Nonaktif' : 'Aktifkan'}</span></button>
         ${u.email.toLowerCase() !== tpCurrentEmail() ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="admin-user-del" data-id="${esc(u.email)}">${ic('Trash2', 14)}<span>Hapus</span></button>` : ''}
       </div></td>
-    </tr>`).join('')
+    </tr>`
+  }).join('')
 
   const widgetRows = (cfg.dashboardWidgets || []).filter((w) => w && w.id !== 'planner').map((w) => `
     <div class="tp-cfg-row">
@@ -2515,22 +2622,22 @@ function tpPanelAdmin() {
   return `
   <div class="tp-head">
     <div>
-      <h2 class="tp-h2">Admin &amp; Pengaturan Sistem (Direktur / SUPER_ADMIN)</h2>
-      <p class="tp-sub">Kelola whitelist login Supabase (<code>app_users</code>), CMS Beranda &amp; Anak Perusahaan (<code>subsidiaries</code>), urutan dashboard (<code>system_configs</code>), serta Gateway WhatsApp Fonnte.</p>
+      <h2 class="tp-h2">Admin &amp; Pengaturan Sistem (Direktur Utama)</h2>
+      <p class="tp-sub">Kelola whitelist login, posisi tim, CMS Beranda (thumbnail &amp; logo klien berjalan), Anak Perusahaan, urutan dashboard, serta Gateway WhatsApp Fonnte.</p>
     </div>
   </div>
   <div class="tp-admin-grid">
     <section class="tp-card tp-table-card" aria-labelledby="adm-u-h">
       <div class="tp-table-head">
         <div>
-          <h3 id="adm-u-h" class="tp-section-t">1. Whitelist Login &amp; Hak Akses RBAC (<code>app_users</code>)</h3>
-          <p class="tp-hint">Tambahkan, ubah, atau nonaktifkan email PIC &amp; Klien serta batasi sub-menu opsional.</p>
+          <h3 id="adm-u-h" class="tp-section-t">1. Whitelist Login &amp; Akses Posisi Tim</h3>
+          <p class="tp-hint">Tambahkan, ubah, atau nonaktifkan email anggota tim &amp; klien beserta posisi dan sub-menu opsional.</p>
         </div>
         <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="admin-user-add">${ic('Plus', 16)} Tambah User</button>
       </div>
       <div class="tp-table-wrap">
         <table class="tp-table tp-table--main tp-table--admin">
-          <thead><tr><th>No</th><th>Email Supabase</th><th>Nama</th><th>Role RBAC</th><th>Klien / Posisi</th><th>Sub-menu Opsional</th><th>Status</th><th>Tindakan</th></tr></thead>
+          <thead><tr><th>No</th><th>Email Login</th><th>Nama</th><th>Posisi</th><th>Klien / Keterangan</th><th>Sub-menu Opsional</th><th>Status</th><th>Tindakan</th></tr></thead>
           <tbody>${userRows}</tbody>
         </table>
       </div>
@@ -2559,8 +2666,8 @@ function tpPanelAdmin() {
     <section class="tp-card" aria-labelledby="adm-cms-h">
       <div class="tp-table-head" style="padding:0 0 .8rem;border:0">
         <div>
-          <h3 id="adm-cms-h" class="tp-section-t">3. CMS Halaman Depan (Beranda &amp; Tentang Perusahaan)</h3>
-          <p class="tp-hint">Sunting teks hero, tombol aksi, dan visi di halaman depan publik secara langsung.</p>
+          <h3 id="adm-cms-h" class="tp-section-t">3. CMS Halaman Depan (Beranda, Thumbnail &amp; Logo Klien Berjalan)</h3>
+          <p class="tp-hint">Sunting teks hero, tombol aksi, thumbnail Beranda/Tentang, visi perusahaan, serta logo klien yang tampil pada animasi seamless di halaman depan.</p>
         </div>
       </div>
       <form data-tp-form="front-config" class="tp-dir-prof-grid">
@@ -2569,11 +2676,59 @@ function tpPanelAdmin() {
         <div class="tp-field" style="grid-column:1 / -1"><label for="fc-sub">Sub-judul Hero</label><textarea id="fc-sub" name="heroSubtitle" class="tp-input" rows="2">${esc(fCfg.heroSubtitle || '')}</textarea></div>
         <div class="tp-field"><label for="fc-cta1">Label Tombol Utama</label><input id="fc-cta1" name="ctaPrimary" class="tp-input" value="${esc(fCfg.ctaPrimary || '')}"></div>
         <div class="tp-field"><label for="fc-cta2">Label Tombol Sekunder</label><input id="fc-cta2" name="ctaSecondary" class="tp-input" value="${esc(fCfg.ctaSecondary || '')}"></div>
+        <div class="tp-field"><label for="fc-hero-thumb">Thumbnail Hero Beranda (URL / Unggah)</label>
+          <input id="fc-hero-thumb" name="heroThumb" class="tp-input" value="${esc(fCfg.heroThumb || 'hero-team-transparent.png')}" placeholder="hero-team-transparent.png atau https://...">
+          <div style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem;flex-wrap:wrap">
+            <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 15)} Unggah Thumbnail Hero<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-tp-front-img="heroThumb" style="display:none"></label>
+            <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="front-img-reset" data-key="heroThumb">Reset Bawaan</button>
+          </div>
+          <span id="fc-heroThumb-status" class="tp-hint"></span>
+        </div>
+        <div class="tp-field"><label for="fc-about-thumb">Thumbnail Seksi Tentang (URL / Unggah)</label>
+          <input id="fc-about-thumb" name="aboutThumb" class="tp-input" value="${esc(fCfg.aboutThumb || 'images/16420.jpg')}" placeholder="images/16420.jpg atau https://...">
+          <div style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem;flex-wrap:wrap">
+            <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 15)} Unggah Thumbnail Tentang<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-tp-front-img="aboutThumb" style="display:none"></label>
+            <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="front-img-reset" data-key="aboutThumb">Reset Bawaan</button>
+          </div>
+          <span id="fc-aboutThumb-status" class="tp-hint"></span>
+        </div>
         <div class="tp-field"><label for="fc-abt">Judul Seksi Tentang</label><input id="fc-abt" name="aboutTitle" class="tp-input" value="${esc(fCfg.aboutTitle || '')}"></div>
         <div class="tp-field"><label for="fc-asub">Sub-judul Tentang</label><input id="fc-asub" name="aboutSubtitle" class="tp-input" value="${esc(fCfg.aboutSubtitle || '')}"></div>
         <div class="tp-field" style="grid-column:1 / -1"><label for="fc-visi">Visi Perusahaan</label><textarea id="fc-visi" name="visi" class="tp-input" rows="2">${esc(fCfg.visi || '')}</textarea></div>
-        <div class="tp-form-actions" style="grid-column:1 / -1;justify-content:flex-start"><button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">${ic('Check', 16)} Simpan Teks Halaman Depan</button></div>
+        <div class="tp-form-actions" style="grid-column:1 / -1;justify-content:flex-start"><button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">${ic('Check', 16)} Simpan Konfigurasi Halaman Depan</button></div>
       </form>
+      <div style="border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem">
+        <div class="tp-table-head" style="padding:0 0 .7rem;border:0">
+          <div>
+            <h4 class="tp-h3" style="margin:0">Logo Klien Animasi Berjalan (Seamless Marquee)</h4>
+            <p class="tp-hint" style="margin:.15rem 0 0">Ubah, tambah, nonaktifkan, atau hapus logo klien yang berjalan di bawah banner Beranda.</p>
+          </div>
+          <div class="tp-row-actions">
+            <button type="button" class="tp-btn tp-btn--primary tp-btn--sm" data-tp-act="mq-add">${ic('Plus', 15)} Tambah Logo Klien</button>
+            <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="mq-reset">${ic('RotateCcw', 15)} Reset Bawaan</button>
+          </div>
+        </div>
+        <div class="tp-marquee-admin-list">
+          ${(() => {
+            const mqs = typeof mgMarqueeClients === 'function' ? mgMarqueeClients() : []
+            return mqs.length ? mqs.map((m) => `
+              <div class="tp-cfg-row">
+                <div style="display:flex;align-items:center;gap:.65rem;min-width:0">
+                  ${m.logo ? `<img class="tp-marquee-admin-thumb" src="${esc(typeof mgResolveFrontImg === 'function' ? mgResolveFrontImg(m.logo, m.logo) : m.logo)}" alt="${esc(m.name)}">` : `<span class="tp-marquee-admin-thumb" style="display:grid;place-items:center;font-weight:700">${esc((m.name || 'K').slice(0, 2).toUpperCase())}</span>`}
+                  <div style="min-width:0">
+                    <strong>${esc(m.name)}</strong> ${m.active === false ? tpChip('mute', '', 'Nonaktif') : tpChip('ok', 'Check', 'Tampil')}
+                    <p class="tp-hint" style="margin:.1rem 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.logo || '')}</p>
+                  </div>
+                </div>
+                <div class="tp-row-actions">
+                  <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="mq-toggle" data-id="${esc(m.id)}"><span>${m.active === false ? 'Tampilkan' : 'Sembunyikan'}</span></button>
+                  <button type="button" class="tp-ib tp-ib--edit" data-tp-act="mq-edit" data-id="${esc(m.id)}">${ic('Pencil', 14)}<span>Ubah</span></button>
+                  <button type="button" class="tp-ib tp-ib--bad" data-tp-act="mq-del" data-id="${esc(m.id)}">${ic('Trash2', 14)}<span>Hapus</span></button>
+                </div>
+              </div>`).join('') : tpEmpty('Belum ada logo klien untuk animasi berjalan.')
+          })()}
+        </div>
+      </div>
     </section>
 
     <section class="tp-card" aria-labelledby="adm-sub-h">
@@ -2714,11 +2869,30 @@ function tpPanelChat() {
     .filter((m) => String(m.room_id || '#global-tim') === activeRoom)
   const myEmail = tpCurrentEmail()
   const activeObj = rooms.find((r) => r.id === activeRoom) || rooms[0]
+  const usersList = Array.isArray(TP.appUsers) ? TP.appUsers : []
+  const empsList = (typeof EXT !== 'undefined' && EXT && Array.isArray(EXT.employees)) ? EXT.employees : []
+  const jobsList = typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : []
+  const candidates = window.PortalSchema && typeof window.PortalSchema.buildChatMentionCandidates === 'function'
+    ? window.PortalSchema.buildChatMentionCandidates(usersList, empsList, jobsList)
+    : []
+  const isAdmin = typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()
+  const highlightMentions = (raw) => {
+    const safe = esc(raw || '')
+    return safe.replace(/@([A-Za-z0-9][A-Za-z0-9 ._-]{0,40}(?:\s*\([^)]{1,40}\))?)/g, '<mark class="tp-chat-mention-hi">@$1</mark>')
+  }
+  const tagItemsHtml = candidates.length
+    ? candidates.map((c) => `
+        <button type="button" class="tp-chat-tag-item" data-tp-act="chat-tag-pick" data-name="${esc(c.name)}" data-pos="${esc(c.position)}">
+          <strong>@${esc(c.name)}</strong>
+          <span>${esc(c.position)}</span>
+        </button>`).join('')
+    : '<p class="tp-hint" style="padding:.4rem .6rem;margin:0">Belum ada anggota tim untuk ditag.</p>'
+
   return `
   <div class="tp-head">
     <div>
       <h2 class="tp-h2">Room Chat</h2>
-      <p class="tp-sub">Komunikasi real-time antar tim internal dan koordinasi per klien tersinkron melalui Supabase.</p>
+      <p class="tp-sub">Komunikasi real-time antar tim internal dan koordinasi per klien tersinkron otomatis melalui Supabase. Ketik <code>@</code> untuk menyebut anggota berdasarkan posisi.</p>
     </div>
   </div>
   <div class="tp-chat-shell">
@@ -2731,30 +2905,56 @@ function tpPanelChat() {
     <section class="tp-card tp-chat-main" aria-label="Percakapan aktif">
       <header class="tp-chat-head">
         <div><strong>${esc(activeObj.label)}</strong><p class="tp-hint">${tpNum(msgs.length)} pesan tersimpan</p></div>
-        ${tpChip('info', 'Clock', 'Realtime Sync')}
+        <div class="tp-row-actions">
+          ${tpChip('info', 'Clock', 'Realtime Sync')}
+          ${msgs.length && (isAdmin || !tpIsKlien()) ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="chat-clear" data-room="${esc(activeRoom)}">${ic('Trash2', 14)}<span>Bersihkan Semua Chat</span></button>` : ''}
+        </div>
       </header>
       <div id="tp-chat-stream" class="tp-chat-stream" aria-live="polite">
         ${msgs.length ? msgs.map((m) => {
           const mine = myEmail && String(m.sender_email || '').toLowerCase() === myEmail
-          const avRaw = m.sender_avatar || m.avatar_url || ''
+          const senderRec = usersList.find((u) => u && String(u.email || '').toLowerCase() === String(m.sender_email || '').toLowerCase()) || null
+          const posLabel = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+            ? window.PortalSchema.positionLabelOf(senderRec || { position_title: m.sender_role, role: m.sender_role }, m.sender_role)
+            : (m.sender_role || 'Tim PIC')
+          const avRaw = (senderRec && senderRec.avatar_url) || m.sender_avatar || m.avatar_url || ''
           const av = avRaw && window.PortalSchema && window.PortalSchema.safeProfileImageUrl ? window.PortalSchema.safeProfileImageUrl(avRaw) : ''
           const ini = String(m.sender_name || 'MG').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+          const editing = TP_UI.chatEditId === m.id
+          const canManageMsg = mine || isAdmin
           return `<article class="tp-chat-bubble${mine ? ' is-me' : ''}">
             <div class="tp-chat-meta">
               ${av ? `<img class="tp-avatar tp-avatar--sm tp-avatar-img" src="${esc(av)}" alt="${esc(m.sender_name)}">` : `<span class="tp-avatar tp-avatar--sm">${esc(ini)}</span>`}
               <strong>${esc(m.sender_name || 'Anggota Tim')}</strong>
-              <span class="tp-chip tp-chip--mute">${esc(m.sender_role || 'PIC')}</span>
-              <small class="tp-hint">${esc(String(m.created_at || '').slice(11, 16) || '')}</small>
+              <span class="tp-chip tp-chip--mute">${esc(posLabel)}</span>
+              <small class="tp-hint">${esc(String(m.created_at || '').slice(11, 16) || '')}${m.is_edited ? ' · (diedit)' : ''}</small>
+              ${canManageMsg ? `<span class="tp-chat-actions">
+                <button type="button" class="tp-chat-act-btn" data-tp-act="chat-edit" data-id="${esc(m.id)}">${ic('Pencil', 13)} Edit</button>
+                <button type="button" class="tp-chat-act-btn tp-chat-act-btn--bad" data-tp-act="chat-del" data-id="${esc(m.id)}">${ic('Trash2', 13)} Hapus</button>
+              </span>` : ''}
             </div>
-            <p class="tp-chat-text">${esc(m.message)}</p>
+            ${editing
+              ? `<form class="tp-chat-edit-form" data-tp-form="chat-edit-save" data-id="${esc(m.id)}">
+                  <input type="text" name="message" class="tp-input tp-input--sm" required value="${esc(m.message || '')}" aria-label="Sunting pesan chat">
+                  <button type="submit" class="tp-btn tp-btn--primary tp-btn--sm">Simpan</button>
+                  <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="chat-edit-cancel">Batal</button>
+                </form>`
+              : `<p class="tp-chat-text">${highlightMentions(m.message)}</p>`}
           </article>`
         }).join('') : '<p class="tp-empty">Belum ada pesan pada saluran ini. Mulai diskusi dengan menulis pesan di bawah.</p>'}
       </div>
-      <form class="tp-chat-form" data-tp-form="chat-send" data-room="${esc(activeRoom)}">
-        <label class="tp-sr" for="tp-chat-input">Tulis pesan</label>
-        <input id="tp-chat-input" name="message" class="tp-input" required autocomplete="off" placeholder="Ketik pesan untuk ${esc(activeObj.label)}...">
-        <button type="submit" class="tp-btn tp-btn--primary">${ic('Send', 16)} Kirim</button>
-      </form>
+      <div class="tp-chat-compose">
+        <div id="tp-chat-tag-menu" class="tp-chat-tag-menu" hidden role="listbox" aria-label="Tag anggota tim">
+          <div class="tp-chat-tag-head"><strong>Tag Anggota Tim (Nama &amp; Posisi)</strong></div>
+          <div class="tp-chat-tag-list">${tagItemsHtml}</div>
+        </div>
+        <form class="tp-chat-form" data-tp-form="chat-send" data-room="${esc(activeRoom)}">
+          <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="chat-tag-toggle" title="Tag anggota tim">@ Tag Anggota</button>
+          <label class="tp-sr" for="tp-chat-input">Tulis pesan</label>
+          <input id="tp-chat-input" name="message" class="tp-input" required autocomplete="off" placeholder="Ketik pesan atau @nama untuk tag anggota di ${esc(activeObj.label)}...">
+          <button type="submit" class="tp-btn tp-btn--primary">${ic('Send', 16)} Kirim</button>
+        </form>
+      </div>
     </section>
   </div>`
 }
@@ -2813,22 +3013,36 @@ function tpPanelValidasi() {
     <section class="tp-card" aria-labelledby="h-val-hist">
       <h3 id="h-val-hist" class="tp-section-t" style="margin-bottom:.85rem">2. Arsip Dokumen Tervalidasi (${tpNum(list.length)})</h3>
       <div class="tp-val-list">
-        ${list.length ? list.map((v) => `
+        ${list.length ? list.map((v) => {
+          const hash = v.verification_hash || ('MG-TTD-' + String(v.id || 'VAL').toUpperCase())
+          const qrPayload = v.qr_payload || ['MUDAGROUP', 'TTD', hash, v.signer_name || 'Tim', v.signer_role || 'PIC', v.document_title || v.doc_title || 'Dokumen'].join('|')
+          const qrSvg = window.PortalSchema && typeof window.PortalSchema.renderSignatureQrSvg === 'function'
+            ? window.PortalSchema.renderSignatureQrSvg(qrPayload, 78)
+            : ''
+          const posLbl = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+            ? window.PortalSchema.positionLabelOf({ position_title: v.signer_role, role: v.signer_role }, v.signer_role)
+            : (v.signer_role || 'Tim')
+          return `
           <article class="tp-val-card">
             <div class="tp-val-card-top">
               <div>
                 <strong>${esc(v.document_title || v.doc_title)}</strong>
-                <p class="tp-hint" style="margin:.15rem 0 0">${esc(v.document_ref || v.doc_number || 'DOC')} · Penanda tangan: <strong>${esc(v.signer_name)}</strong> (${esc(v.signer_role || 'Tim')})</p>
+                <p class="tp-hint" style="margin:.15rem 0 0">${esc(v.document_ref || v.doc_number || 'DOC')} · Penanda tangan: <strong>${esc(v.signer_name)}</strong> (${esc(posLbl)})</p>
               </div>
               ${tpChip(v.status === 'TERVALIDASI' ? 'ok' : 'warn', v.status === 'TERVALIDASI' ? 'ShieldCheck' : 'Clock', v.status || 'TERVALIDASI')}
             </div>
-            ${v.signature_data_url ? `<div class="tp-val-sig-box"><img src="${esc(v.signature_data_url)}" alt="TTD ${esc(v.signer_name)}"></div>` : ''}
+            ${(v.signature_data_url || qrSvg) ? `<div class="tp-val-sig-box" style="display:flex;align-items:center;gap:.85rem;flex-wrap:wrap">
+              ${qrSvg ? `<div class="tp-sig-qr" style="border:0;padding:0;background:transparent">${qrSvg}</div>` : ''}
+              ${v.signature_data_url ? `<img src="${esc(v.signature_data_url)}" alt="TTD ${esc(v.signer_name)}">` : ''}
+            </div>` : ''}
             <div class="tp-val-foot">
-              <code class="tp-val-hash">HASH: ${esc(v.verification_hash || 'MG-VAL')}</code>
+              <code class="tp-val-hash">QR HASH: ${esc(hash)}</code>
               <span class="tp-hint">${esc(String(v.validated_at || '').slice(0, 16).replace('T', ' '))}</span>
+              <button type="button" class="tp-ib tp-ib--bad" data-tp-act="validasi-del" data-id="${esc(v.id)}">${ic('Trash2', 14)}<span>Hapus TTD</span></button>
             </div>
             ${v.note ? `<p class="tp-hint" style="margin-top:.3rem">Catatan: ${esc(v.note)}</p>` : ''}
-          </article>`).join('') : tpEmpty('Belum ada dokumen yang divalidasi dengan TTD online.')}
+          </article>`
+        }).join('') : tpEmpty('Belum ada dokumen yang divalidasi dengan TTD online.')}
       </div>
     </section>
   </div>`

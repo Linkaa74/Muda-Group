@@ -183,6 +183,35 @@ async function tpUploadFileToServer(file) {
   }
 }
 
+function tpGetSavedSignatureForCurrentUser() {
+  const email = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((typeof TP_SESS !== 'undefined' && TP_SESS && TP_SESS.email) || '')
+  const roleId = typeof TP_SESS !== 'undefined' && TP_SESS ? TP_SESS.id : ''
+  const tryKeys = [
+    email ? 'muda_saved_sig_' + email : '',
+    roleId ? 'muda_saved_sig_' + roleId : '',
+  ].filter(Boolean)
+  for (const key of tryKeys) {
+    try {
+      const raw = localStorage.getItem(key)
+      if (raw) {
+        const safe = window.PortalSchema && typeof window.PortalSchema.safeSignatureDataUrl === 'function'
+          ? window.PortalSchema.safeSignatureDataUrl(raw)
+          : raw
+        if (safe) return safe
+      }
+    } catch { /* ignore */ }
+  }
+  const vals = typeof TP !== 'undefined' && TP && Array.isArray(TP.documentValidations) ? TP.documentValidations : []
+  const mine = vals.find((v) => v && v.signature_data_url && email && String(v.signer_email || '').toLowerCase() === email.toLowerCase())
+    || vals.find((v) => v && v.signature_data_url && (typeof TP_SESS !== 'undefined' && TP_SESS && v.signer_name === (TP_SESS.full_name || TP_SESS.name)))
+  if (mine && mine.signature_data_url) {
+    return window.PortalSchema && typeof window.PortalSchema.safeSignatureDataUrl === 'function'
+      ? (window.PortalSchema.safeSignatureDataUrl(mine.signature_data_url) || '')
+      : mine.signature_data_url
+  }
+  return ''
+}
+
 function tpRegisterUploadedRecord({
   title,
   category,
@@ -197,15 +226,43 @@ function tpRegisterUploadedRecord({
   const roleId = TP_SESS ? TP_SESS.id : 'manajer'
   const picEmail = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ((TP_SESS && TP_SESS.email) || '')
   const createdIso = uploadRes.createdAt || new Date().toISOString()
+  const recId = 'up-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5)
+  const uploaderName = (typeof TP_SESS !== 'undefined' && TP_SESS && (TP_SESS.full_name || TP_SESS.name))
+    || (typeof TP_PREFS !== 'undefined' && TP_PREFS.nama)
+    || tpJobLabel()
+    || roleId
+  const signerPos = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+    ? window.PortalSchema.positionLabelOf(
+        (typeof TP !== 'undefined' && TP && Array.isArray(TP.appUsers) && picEmail
+          ? TP.appUsers.find((u) => String(u.email || '').toLowerCase() === picEmail.toLowerCase())
+          : null) || TP_SESS,
+        roleId
+      )
+    : tpJobLabel()
+  const cleanTitle = String(title || uploadRes.fileName || 'Media Portal').trim().slice(0, 200)
+  const cleanCategory = category || TP_UPLOAD_DEFAULT_CAT[roleId] || 'lainnya'
+  const savedSig = tpGetSavedSignatureForCurrentUser()
+  const sigStamp = savedSig && window.PortalSchema && typeof window.PortalSchema.buildDocumentSignatureStamp === 'function'
+    ? window.PortalSchema.buildDocumentSignatureStamp({
+        docId: recId,
+        docTitle: cleanTitle,
+        docType: cleanCategory,
+        signerName: uploaderName,
+        signerRole: signerPos,
+        signatureDataUrl: savedSig,
+        validatedAt: createdIso,
+      })
+    : null
+
   const rec = {
-    id: 'up-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+    id: recId,
     owner: roleId,
     ownerRole: roleId,
     pic_email: picEmail,
-    uploaderName: (typeof TP_PREFS !== 'undefined' && TP_PREFS.nama) || tpJobLabel() || roleId,
+    uploaderName,
     brand: brand || (tpScope() !== 'ALL' ? tpScope() : TP_BRANDS[0]),
-    category: category || TP_UPLOAD_DEFAULT_CAT[roleId] || 'lainnya',
-    title: String(title || uploadRes.fileName || 'Media Portal').trim().slice(0, 200),
+    category: cleanCategory,
+    title: cleanTitle,
     fileName: String(uploadRes.fileName || 'berkas').slice(0, 200),
     mimeType: String(uploadRes.mimeType || 'application/octet-stream').slice(0, 80),
     fileSize: Number(uploadRes.size) || 0,
@@ -221,8 +278,41 @@ function tpRegisterUploadedRecord({
     created_at: createdIso,
     annual_refresh_acc: false,
     isDeleted: false,
+    has_signature: Boolean(sigStamp),
+    verification_hash: sigStamp ? sigStamp.verification_hash : '',
+    signature_hash: sigStamp ? sigStamp.signature_hash : '',
+    signature_signer: sigStamp ? sigStamp.signature_signer : '',
+    signature_role: sigStamp ? sigStamp.signature_role : '',
+    signature_data_url: sigStamp ? sigStamp.signature_data_url : '',
+    signature_qr_payload: sigStamp ? sigStamp.signature_qr_payload : '',
+    signature_validated_at: sigStamp ? sigStamp.signature_validated_at : '',
   }
   arr.unshift(rec)
+
+  if (sigStamp && typeof TP !== 'undefined' && TP) {
+    TP.documentValidations = TP.documentValidations || []
+    const valRec = {
+      id: 'val-' + recId,
+      doc_id: recId,
+      doc_type: cleanCategory === 'dokumen' ? 'Dokumen Resmi' : 'Media & Dokumen Portal',
+      document_title: cleanTitle,
+      doc_title: cleanTitle,
+      document_ref: sigStamp.signature_hash,
+      doc_number: sigStamp.signature_hash,
+      signer_email: picEmail,
+      signer_name: sigStamp.signature_signer,
+      signer_role: sigStamp.signature_role,
+      signature_data_url: sigStamp.signature_data_url,
+      verification_hash: sigStamp.verification_hash,
+      status: 'TERVALIDASI',
+      note: 'Otomatis dibubuhkan dari submenu Validasi TTD saat unggah dokumen/media.',
+      validated_at: createdIso,
+    }
+    TP.documentValidations.unshift(valRec)
+    if (window.SBDB && typeof window.SBDB.saveDocumentValidation === 'function') {
+      window.SBDB.saveDocumentValidation(valRec).catch(() => {})
+    }
+  }
   return rec
 }
 
@@ -330,7 +420,24 @@ function tpPanelUploads() {
     const kind = tpMediaKind(hdUrl, u.mimeType)
     const canDel = !subLocked && ((typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()) || roleId === 'manajer' || u.ownerRole === roleId || u.owner === roleId)
     const thumb = tpMediaCardThumbHtml(u) || `<div class="tp-mat-thumb--none" style="width:100%;height:100%">${ic('FileUp', 32)}</div>`
-    const roleLbl = (typeof TP_JOB_LABEL !== 'undefined' && TP_JOB_LABEL[u.ownerRole]) || u.uploaderName || u.ownerRole
+    const roleLbl = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+      ? window.PortalSchema.positionLabelOf({ position_title: u.uploaderRole || '', portal_role_id: u.ownerRole || u.owner }, u.ownerRole || u.owner)
+      : ((typeof TP_JOB_LABEL !== 'undefined' && TP_JOB_LABEL[u.ownerRole]) || u.uploaderName || u.ownerRole)
+    const hasSig = Boolean(u.has_signature && (u.signature_qr_payload || u.signature_hash))
+    const qrSvg = hasSig && window.PortalSchema && typeof window.PortalSchema.renderSignatureQrSvg === 'function'
+      ? window.PortalSchema.renderSignatureQrSvg(u.signature_qr_payload || u.signature_hash || u.id, 66)
+      : ''
+    const sigBoxHtml = hasSig
+      ? `<div class="tp-sig-qr">
+          ${qrSvg ? `<div class="tp-sig-qr-code" title="QR Code Verifikasi TTD (${esc(u.signature_hash || '')})">${qrSvg}</div>` : ''}
+          <div class="tp-sig-qr-meta">
+            <strong>${ic('ShieldCheck', 13)} TTD Digital QR Terverifikasi</strong>
+            <span>${esc(u.signature_signer || u.uploaderName || 'Penandatangan')} · ${esc(u.signature_role || roleLbl)}</span>
+            <code>${esc(u.signature_hash || u.verification_hash || 'MG-TTD')}</code>
+          </div>
+          ${canDel ? `<button type="button" class="tp-ib tp-ib--bad" data-tp-act="upload-sig-del" data-id="${esc(u.id)}" aria-label="Hapus TTD ${esc(u.title)}">${ic('Trash2', 14)}<span>Hapus TTD</span></button>` : ''}
+        </div>`
+      : `<p class="tp-hint" style="margin:.2rem 0 0">${ic('Clock', 13)} Belum ada TTD otomatis (simpan tanda tangan di menu Validasi TTD terlebih dahulu).</p>`
     return `
     <article class="tp-card tp-media-card">
       <div class="tp-media">
@@ -342,6 +449,7 @@ function tpPanelUploads() {
         <p class="tp-plat">${esc(u.brand)} · ${esc(roleLbl)}</p>
         <p class="tp-hint" style="margin:0">${esc(u.fileName)} · ${typeof tpBytes === 'function' ? tpBytes(u.fileSize) : u.fileSize + ' B'}${u.durationSec ? ` · ${u.durationSec} dtk` : ''}</p>
         ${u.notes ? `<p class="tp-hint" style="margin:.15rem 0">${esc(u.notes)}</p>` : ''}
+        ${sigBoxHtml}
         <div class="tp-row-actions" style="margin-top:.35rem">
           ${hdUrl ? `<button type="button" class="tp-ib tp-ib--view" data-tp-act="media-preview" data-url="${esc(hdUrl)}" data-mime="${esc(u.mimeType)}" data-title="${esc(u.title)}">${ic(kind === 'video' ? 'Play' : kind === 'pdf' ? 'FileText' : 'Eye', 15)}<span>Pratinjau</span></button>` : ''}
           ${hdUrl ? tpRenderDownloadHdBtn(u) : ''}
@@ -575,6 +683,33 @@ document.addEventListener('submit', (e) => {
 if (typeof TP_ACTS !== 'undefined') {
   Object.assign(TP_ACTS, {
     'media-preview': (el) => tpOpenMediaPreview(el.dataset.url, el.dataset.mime, el.dataset.title),
+    'upload-sig-del': (el) => {
+      const arr = tpEnsureUploads()
+      const it = arr.find((x) => x.id === el.dataset.id)
+      if (!it || !it.has_signature) return
+      tpConfirm('Hapus TTD dari dokumen ini?', `Stempel QR TTD pada <strong>"${esc(it.title)}"</strong> akan dihapus permanen.`, 'Ya, Hapus TTD', () => {
+        const prevHash = it.signature_hash || it.verification_hash || ''
+        it.has_signature = false
+        it.signature_hash = ''
+        it.verification_hash = ''
+        it.signature_signer = ''
+        it.signature_role = ''
+        it.signature_data_url = ''
+        it.signature_qr_payload = ''
+        it.signature_validated_at = ''
+        if (typeof TP !== 'undefined' && TP && Array.isArray(TP.documentValidations)) {
+          TP.documentValidations = TP.documentValidations.filter((v) => v && v.doc_id !== it.id && (!prevHash || v.verification_hash !== prevHash))
+        }
+        if (window.SBDB && typeof window.SBDB.deleteDocumentValidation === 'function') {
+          window.SBDB.deleteDocumentValidation(it.id).catch(() => {})
+          window.SBDB.deleteDocumentValidation('val-' + it.id).catch(() => {})
+        }
+        tpLog('PIC', 'HAPUS TTD', `Menghapus stempel QR TTD pada "${it.title}" (${tpJobLabel()}).`)
+        tpSave()
+        tpRefresh()
+        toast('TTD digital pada dokumen telah dihapus.')
+      }, 'bad')
+    },
     'upload-del': (el) => {
       const arr = tpEnsureUploads()
       const it = arr.find((x) => x.id === el.dataset.id)

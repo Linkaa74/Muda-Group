@@ -11,8 +11,8 @@
 /* ---------- Label jabatan & judul menu ---------- */
 Object.assign(TP_JOB_LABEL, { pic_mc: 'PIC Marketing Communication', talent_video: 'Talent Video' })
 Object.assign(TP_JOB_CODE, { pic_mc: 'MKC', talent_video: 'TVD' })
-Object.assign(TP_TITLES, { materi: 'Unggah Materi', uploads: 'Unggah Media' })
-Object.assign(TP_NAV_ICON, { materi: 'FileUp', uploads: 'FileUp' })
+Object.assign(TP_TITLES, { materi: 'Unggah Materi', uploads: 'Unggah Media', visit: 'Kalender Visit' })
+Object.assign(TP_NAV_ICON, { materi: 'FileUp', uploads: 'FileUp', visit: 'MapPin' })
 
 Object.assign(TP_TIPS, {
   pic_konten: ['Unggah video yang baru tayang lewat form di Analisis video atau Unggah Media.', 'Tambahkan jadwal minggu ini, Laporan Konten, dan Catatan alasan di Kalender.', 'Periksa engagement video dibanding rata-rata periode ini.'],
@@ -26,21 +26,21 @@ Object.assign(TP_TIPS, {
 const TP_DIRECTOR_ONLY_MENUS = ['pph', 'karyawan', 'surat', 'template', 'admin', 'dataklien']
 const TP_FINANCE_ONLY_MENUS = [...TP_DIRECTOR_ONLY_MENUS, 'bayar']
 Object.assign(TP_NAV_BY_ROLE, {
-  direktur: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
+  direktur: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'materi', 'uploads', 'performa', 'portofolio', 'livetalent', 'template', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'chat', 'pengaturan', 'admin'],
   sekretaris: ['bayar', 'karyawan', 'pph', 'surat', 'chat', 'pengaturan'],
-  manajer: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
-  pic_konten: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-  talent_video: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-  pic_desain: ['ringkasan', 'kalender', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-  pic_live: ['ringkasan', 'live', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-  pic_kol: ['ringkasan', 'kol', 'kalender', 'riwayat', 'risiko', 'chat', 'pengaturan'],
-  admin_handling: ['ringkasan', 'kalender', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
-  pic_mc: ['ringkasan', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
+  manajer: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'materi', 'uploads', 'risiko', 'riwayat', 'chat', 'pengaturan'],
+  pic_konten: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  talent_video: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_desain: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_live: ['ringkasan', 'live', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  pic_kol: ['ringkasan', 'kol', 'kalender', 'visit', 'riwayat', 'risiko', 'chat', 'pengaturan'],
+  admin_handling: ['ringkasan', 'kalender', 'visit', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat', 'pengaturan'],
+  pic_mc: ['ringkasan', 'kalender', 'visit', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient', 'pengaturan'],
   klien: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'infoclient', 'risiko', 'riwayat', 'chat', 'pengaturan'],
 })
 TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length,
   ['Menu utama', ['ringkasan']],
-  ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'aset', 'materi', 'uploads']],
+  ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'materi', 'uploads']],
   ['Kolaborasi & TTD', ['chat', 'validasi']],
   ['Analisis', ['performa', 'portofolio', 'livetalent']],
   ['Dokumen', ['template']],
@@ -382,10 +382,10 @@ document.addEventListener('submit', (e) => {
 Object.assign(TP_TITLES, { portofolio: 'Cakupan Portofolio' })
 Object.assign(TP_NAV_ICON, { portofolio: 'BarChart3' })
 {
-  const baseDir = (TP_NAV_BY_ROLE.direktur || []).filter((x) => !['portofolio', 'kalender', 'uploads', 'admin', 'chat', 'validasi'].includes(x))
+  const baseDir = (TP_NAV_BY_ROLE.direktur || []).filter((x) => !['portofolio', 'kalender', 'visit', 'uploads', 'admin', 'chat', 'validasi'].includes(x))
   const kolIdx = baseDir.indexOf('kol')
-  if (kolIdx >= 0) baseDir.splice(kolIdx + 1, 0, 'kalender', 'uploads', 'chat', 'validasi')
-  else baseDir.push('kalender', 'uploads', 'chat', 'validasi')
+  if (kolIdx >= 0) baseDir.splice(kolIdx + 1, 0, 'kalender', 'visit', 'uploads', 'chat', 'validasi')
+  else baseDir.push('kalender', 'visit', 'uploads', 'chat', 'validasi')
   TP_NAV_BY_ROLE.direktur = [...baseDir, 'portofolio', 'admin']
 }
 

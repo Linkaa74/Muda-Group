@@ -282,13 +282,13 @@
 .tp-field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1rem; }
 .tp-field label, .tp-label-b { font-weight: 700; color: var(--ink); font-size: .9rem; }
 .tp-req { font-weight: 600; color: var(--muted); font-size: .85rem; }
-.tp-field input, .tp-field select, .tp-field textarea, .tp-input {
+.tp-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .tp-field select, .tp-field textarea, .tp-input {
   font: inherit; font-size: .95rem; color: var(--deep); background: #fff; min-height: 2.85rem;
   padding: .55rem .85rem; border: 1.5px solid #CBD5E1; border-radius: 10px; width: 100%;
   transition: border-color .15s, box-shadow .15s;
 }
 .tp-field textarea, .tp-input { min-height: 0; }
-.tp-field input:focus, .tp-field select:focus, .tp-field textarea:focus, .tp-input:focus {
+.tp-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, .tp-field select:focus, .tp-field textarea:focus, .tp-input:focus {
   border-color: var(--azure);
   box-shadow: 0 0 0 3px rgba(2, 132, 199, .15);
   outline: none;
@@ -1521,4 +1521,206 @@ textarea.inv-input { resize: vertical; }
   line-height: 1.42;
   color: var(--deep);
 }
+.tp-cal-timeline--bottom {
+  margin-top: 1.15rem;
+  margin-bottom: 0;
+}
+
+/* ---------- Aligned Submenu Permissions Grid (Admin Modal) ---------- */
+.tp-submenu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: .48rem;
+  margin-top: .35rem;
+}
+.tp-submenu-opt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.35rem;
+  padding: .38rem .65rem;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  cursor: pointer;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--ink);
+  transition: border-color .15s, background-color .15s;
+}
+.tp-submenu-opt:hover { border-color: var(--navy); background: #F8FAFC; }
+.tp-submenu-opt:has(input:checked) { border-color: var(--navy); background: var(--mist); font-weight: 700; }
+.tp-field .tp-submenu-chk,
+input.tp-submenu-chk {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  accent-color: var(--navy);
+  flex: 0 0 16px;
+  cursor: pointer;
+}
+.tp-submenu-opt span {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- QR Code TTD Otomatis & Hapus TTD ---------- */
+.tp-sig-qr {
+  margin-top: .45rem;
+  padding: .5rem .65rem;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  background: #F8FAFC;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+.tp-sig-qr-code {
+  flex-shrink: 0;
+  padding: 4px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tp-sig-qr-svg { display: block; }
+.tp-sig-qr-meta {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: grid;
+  gap: .15rem;
+}
+.tp-sig-qr-meta strong {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-size: .78rem;
+  color: #0F4C81;
+}
+.tp-sig-qr-meta span {
+  font-size: .76rem;
+  color: var(--deep);
+}
+.tp-sig-qr-meta code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .72rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------- Chat Tag Picker, Inline Edit & Message Actions ---------- */
+.tp-chat-compose {
+  position: relative;
+  border-top: 1px solid var(--line);
+  background: #F8FAFC;
+}
+.tp-chat-compose .tp-chat-form {
+  border-top: 0;
+}
+.tp-chat-tag-menu {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(12, 38, 73, 0.14);
+  padding: .35rem;
+  z-index: 30;
+  display: grid;
+  gap: .2rem;
+}
+.tp-chat-tag-menu[hidden] { display: none; }
+.tp-chat-tag-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  width: 100%;
+  padding: .45rem .65rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: .85rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.tp-chat-tag-item:hover { background: #EFF6FF; }
+.tp-chat-tag-item small {
+  color: #0F4C81;
+  font-weight: 600;
+  font-size: .76rem;
+}
+.tp-chat-actions {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .15rem;
+  flex-wrap: wrap;
+}
+.tp-chat-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .18rem .45rem;
+  border-radius: 6px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--deep);
+  cursor: pointer;
+}
+.tp-chat-act-btn:hover { border-color: var(--navy); color: var(--ink); }
+.tp-chat-act-btn--bad { color: #B91C1C; border-color: #FECACA; }
+.tp-chat-act-btn--bad:hover { background: #FEF2F2; border-color: #EF4444; }
+.tp-chat-mention-hi {
+  background: #DBEAFE;
+  color: #0F4C81;
+  font-weight: 700;
+  padding: 0 .25rem;
+  border-radius: 4px;
+}
+.tp-chat-edit-form {
+  display: grid;
+  gap: .4rem;
+  margin-top: .25rem;
+}
+
+/* ---------- CMS Logo Marquee & Thumbnails ---------- */
+.tp-marquee-admin-list {
+  display: grid;
+  gap: .55rem;
+  margin-top: .75rem;
+}
+.tp-marquee-admin-thumb {
+  height: 40px;
+  width: 92px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
 
