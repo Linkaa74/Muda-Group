@@ -250,6 +250,13 @@ function tpLoad() {
         if (!Array.isArray(d.userSignatures)) d.userSignatures = []
         if (!Array.isArray(d.appUsers) || !d.appUsers.length) d.appUsers = tpDefaultAppUsers()
         if (!d.systemConfigs || typeof d.systemConfigs !== 'object') d.systemConfigs = tpDefaultSystemConfigs()
+        if (!Array.isArray(d.systemConfigs.navOrder) || !d.systemConfigs.navOrder.length) {
+          d.systemConfigs.navOrder = tpDefaultSystemConfigs().navOrder.slice()
+        } else if (!d.systemConfigs.navOrder.includes('visit')) {
+          const kIdx = d.systemConfigs.navOrder.indexOf('kalender')
+          if (kIdx >= 0) d.systemConfigs.navOrder.splice(kIdx + 1, 0, 'visit')
+          else d.systemConfigs.navOrder.push('visit')
+        }
         if (!Array.isArray(d.systemConfigs.dashboardWidgets)) d.systemConfigs.dashboardWidgets = tpDefaultSystemConfigs().dashboardWidgets
         if (!Array.isArray(d.systemConfigs.customSubmenus)) d.systemConfigs.customSubmenus = []
         const stampCols = ['liveSessions', 'postMetrics', 'kolCampaigns', 'brandFollowers', 'scheduledPosts', 'designAssets', 'incidentTickets', 'uploads']

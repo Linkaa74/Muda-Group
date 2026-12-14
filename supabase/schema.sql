@@ -257,6 +257,8 @@ create table if not exists public.landing_portfolios (
   title text not null,
   summary text not null default '',
   image_url text not null default '',
+  href text not null default '',
+  external_url text not null default '',
   metrics_highlight text not null default '',
   sort_order integer not null default 0,
   is_active boolean not null default true,
@@ -368,6 +370,9 @@ alter table public.media_assets add column if not exists signature_qr_payload te
 alter table public.media_assets add column if not exists signature_data_url text not null default '';
 alter table public.media_assets add column if not exists signature_validated_at timestamptz;
 
+alter table public.landing_portfolios add column if not exists href text not null default '';
+alter table public.landing_portfolios add column if not exists external_url text not null default '';
+
 do $$
 begin
   if not exists (
@@ -410,13 +415,14 @@ insert into public.app_users (email, name, full_name, employee_id, bio, role, po
 values
   ('ariqoh@direktur.id', 'Ariqoh', 'Ariqoh Salma', 'MG-DIR-001', 'Direktur Utama Muda Group — memimpin strategi agensi, pengawasan operasional lintas klien, dan persetujuan akhir.', 'SUPER_ADMIN', 'direktur', '', null, 'Direktur Utama', true),
   ('sekretaris@upsociety.id', 'Sekretaris', 'Sekretaris Muda Group', 'MG-SEK-002', 'Sekretaris & Keuangan — mengelola administrasi pembayaran, kas operasional, dan validasi dokumen resmi.', 'SEKRETARIS', 'sekretaris', '', null, 'Sekretaris', true),
-  ('okta@manajemen.id', 'Okta Wijaya', 'Okta Wijaya', 'MG-MOP-002', '', 'PIC', 'manajer', '', null, 'Manajer Operasional', true),
-  ('samudra@konten.id', 'Samudra Pratama', 'Samudra Pratama', 'MG-KNT-003', '', 'PIC', 'pic_konten', '', null, 'Content Creator', true),
-  ('rizky@live.id', 'Rizky Ramadhan', 'Rizky Ramadhan', 'MG-LIV-004', '', 'PIC', 'pic_live', '', null, 'Talent Live', true),
-  ('dinda@talentvideo.id', 'Dinda Maharani', 'Dinda Maharani', 'MG-TVD-005', '', 'PIC', 'talent_video', '', null, 'Talent Video', true),
-  ('arofi@desain.id', 'Arofi Nugroho', 'Arofi Nugroho', 'MG-DSN-006', '', 'PIC', 'pic_desain', '', null, 'Graphic Design', true),
-  ('faiza@kol.id', 'Faiza Azzahra', 'Faiza Azzahra', 'MG-KOL-007', '', 'PIC', 'pic_kol', '', null, 'KOL Specialist', true),
-  ('nadia@mc.id', 'Nadia Kusuma', 'Nadia Kusuma', 'MG-MKC-008', '', 'PIC', 'pic_mc', '', null, 'PIC Marketing Communication', true),
+  ('okta@manajemen.id', 'Okta Wijaya', 'Okta Wijaya', 'MG-MOP-002', '', 'MANAJER_OPERASIONAL', 'manajer', '', null, 'Manajer Operasional', true),
+  ('samudra@konten.id', 'Samudra Pratama', 'Samudra Pratama', 'MG-KNT-003', '', 'CONTENT_CREATOR', 'pic_konten', '', null, 'Content Creator', true),
+  ('rizky@live.id', 'Rizky Ramadhan', 'Rizky Ramadhan', 'MG-LIV-004', '', 'LIVE', 'pic_live', '', null, 'Talent Live', true),
+  ('dinda@talentvideo.id', 'Dinda Maharani', 'Dinda Maharani', 'MG-TVD-005', '', 'CONTENT_CREATOR', 'talent_video', '', null, 'Talent Video', true),
+  ('arofi@desain.id', 'Arofi Nugroho', 'Arofi Nugroho', 'MG-DSN-006', '', 'GRAPHIC_DESIGN', 'pic_desain', '', null, 'Graphic Design', true),
+  ('faiza@kol.id', 'Faiza Azzahra', 'Faiza Azzahra', 'MG-KOL-007', '', 'KOL', 'pic_kol', '', null, 'KOL Specialist', true),
+  ('nadia@mc.id', 'Nadia Kusuma', 'Nadia Kusuma', 'MG-MKC-008', '', 'MARCOM', 'pic_mc', '', null, 'PIC Marketing Communication', true),
+  ('bagas@admin.id', 'Bagas Pratama', 'Bagas Pratama', 'MG-ADM-009', '', 'ADMIN_HANDLING', 'admin_handling', '', null, 'Admin Handling', true),
   ('klien.alto@demo.test', 'Tim Klien Alto', 'Tim Klien Alto', '', '', 'Client', 'klien', 'alto', 'Alto', 'Klien Partner Alto', true),
   ('klien.neabeauty@demo.test', 'Tim Klien Nea Beauty', 'Tim Klien Nea Beauty', '', '', 'Client', 'klien', 'neabeauty', 'Nea Beauty', 'Klien Partner Nea Beauty', true),
   ('klien.milkypedia@demo.test', 'Tim Klien Milkypedia', 'Tim Klien Milkypedia', '', '', 'Client', 'klien', 'milkypedia', 'Milkypedia', 'Klien Partner Milkypedia', true),
@@ -451,10 +457,21 @@ update public.app_users set client_id = lower(regexp_replace(coalesce(brand, '')
 -- Seed default Dynamic System Configs
 insert into public.system_configs (key, value, updated_by)
 values
-  ('navOrder', '["ringkasan","konten","video","live","kol","kalender","uploads","performa","risiko","riwayat","chat","validasi","dataklien","karyawan","bayar","pph","surat","admin","pengaturan"]'::jsonb, 'ariqoh@direktur.id'),
+  ('navOrder', '["ringkasan","konten","video","live","kol","kalender","visit","uploads","performa","risiko","riwayat","pantau","infoclient","dataklien","karyawan","bayar","pph","surat","validasi","chat","pengaturan","admin"]'::jsonb, 'ariqoh@direktur.id'),
   ('dashboardWidgets', '[{"id":"stats","label":"Kartu Ringkasan KPI","enabled":true},{"id":"planner_notice","label":"Informasi Tambahan & Batas Waktu","enabled":true},{"id":"alerts","label":"Peringatan & Tindak Lanjut","enabled":true},{"id":"charts","label":"Grafik Performa & Funnel","enabled":true},{"id":"role_extra","label":"Ringkasan Operasional Tambahan","enabled":true}]'::jsonb, 'ariqoh@direktur.id'),
   ('wa_payroll_template', '"Halo {nama} ({posisi}),\n\nBerikut rincian gaji Anda bulan ini:\n{rincian}\nTotal Gaji Diterima: {total}\n\nTerima kasih,\nMuda Group"'::jsonb, 'ariqoh@direktur.id')
 on conflict (key) do nothing;
+
+-- Seed default Editorial Landing Portfolios (Photography / Illustration only, zero logos)
+insert into public.landing_portfolios (id, client_name, category, title, summary, image_url, href, external_url, metrics_highlight, sort_order, is_active)
+values
+  ('pf-milkypedia', 'Milkypedia', 'Konten & Kampanye F&B', 'Milkypedia Reels & Promo Launch', 'Pertumbuhan audiens organik serta aktivasi kreator kuliner.', '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg', '#/portofolio/milkypedia', '#/portofolio/milkypedia', '+140% Reach', 1, true),
+  ('pf-neabeauty', 'Nea Beauty', 'Skincare Live & Konten', 'Nea Beauty Live Commerce', 'Edukasi bahan aktif skincare dan konversi sesi siaran harian.', '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg', '#/portofolio/neabeauty', '#/portofolio/neabeauty', '+88% Checkout', 2, true),
+  ('pf-trily', 'Trily', 'Fashion & Short Video', 'Trily Daily Collection', 'Produksi video pendek gaya hidup dan katalog sosial.', '/src/assets/images/portfolio_trily_lifestyle_1797243070468.jpg', '#/portofolio/trily', '#/portofolio/trily', '3.2x Engagement', 3, true),
+  ('pf-intowncell', 'Intowncell', 'Ritel & Performance', 'Intowncell Tech Showcase', 'Konten review gadget dan kampanye promo regional.', '/src/assets/images/portfolio_intowncell_tech_1797243071172.jpg', '#/portofolio/intowncell', '#/portofolio/intowncell', '+65% Leads', 4, true),
+  ('pf-kominfo', 'Kominfo', 'Komunikasi Publik', 'Kampanye Informasi Digital', 'Produksi aset grafis dan distribusi konten edukasi publik.', '/src/assets/images/portfolio_kominfo_literacy_1797243071663.jpg', '#kontak', '#kontak', 'Publik Terjangkau', 5, true),
+  ('pf-alto', 'Alto', 'Official Store Growth', 'Alto Footwear Digital Launch', 'Konten produk terstruktur dan katalog marketplace resmi.', '/src/assets/images/portfolio_alto_urban_1797243072043.jpg', '#/portofolio/alto', '#/portofolio/alto', '+110% Views', 6, true)
+on conflict (id) do nothing;
 
 insert into public.document_settings (id, company_name, letterhead_logo_url, address, contact_line, updated_by)
 values (
@@ -559,6 +576,7 @@ create policy "app_users_read_self_or_admin" on public.app_users
   for select using (
     public.is_super_admin()
     or lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    or (public.current_client_brand() is null and auth.role() = 'authenticated')
   );
 
 drop policy if exists "app_users_admin_write" on public.app_users;
@@ -618,14 +636,31 @@ create policy "calendar_pic_or_admin_write" on public.content_calendar
     public.is_super_admin()
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
     )
   )
   with check (
     public.is_super_admin()
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
+    )
+  );
+
+drop policy if exists "calendar_client_feedback_update" on public.content_calendar;
+create policy "calendar_client_feedback_update" on public.content_calendar
+  for update using (
+    public.current_client_brand() is not null
+    and (
+      lower(brand) = lower(public.current_client_brand())
+      or (public.current_client_id() is not null and lower(regexp_replace(brand, '[^a-zA-Z0-9]+', '', 'g')) = lower(public.current_client_id()))
+    )
+  )
+  with check (
+    public.current_client_brand() is not null
+    and (
+      lower(brand) = lower(public.current_client_brand())
+      or (public.current_client_id() is not null and lower(regexp_replace(brand, '[^a-zA-Z0-9]+', '', 'g')) = lower(public.current_client_id()))
     )
   );
 
@@ -687,7 +722,7 @@ create policy "client_incidents_read" on public.client_incidents
     )
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
     )
   );
 
@@ -697,7 +732,7 @@ create policy "client_incidents_write" on public.client_incidents
     public.is_super_admin()
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
     )
     or (
       public.current_client_brand() is not null
@@ -708,7 +743,7 @@ create policy "client_incidents_write" on public.client_incidents
     public.is_super_admin()
     or (
       public.current_client_brand() is null
-      and lower(pic_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and auth.role() = 'authenticated'
     )
     or (
       public.current_client_brand() is not null
@@ -838,6 +873,7 @@ create table if not exists public.client_monitoring (
 
 create index if not exists idx_client_monitoring_brand on public.client_monitoring (lower(brand), mon_date desc);
 
+grant select, insert, update, delete on public.client_recommendations, public.client_monitoring to authenticated;
 alter table public.client_recommendations enable row level security;
 alter table public.client_monitoring enable row level security;
 
@@ -982,13 +1018,34 @@ create policy "portal_sessions_self_or_admin" on public.portal_sessions
     or lower(user_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
   );
 
--- Enable Supabase Realtime Sync across core workspace tables
+-- Enable Supabase Realtime Sync (Full Replica Identity + All Workspace Tables)
+alter table public.app_users replica identity full;
+alter table public.clients replica identity full;
+alter table public.system_configs replica identity full;
+alter table public.content_calendar replica identity full;
+alter table public.visit_schedules replica identity full;
+alter table public.media_assets replica identity full;
+alter table public.portal_records replica identity full;
+alter table public.subsidiaries replica identity full;
+alter table public.client_incidents replica identity full;
+alter table public.finance_records replica identity full;
+alter table public.kol_details replica identity full;
+alter table public.document_settings replica identity full;
+alter table public.landing_portfolios replica identity full;
+alter table public.workspace_chats replica identity full;
+alter table public.document_validations replica identity full;
+alter table public.client_recommendations replica identity full;
+alter table public.client_monitoring replica identity full;
+alter table public.user_signatures replica identity full;
+alter table public.portal_sessions replica identity full;
+
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     begin alter publication supabase_realtime add table public.content_calendar; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.visit_schedules; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.media_assets; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.portal_records; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.app_users; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.clients; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.subsidiaries; exception when duplicate_object then null; end;

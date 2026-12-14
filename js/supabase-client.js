@@ -173,7 +173,7 @@
     if (!state.client || typeof state.client.channel !== 'function' || _realtimeChannel) return;
     try {
       var tables = [
-        'content_calendar', 'visit_schedules', 'media_assets', 'app_users', 'clients', 'subsidiaries',
+        'content_calendar', 'visit_schedules', 'media_assets', 'portal_records', 'app_users', 'clients', 'subsidiaries',
         'client_incidents', 'system_configs', 'finance_records',
         'kol_details', 'document_settings', 'landing_portfolios',
         'workspace_chats', 'document_validations', 'user_signatures', 'portal_sessions',
@@ -466,6 +466,11 @@
             try { localStorage.setItem('muda_front_v1', JSON.stringify(row.value)); } catch (e) { /* ignore */ }
           }
         });
+        if (Array.isArray(tpLocal.systemConfigs.navOrder) && tpLocal.systemConfigs.navOrder.indexOf('visit') === -1) {
+          var vIdx = tpLocal.systemConfigs.navOrder.indexOf('kalender');
+          if (vIdx >= 0) tpLocal.systemConfigs.navOrder.splice(vIdx + 1, 0, 'visit');
+          else tpLocal.systemConfigs.navOrder.push('visit');
+        }
         changedTp = true;
       }
 
@@ -1073,7 +1078,7 @@
 
   async function syncSharedFromServer(topic) {
     try {
-      var res = await fetch('/api/portal-sync', { cache: 'no-store' });
+      var res = await fetch('/api/portal-sync', { cache: 'no-store', headers: buildAuthHeaders() });
       if (!res.ok) return false;
       var data = await res.json();
       if (!data || !data.ok) return false;
@@ -1096,8 +1101,14 @@
           }
         });
       }
+      if (tpLocal.systemConfigs && Array.isArray(tpLocal.systemConfigs.navOrder) && tpLocal.systemConfigs.navOrder.indexOf('visit') === -1) {
+        var svIdx = tpLocal.systemConfigs.navOrder.indexOf('kalender');
+        if (svIdx >= 0) tpLocal.systemConfigs.navOrder.splice(svIdx + 1, 0, 'visit');
+        else tpLocal.systemConfigs.navOrder.push('visit');
+        changedTp = true;
+      }
       if (data.extShared && typeof data.extShared === 'object' && Object.keys(data.extShared).length) {
-        ['clientProfiles', 'employees', 'suratList', 'pph21', 'clientSalaries', 'data'].forEach(function (k) {
+        ['clientProfiles', 'employees', 'suratList', 'pph21', 'clientSalaries', 'payments', 'data'].forEach(function (k) {
           if (data.extShared[k] !== undefined) {
             extLocal[k] = data.extShared[k];
             changedExt = true;
@@ -1148,6 +1159,89 @@
         changedTp = true;
       }
 
+      if (Array.isArray(data.sbAssets) && data.sbAssets.length) {
+        tpLocal.uploads = data.sbAssets.map(function (m) {
+          var p = m.payload && typeof m.payload === 'object' ? m.payload : {};
+          return Object.assign({}, p, {
+            id: m.id,
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(m.brand || p.brand || 'Alto') : (m.brand || p.brand || 'Alto'),
+            title: m.title || p.title || 'Media',
+            category: p.category || m.collection || 'uploads',
+            kind: m.kind || p.kind || 'image',
+            pic_email: m.pic_email || p.pic_email || '',
+            owner: m.owner_id || p.owner || 'pic_konten',
+            ownerRole: p.ownerRole || m.owner_id || 'pic_konten',
+            thumbnail_url: m.thumbnail_url || p.thumbnail_url || m.hd_file_url || '',
+            hd_file_url: m.hd_file_url || p.hd_file_url || '',
+            mediaUrl: m.hd_file_url || p.mediaUrl || '',
+            storage_path: m.storage_path || p.storage_path || '',
+            fileSize: Number(m.size_bytes || p.fileSize || 0),
+            annual_refresh_acc: Boolean(m.annual_refresh_acc),
+            annual_refresh_acc_by: m.annual_refresh_acc_by || '',
+            annual_refresh_acc_at: m.annual_refresh_acc_at || '',
+            has_signature: Boolean(m.has_signature ?? p.has_signature),
+            signature_hash: m.signature_hash || p.signature_hash || '',
+            signature_signer: m.signature_signer || p.signature_signer || '',
+            signature_role: m.signature_role || p.signature_role || '',
+            signature_qr_payload: m.signature_qr_payload || p.signature_qr_payload || '',
+            signature_data_url: m.signature_data_url || p.signature_data_url || '',
+            signature_validated_at: m.signature_validated_at || p.signature_validated_at || '',
+            created_at: m.created_at || p.created_at || ''
+          });
+        });
+        changedTp = true;
+      }
+
+      if (Array.isArray(data.sbIncidents) && data.sbIncidents.length) {
+        tpLocal.incidentTickets = data.sbIncidents.map(function (inc) {
+          return {
+            id: inc.id,
+            client_id: inc.client_id || '',
+            brand: window.PortalSchema ? window.PortalSchema.normalizeClientName(inc.brand) : inc.brand,
+            pic_email: inc.pic_email || '',
+            sessionId: inc.session_id || '',
+            category: inc.category || 'human_error',
+            platform: inc.platform || '',
+            sessionDate: inc.session_date ? String(inc.session_date).slice(0, 10) : '',
+            analysis: inc.analysis || '',
+            evidence_url: inc.evidence_url || '',
+            severity: inc.severity || 'medium',
+            status: inc.status || 'open',
+            handoverRequested: Boolean(inc.handover_requested),
+            handoverApprovedByClient: Boolean(inc.handover_approved_by_client),
+            clientHandoverFeedback: inc.client_handover_feedback || '',
+            created_at: inc.created_at || '',
+            isDeleted: false
+          };
+        });
+        changedTp = true;
+      }
+
+      if (Array.isArray(data.sbClients) && data.sbClients.length) {
+        extLocal.clientProfiles = extLocal.clientProfiles || {};
+        data.sbClients.forEach(function (cl) {
+          var cName = window.PortalSchema ? window.PortalSchema.normalizeClientName(cl.name) : cl.name;
+          extLocal.clientProfiles[cName] = {
+            id: cl.id,
+            name: cName,
+            email: cl.email || '',
+            phone: cl.phone || '',
+            wa_number: cl.wa_number || '',
+            status: cl.status === 'PROSPECT' ? 'PROSPECT' : 'ACTIVE',
+            service_scopes: Array.isArray(cl.service_scopes) && cl.service_scopes.length ? cl.service_scopes : ['Integrasi Penuh'],
+            address: cl.address || '',
+            pic_contact: cl.pic_contact || '',
+            brand_notes: cl.brand_notes || '',
+            operational_details: cl.operational_details || '',
+            payroll_budget: Number(cl.payroll_budget || 0),
+            payroll_acc_status: Boolean(cl.payroll_acc_status),
+            payroll_acc_by: cl.payroll_acc_by || '',
+            payroll_acc_at: cl.payroll_acc_at || ''
+          };
+        });
+        changedExt = true;
+      }
+
       if (Array.isArray(data.sbUsers) && data.sbUsers.length) {
         tpLocal.appUsers = data.sbUsers;
         changedTp = true;
@@ -1179,11 +1273,38 @@
         changedTp = true;
       }
       if (Array.isArray(data.kolDetails)) {
-        tpLocal.kolDetails = data.kolDetails;
+        tpLocal.kolDetails = data.kolDetails.map(function (k) {
+          return Object.assign({}, k, {
+            fee: window.PortalSchema ? window.PortalSchema.parseIdrAmount(k.fee) : (Number(k.fee) || 0)
+          });
+        });
         changedTp = true;
       }
       if (Array.isArray(data.financeRecords)) {
-        extLocal.financeRecords = data.financeRecords;
+        extLocal.financeRecords = data.financeRecords.map(function (f) {
+          return Object.assign({}, f, {
+            amount: window.PortalSchema ? window.PortalSchema.parseIdrAmount(f.amount) : (Number(f.amount) || 0)
+          });
+        });
+        if (data.financeRecords.length) {
+          extLocal.payments = data.financeRecords.map(function (f) {
+            var meta = f.payload && typeof f.payload === 'object' ? f.payload : {};
+            return {
+              id: f.id,
+              tanggal: String(f.date || '').slice(0, 10),
+              penerima: meta.penerima || f.notes || f.title || 'Vendor',
+              deskripsi: meta.deskripsi || f.title || '',
+              kategori: f.category || 'Operasional',
+              jenis: f.record_type || 'pengeluaran',
+              nominal: window.PortalSchema ? window.PortalSchema.parseIdrAmount(f.amount) : (Number(f.amount) || 0),
+              status: f.status || 'diajukan',
+              pengaju: meta.pengaju || 'direktur',
+              pengajuLabel: meta.pengajuLabel || f.created_by || 'Tim',
+              created_by: f.created_by || f.pic_email || '',
+              log: Array.isArray(meta.log) ? meta.log : []
+            };
+          });
+        }
         changedExt = true;
       }
       if (Array.isArray(data.recommendations)) {

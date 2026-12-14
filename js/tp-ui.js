@@ -2424,16 +2424,21 @@ function tpPanelTemplate() {
 }
 
 /* ---------- Pemasangan: menu, panel, dan aksi ---------- */
-Object.assign(TP_TITLES, { aset: 'Aset Desain', video: 'Analisis Video', template: 'Template Dokumen', admin: 'Admin & Akses', chat: 'Room Chat', validasi: 'Validasi TTD' })
-Object.assign(TP_NAV_ICON, { aset: 'Image', video: 'Play', template: 'FileText', admin: 'ShieldCheck', chat: 'MessageSquare', validasi: 'ShieldCheck' })
+Object.assign(TP_TITLES, { aset: 'Aset Desain', video: 'Analisis Video', visit: 'Kalender Visit', template: 'Template Dokumen', admin: 'Admin & Akses', chat: 'Room Chat', validasi: 'Validasi TTD' })
+Object.assign(TP_NAV_ICON, { aset: 'Image', video: 'Play', visit: 'MapPin', template: 'FileText', admin: 'ShieldCheck', chat: 'MessageSquare', validasi: 'ShieldCheck' })
 Object.assign(TP_NAV_BY_ROLE, {
-  direktur: ['ringkasan', 'konten', 'live', 'kol', 'chat', 'validasi', 'template', 'performa', 'risiko', 'riwayat', 'admin'],
-  sekretaris: ['ringkasan', 'bayar', 'chat', 'validasi', 'kalender', 'uploads', 'riwayat'],
-  manajer: ['ringkasan', 'konten', 'live', 'kol', 'kalender', 'chat', 'validasi', 'performa', 'risiko', 'riwayat'],
-  pic_konten: ['ringkasan', 'konten', 'video', 'kalender', 'chat', 'validasi', 'performa', 'riwayat'],
-  pic_desain: ['ringkasan', 'aset', 'kalender', 'chat', 'validasi', 'performa', 'riwayat'],
+  direktur: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'uploads', 'performa', 'risiko', 'riwayat', 'pantau', 'infoclient', 'dataklien', 'karyawan', 'bayar', 'pph', 'surat', 'validasi', 'template', 'chat', 'admin'],
+  sekretaris: ['bayar', 'karyawan', 'pph', 'surat', 'chat'],
+  manajer: ['ringkasan', 'konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'uploads', 'risiko', 'riwayat', 'chat'],
+  pic_konten: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat'],
+  talent_video: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat'],
+  pic_desain: ['ringkasan', 'kalender', 'visit', 'uploads', 'riwayat', 'risiko', 'chat'],
+  pic_live: ['ringkasan', 'live', 'kalender', 'visit', 'riwayat', 'risiko', 'chat'],
+  pic_kol: ['ringkasan', 'kol', 'kalender', 'visit', 'riwayat', 'risiko', 'chat'],
+  admin_handling: ['ringkasan', 'kalender', 'visit', 'uploads', 'risiko', 'riwayat', 'pantau', 'chat'],
+  pic_mc: ['ringkasan', 'kalender', 'visit', 'pantau', 'risiko', 'riwayat', 'chat', 'konten', 'infoclient'],
 })
-TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length, ['Menu utama', ['ringkasan']], ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'aset']], ['Kolaborasi & TTD', ['chat', 'validasi']], ['Analisis', ['performa', 'livetalent']], ['Dokumen', ['template']], ['Pengawasan', ['risiko', 'riwayat']], ['Sistem', ['admin']])
+TP_NAV_GROUPS.splice(0, TP_NAV_GROUPS.length, ['Menu utama', ['ringkasan']], ['Laporan', ['konten', 'video', 'live', 'kol', 'kalender', 'visit', 'aset', 'uploads']], ['Kolaborasi & TTD', ['chat', 'validasi']], ['Analisis', ['performa', 'livetalent']], ['Dokumen', ['template']], ['Informasi', ['risiko', 'riwayat']], ['Monitoring', ['pantau', 'infoclient', 'dataklien']], ['SDM & Keuangan', ['karyawan', 'bayar', 'pph']], ['Surat', ['surat']], ['Sistem', ['admin']])
 
 Object.assign(TP_ACTS, {
   invoice: () => tpInvoiceOpen(),
@@ -2466,14 +2471,14 @@ document.addEventListener('change', (e) => {
 
 /* ---------- v10: beranda ringkas, fokus per jabatan, dan slider kampanye ---------- */
 const TP_TIPS = {
-  direktur: ['Pantau Laporan Live, Laporan Konten, dan jadwal gabungan semua PIC di Kalender.', 'Perbarui daftar PIC/karyawan & pantau akumulasi gaji otomatis di menu Data Karyawan.', 'Klik setiap klien di menu Data Klien untuk melihat & mengatur rincian gaji per posisi.'],
-  manajer: ['Susun jadwal minggu ini dan pantau Laporan Live/Konten di Kalender.', 'Perbarui nama karyawan per posisi di Data Karyawan serta atur alokasi gaji tiap klien di Data Klien.', 'Tinjau pengajuan jeda platform yang menunggu klien.'],
-  pic_konten: ['Isi unggahan Video, Foto/Feed, dan Story yang baru tayang.', 'Cek engagement unggahan terbaru.', 'Catat followers klien di akhir bulan.'],
-  pic_live: ['Siapkan siaran berikutnya dan cek naskah.', 'Catat insiden dari platform beserta bukti tangkapan.', 'Pastikan ucapan host sesuai batas klaim produk.'],
-  talent_video: ['Periksa jadwal syuting & tayang video di Kalender sebelum tenggat berakhir.', 'Pantau performa video klien di Analisis Video.', 'Tambahkan catatan produksi video di Kalender bila perlu koordinasi dengan Manajer Operasional.'],
-  pic_desain: ['Periksa aset dengan views terendah untuk perbaikan visual.', 'Pastikan aset baru sudah tercatat di Aset Desain.', 'Bandingkan performa visual lewat Performa Klien.'],
-  pic_kol: ['Lengkapi data kampanye KOL yang masih proses rekap.', 'Tandai produk prioritas sesuai arahan klien.', 'Pantau kreator dengan reach paling rendah.'],
-  klien: ['Tinjau laporan yang menunggu persetujuan Anda.', 'Setujui aturan klaim produk yang masih tertunda.', 'Tulis arahan untuk konten berikutnya.'],
+  direktur: ['Pantau Laporan Live, Laporan Konten, Kalender Visit, dan jadwal gabungan semua PIC di Kalender.', 'Perbarui daftar PIC/karyawan & pantau akumulasi gaji otomatis di menu Data Karyawan.', 'Klik setiap klien di menu Data Klien untuk melihat & mengatur rincian gaji per posisi.'],
+  manajer: ['Susun jadwal minggu ini, jadwal Kalender Visit, dan pantau Laporan Live/Konten di Kalender.', 'Koordinasikan jadwal pengambilan konten bersama PIC Konten Kreator di Kalender Visit.', 'Tinjau pengajuan jeda platform yang menunggu klien.'],
+  pic_konten: ['Atur dan pantau jadwal kunjungan shooting & visit lokasi klien di menu Kalender Visit.', 'Isi unggahan Video, Foto/Feed, dan Story di Unggah Media serta pantau jadwal di Kalender.', 'Catat kendala produksi di Risiko & Insiden serta koordinasi tim di Room Chat.'],
+  pic_live: ['Siapkan siaran berikutnya dan cek jadwal Kalender & Kalender Visit.', 'Catat insiden dari platform beserta bukti tangkapan.', 'Pastikan ucapan host sesuai batas klaim produk.'],
+  talent_video: ['Periksa jadwal syuting, Kalender Visit lokasi, dan tayang video di Kalender sebelum tenggat berakhir.', 'Unggah materi & video terbaru di Unggah Media.', 'Tambahkan catatan produksi video di Kalender bila perlu koordinasi dengan Manajer Operasional.'],
+  pic_desain: ['Periksa jadwal desain di Kalender & jadwal produksi di Kalender Visit.', 'Unggah materi visual baru melalui menu Unggah Media.', 'Bandingkan dan selesaikan revisi melalui Room Chat & Kalender.'],
+  pic_kol: ['Lengkapi data kampanye KOL yang masih proses rekap.', 'Tandai produk prioritas sesuai arahan klien.', 'Pantau jadwal KOL & Kalender Visit yang terintegrasi di Kalender.'],
+  klien: ['Tinjau laporan yang menunggu persetujuan Anda.', 'Setujui aturan klaim produk yang masih tertunda.', 'Tulis arahan untuk konten berikutnya di Kalender.'],
 }
 const tpTodoKey = () => 'tp_todo_' + tpRoleKey()
 function tpTodoState() { try { return JSON.parse(localStorage.getItem(tpTodoKey()) || '{}') } catch (e) { return {} } }

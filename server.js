@@ -719,20 +719,38 @@ const DEFAULT_DOCUMENT_SETTINGS = {
   contact_line: 'Email: hallomuda@gmail.com · WhatsApp: 088991783835',
 };
 
+const EDITORIAL_PORTFOLIO_MAP = {
+  milkypedia: '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg',
+  neabeauty: '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg',
+  trily: '/src/assets/images/portfolio_trily_lifestyle_1797243070468.jpg',
+  intowncell: '/src/assets/images/portfolio_intowncell_tech_1797243071172.jpg',
+  kominfo: '/src/assets/images/portfolio_kominfo_literacy_1797243071663.jpg',
+  alto: '/src/assets/images/portfolio_alto_urban_1797243072043.jpg',
+};
+
+function resolveEditorialPortfolioImage(rawUrl, idOrClient) {
+  const safeImg = PortalSchema.safeProfileImageUrl(rawUrl || '') || '';
+  if (safeImg && !/^logos\//i.test(safeImg) && !/\/logos\//i.test(safeImg) && !/^brand\//i.test(safeImg)) {
+    return safeImg;
+  }
+  const key = String(idOrClient || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const matched = Object.keys(EDITORIAL_PORTFOLIO_MAP).find((k) => key.includes(k));
+  return matched ? EDITORIAL_PORTFOLIO_MAP[matched] : '/src/assets/images/portfolio_studio_production_1796360890934.jpg';
+}
+
 const DEFAULT_PORTFOLIOS = [
-  { id: 'pf-milkypedia', client_name: 'Milkypedia', category: 'Konten & Kampanye F&B', title: 'Milkypedia Reels & Promo Launch', summary: 'Pertumbuhan audiens organik serta aktivasi kreator kuliner.', image_url: '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg', href: '#/portofolio/milkypedia', metrics_highlight: '+140% Reach', sort_order: 1, is_active: true },
-  { id: 'pf-neabeauty', client_name: 'Nea Beauty', category: 'Skincare Live & Konten', title: 'Nea Beauty Live Commerce', summary: 'Edukasi bahan aktif skincare dan konversi sesi siaran harian.', image_url: '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg', href: '#/portofolio/neabeauty', metrics_highlight: '+88% Checkout', sort_order: 2, is_active: true },
-  { id: 'pf-trily', client_name: 'Trily', category: 'Fashion & Short Video', title: 'Trily Daily Collection', summary: 'Produksi video pendek gaya hidup dan katalog sosial.', image_url: 'logos/trily.png', href: '', metrics_highlight: '3.2x Engagement', sort_order: 3, is_active: true },
-  { id: 'pf-intowncell', client_name: 'Intowncell', category: 'Ritel & Performance', title: 'Intowncell Tech Showcase', summary: 'Konten review gadget dan kampanye promo regional.', image_url: 'logos/intowncell.png', href: '', metrics_highlight: '+65% Leads', sort_order: 4, is_active: true },
-  { id: 'pf-kominfo', client_name: 'Kominfo', category: 'Komunikasi Publik', title: 'Kampanye Informasi Digital', summary: 'Produksi aset grafis dan distribusi konten edukasi publik.', image_url: 'logos/kominfo.png', href: '', metrics_highlight: 'Publik Terjangkau', sort_order: 5, is_active: true },
-  { id: 'pf-alto', client_name: 'Alto', category: 'Official Store Growth', title: 'Alto Footwear Digital Launch', summary: 'Konten produk terstruktur dan katalog marketplace resmi.', image_url: 'logos/alto.png', href: '', metrics_highlight: '+110% Views', sort_order: 6, is_active: true },
+  { id: 'pf-milkypedia', client_name: 'Milkypedia', category: 'Konten & Kampanye F&B', title: 'Milkypedia Reels & Promo Launch', summary: 'Pertumbuhan audiens organik serta aktivasi kreator kuliner.', image_url: EDITORIAL_PORTFOLIO_MAP.milkypedia, href: '#/portofolio/milkypedia', metrics_highlight: '+140% Reach', sort_order: 1, is_active: true },
+  { id: 'pf-neabeauty', client_name: 'Nea Beauty', category: 'Skincare Live & Konten', title: 'Nea Beauty Live Commerce', summary: 'Edukasi bahan aktif skincare dan konversi sesi siaran harian.', image_url: EDITORIAL_PORTFOLIO_MAP.neabeauty, href: '#/portofolio/neabeauty', metrics_highlight: '+88% Checkout', sort_order: 2, is_active: true },
+  { id: 'pf-trily', client_name: 'Trily', category: 'Fashion & Short Video', title: 'Trily Daily Collection', summary: 'Produksi video pendek gaya hidup dan katalog sosial.', image_url: EDITORIAL_PORTFOLIO_MAP.trily, href: '#/portofolio/trily', metrics_highlight: '3.2x Engagement', sort_order: 3, is_active: true },
+  { id: 'pf-intowncell', client_name: 'Intowncell', category: 'Ritel & Performance', title: 'Intowncell Tech Showcase', summary: 'Konten review gadget dan kampanye promo regional.', image_url: EDITORIAL_PORTFOLIO_MAP.intowncell, href: '#/portofolio/intowncell', metrics_highlight: '+65% Leads', sort_order: 4, is_active: true },
+  { id: 'pf-kominfo', client_name: 'Kominfo', category: 'Komunikasi Publik', title: 'Kampanye Informasi Digital', summary: 'Produksi aset grafis dan distribusi konten edukasi publik.', image_url: EDITORIAL_PORTFOLIO_MAP.kominfo, href: '#kontak', metrics_highlight: 'Publik Terjangkau', sort_order: 5, is_active: true },
+  { id: 'pf-alto', client_name: 'Alto', category: 'Official Store Growth', title: 'Alto Footwear Digital Launch', summary: 'Konten produk terstruktur dan katalog marketplace resmi.', image_url: EDITORIAL_PORTFOLIO_MAP.alto, href: '#/portofolio/alto', metrics_highlight: '+110% Views', sort_order: 6, is_active: true },
 ];
 
 function normalizePortfolioPayload(p) {
   if (!p || typeof p !== 'object') return null;
   const clientName = String(p.client_name || p.client_brand || p.brand || p.title || '').trim();
-  const safeImg = PortalSchema.safeProfileImageUrl(p.image_url || '') || '';
-  const fixedImg = safeImg === 'logos/milkypedia.jpg' ? '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg' : safeImg;
+  const fixedImg = resolveEditorialPortfolioImage(p.image_url || '', clientName || p.id || '');
   const href = String(p.href || p.external_url || '').trim();
   return Object.assign({}, p, {
     client_name: clientName,
@@ -823,13 +841,15 @@ app.post('/api/portfolios', async (req, res) => {
       category: String(b.category || 'Digital Campaign').trim().slice(0, 120),
       title,
       summary: String(b.summary || '').trim().slice(0, 500),
-      image_url: PortalSchema.safeProfileImageUrl(b.image_url || '') || '',
+      image_url: resolveEditorialPortfolioImage(b.image_url || '', clientName || id),
+      href: validHref,
+      external_url: validHref,
       metrics_highlight: String(b.metrics_highlight || '').trim().slice(0, 80),
       sort_order: Math.max(0, Number(b.sort_order) || 0),
       is_active: b.is_active !== false,
       updated_at: new Date().toISOString(),
     };
-    const record = normalizePortfolioPayload({ ...dbRecord, href: validHref });
+    const record = normalizePortfolioPayload(dbRecord);
     const current = readJsonData('portfolios.json', DEFAULT_PORTFOLIOS);
     const arr = Array.isArray(current) ? current.slice() : DEFAULT_PORTFOLIOS.slice();
     const idx = arr.findIndex((x) => x && x.id === id);
@@ -1790,8 +1810,13 @@ app.get('/api/portal-sync', async (req, res) => {
     let sbUsers = null;
     let sbClients = null;
     let sbAssets = null;
+    let sbKol = null;
+    let sbFin = null;
+    let sbRec = null;
+    let sbMon = null;
+    let sbInc = null;
     if (sb) {
-      const [cRes, vRes, chRes, valRes, sigRes, uRes, clRes, aRes, snapRes] = await Promise.all([
+      const [cRes, vRes, chRes, valRes, sigRes, uRes, clRes, aRes, kolRes, finRes, recRes, monRes, incRes, snapRes] = await Promise.all([
         sb.from('content_calendar').select('*').limit(500),
         sb.from('visit_schedules').select('*').order('visit_date', { ascending: true }).limit(400),
         sb.from('workspace_chats').select('*').order('created_at', { ascending: true }).limit(250),
@@ -1800,6 +1825,11 @@ app.get('/api/portal-sync', async (req, res) => {
         sb.from('app_users').select('*').limit(200),
         sb.from('clients').select('*').limit(200),
         sb.from('media_assets').select('*').limit(400),
+        sb.from('kol_details').select('*').order('created_at', { ascending: false }).limit(400),
+        sb.from('finance_records').select('*').order('date', { ascending: false }).limit(400),
+        sb.from('client_recommendations').select('*').order('rec_date', { ascending: false }).limit(300),
+        sb.from('client_monitoring').select('*').order('mon_date', { ascending: false }).limit(300),
+        sb.from('client_incidents').select('*').order('created_at', { ascending: false }).limit(300),
         sb.from('portal_records').select('id,payload').in('id', ['shared_tp_snapshot', 'shared_ext_snapshot']),
       ]);
       if (!cRes.error && Array.isArray(cRes.data)) sbCal = cRes.data;
@@ -1810,6 +1840,11 @@ app.get('/api/portal-sync', async (req, res) => {
       if (!uRes.error && Array.isArray(uRes.data)) sbUsers = uRes.data;
       if (!clRes.error && Array.isArray(clRes.data)) sbClients = clRes.data;
       if (!aRes.error && Array.isArray(aRes.data)) sbAssets = aRes.data;
+      if (!kolRes.error && Array.isArray(kolRes.data)) sbKol = kolRes.data;
+      if (!finRes.error && Array.isArray(finRes.data)) sbFin = finRes.data;
+      if (!recRes.error && Array.isArray(recRes.data)) sbRec = recRes.data;
+      if (!monRes.error && Array.isArray(monRes.data)) sbMon = monRes.data;
+      if (!incRes.error && Array.isArray(incRes.data)) sbInc = incRes.data;
       if (!snapRes.error && Array.isArray(snapRes.data)) {
         snapRes.data.forEach((row) => {
           if (row && row.id === 'shared_tp_snapshot' && row.payload && typeof row.payload === 'object') {
@@ -1832,14 +1867,15 @@ app.get('/api/portal-sync', async (req, res) => {
       visitSchedules: Array.isArray(sbVisits) ? sbVisits : (Array.isArray(visits) ? visits : undefined),
       documentValidations: Array.isArray(sbVals) ? sbVals : (Array.isArray(validations) ? validations : undefined),
       userSignatures: Array.isArray(sbSigs) ? sbSigs : (Array.isArray(userSignatures) ? userSignatures : undefined),
-      kolDetails: Array.isArray(kolDetails) ? kolDetails : undefined,
-      financeRecords: Array.isArray(financeRecords) ? financeRecords : undefined,
-      recommendations: Array.isArray(recommendations) ? recommendations : undefined,
-      monitoring: Array.isArray(monitoring) ? monitoring : undefined,
+      kolDetails: Array.isArray(sbKol) ? sbKol : (Array.isArray(kolDetails) ? kolDetails : undefined),
+      financeRecords: Array.isArray(sbFin) ? sbFin : (Array.isArray(financeRecords) ? financeRecords : undefined),
+      recommendations: Array.isArray(sbRec) ? sbRec : (Array.isArray(recommendations) ? recommendations : undefined),
+      monitoring: Array.isArray(sbMon) ? sbMon : (Array.isArray(monitoring) ? monitoring : undefined),
       sbCal,
       sbUsers,
       sbClients,
       sbAssets,
+      sbIncidents: sbInc,
     });
   } catch (err) {
     console.warn('[Portal Sync GET]', err && err.message);
@@ -1864,6 +1900,7 @@ app.post('/api/portal-sync', async (req, res) => {
       if (Array.isArray(b.tp.visitSchedules)) writeJsonData('visit-schedules.json', b.tp.visitSchedules.slice(0, 600));
       if (Array.isArray(b.tp.documentValidations)) writeJsonData('document-validations.json', b.tp.documentValidations.slice(0, 300));
       if (Array.isArray(b.tp.workspaceChats)) writeJsonData('workspace-chats.json', b.tp.workspaceChats.slice(-300));
+      if (Array.isArray(b.tp.userSignatures)) writeJsonData('user-signatures.json', b.tp.userSignatures.slice(0, 300));
       if (sb) {
         await sb.from('portal_records').upsert({
           id: 'shared_tp_snapshot',
@@ -2205,19 +2242,19 @@ Pengguna saat ini sedang login di dalam Dashboard Portal sebagai:
 
 Panduan lengkap Portal Transparansi Muda Group:
 1. Hak & Cakupan Jabatan:
-   - direktur (SUPER_ADMIN / Direktur Utama): semua menu terbuka (Laporan Konten, Video, Live, KOL, Kalender, Aset, Materi, Unggahan, Informasi Risiko & Riwayat, Monitoring, Informasi Client, Data Klien, Karyawan, Pembayaran, PPh 21, Surat, Validasi Dokumen, Room Chat, Pengaturan, Pengaturan Sistem) serta Role Tester untuk menguji tampilan tiap jabatan.
+   - direktur (SUPER_ADMIN / Direktur Utama): semua menu terbuka (Laporan Konten, Video, Live, KOL, Kalender, Kalender Visit, Aset, Materi, Unggahan, Informasi Risiko & Riwayat, Monitoring, Informasi Client, Data Klien, Karyawan, Pembayaran, PPh 21, Surat, Validasi Dokumen, Room Chat, Pengaturan, Pengaturan Sistem).
    - sekretaris (SEKRETARIS / Sekretaris): hanya mengakses Pembayaran, SDM & Keuangan (Karyawan), PPh 21, Surat, Room Chat, dan Pengaturan.
-   - manajer (MANAJER_OPERASIONAL / Manajer Operasional): mengakses Ringkasan, Konten, Video, Live, KOL, Kalender, Aset, Materi, Unggahan, Informasi (Risiko & Riwayat), Room Chat, dan Pengaturan. Menu PPh 21, Pembayaran, Surat, Karyawan, Data Klien, Informasi Client, dan Sistem tidak tersedia untuk peran ini.
-   - pic_desain (GRAPHIC_DESIGN): Ringkasan, Kalender, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
-   - pic_konten (CONTENT_CREATOR): Ringkasan, Kalender, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
-   - pic_live (LIVE): Ringkasan, Laporan Live, Kalender, Riwayat, Risiko, Room Chat, Pengaturan.
-   - pic_kol (KOL): Ringkasan, KOL, Kalender, Riwayat, Risiko, Room Chat, Pengaturan.
-   - admin_handling (ADMIN_HANDLING): Ringkasan, Kalender, Unggahan, Risiko, Riwayat, Monitoring, Room Chat, Pengaturan.
-   - pic_mc (MARCOM): Ringkasan, Monitoring, Risiko, Riwayat, Room Chat, Laporan Konten, Informasi Client (Data Klien, Rekomendasi & Monitoring per Klien), Pengaturan.
+   - manajer (MANAJER_OPERASIONAL / Manajer Operasional): mengakses Ringkasan, Konten, Video, Live, KOL, Kalender, Kalender Visit, Aset, Materi, Unggahan, Informasi (Risiko & Riwayat), Room Chat, dan Pengaturan. Menu PPh 21, Pembayaran, Surat, Karyawan, Data Klien, Informasi Client, dan Sistem tidak tersedia untuk peran ini.
+   - pic_desain (GRAPHIC_DESIGN): Ringkasan, Kalender, Kalender Visit, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_konten (CONTENT_CREATOR / Talent Video): Ringkasan, Kalender, Kalender Visit, Unggahan, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_live (LIVE): Ringkasan, Laporan Live, Kalender, Kalender Visit, Riwayat, Risiko, Room Chat, Pengaturan.
+   - pic_kol (KOL): Ringkasan, KOL, Kalender, Kalender Visit, Riwayat, Risiko, Room Chat, Pengaturan.
+   - admin_handling (ADMIN_HANDLING): Ringkasan, Kalender, Kalender Visit, Unggahan, Risiko, Riwayat, Monitoring, Room Chat, Pengaturan.
+   - pic_mc (MARCOM): Ringkasan, Kalender, Kalender Visit, Monitoring, Risiko, Riwayat, Room Chat, Laporan Konten, Informasi Client (Data Klien, Rekomendasi & Monitoring per Klien), Pengaturan.
    - klien (Client / Brand Owner): Ringkasan, Laporan Konten, Laporan Live, KOL, Kalender (Planner khusus brand miliknya), Informasi Client (Rekomendasi & Monitoring miliknya), Informasi (Risiko & Riwayat), Room Chat (#global-tim & #klien-<brand> miliknya), Pengaturan.
 2. Aturan Penting Dashboard:
-   - Kalender terintegrasi langsung dengan Laporan Live, Laporan Konten, KOL, dan Google Calendar serta menampilkan TIMELINE FIX TIAP BULAN secara seragam di seluruh bulan.
-   - Room Chat terintegrasi real-time dengan Supabase dan otomatis memiliki room #global-tim serta #klien-<brand> mengikuti daftar klien aktif.
+   - Kalender & Kalender Visit terintegrasi langsung antar PIC (termasuk PIC Konten Kreator & Talent Video), Laporan Live, Laporan Konten, KOL, dan Google Calendar serta menampilkan TIMELINE FIX TIAP BULAN secara seragam di seluruh bulan.
+   - Room Chat terintegrasi real-time dengan Supabase & sinkronisasi multi-device dan otomatis memiliki room #global-tim serta #klien-<brand> mengikuti daftar klien aktif.
    - Informasi Client memusatkan Informasi Data Client, ringkasan metrik lintas modul, Rekomendasi, dan Monitoring tersegmentasi per klien. Menu Pembayaran hanya tersedia untuk Direktur dan Sekretaris.
 
 Aturan jawaban:
@@ -2233,16 +2270,16 @@ function buildPublicSystemPrompt(ctx = {}) {
   return `Anda adalah Asisten AI Resmi website Muda Group (agensi pemasaran digital & teknologi di Jawa Timur — Surabaya dan Malang). Jawab dalam bahasa Indonesia yang profesional, hangat, dan ringkas.
 
 Informasi resmi Muda Group:
-- Layanan utama:
-  1. Creative & Digital Agency (#/layanan/creative-digital-agency): strategi merek, pengelolaan media sosial, produksi konten, SEO, iklan berbayar (Meta/TikTok/Google Ads), manajemen KOL.
-  2. Digital Platform (#/layanan/digital-platform): website, aplikasi web, sistem internal & integrasi bisnis.
-  3. Media Sosial & Konten (#/layanan/media-sosial-konten): manajemen akun, kalender konten, live streaming, dan pelaporan bulanan.
+- Layanan utama (3 pilar terpadu):
+  1. Agency (#/layanan/creative-digital-agency): strategi merek, pengelolaan media sosial, manajemen official store & marketplace, produksi konten, SEO/SEM, iklan berbayar (Meta/TikTok/Google Ads), manajemen KOL, dan live commerce.
+  2. Platform (#/layanan/digital-platform): pembuatan website, aplikasi web, pengembangan game (Website & Game Development), digital management tools (seperti Beerdy), sistem internal & gamifikasi.
+  3. Event (#/layanan/media-sosial-konten): produksi media kreatif event, videotron, live streaming acara, video profile, serta dokumentasi acara profesional.
 - Anak perusahaan & ekosistem:
   - UPSociety (#/upsociety): spesialis media sosial untuk UMKM, korporasi, dan kreator. Tersedia Gratis Trial 1 bulan pertama (tanpa syarat) dan paket flat bulanan.
-  - Econ (http://miduconnect.rf.gd/), Beerdy (http://beerdy.my.id/), dan Alto Indonesia Official Store Shopee (https://shopee.co.id/altoofficialstore).
+  - Beerdy (http://beerdy.my.id/), Econ (http://miduconnect.rf.gd/), dan Mipo.
 - Portofolio: Milkypedia, Nea Beauty, Trily, Intowncell, Kominfo, dan Alto.
 - Daftar Akun Klien (#/daftar): formulir pendaftaran khusus untuk akun klien baru (pendaftaran PIC/Pimpinan tidak dibuka untuk umum; akun PIC dikelola internal oleh Direktur).
-- Portal & Pilih Peran (#/peran): halaman pemilihan anak perusahaan (UPSociety, Econ, Beerdy) serta pilihan peran untuk masuk ke dashboard Klien atau login PIC/Pimpinan (#/masuk/pic).
+- Portal & Pilih Peran (#/peran): halaman pemilihan anak perusahaan (UPSociety, Beerdy, Econ, Mipo) serta pilihan peran untuk masuk ke dashboard Klien atau login PIC/Pimpinan (#/masuk/pic).
 - Kontak resmi: Email hallomuda@gmail.com, WhatsApp/Telepon 088991783835 (tersedia tombol Chat WhatsApp & Scan QR di halaman kontak), atau Formulir Klien di #kontak (respons dalam 1x24 jam kerja).
 
 Halaman yang sedang dibuka pengunjung: ${route}.

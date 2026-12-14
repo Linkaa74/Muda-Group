@@ -2288,8 +2288,10 @@ function tpCalItems(monthIso, picFilter = 'ALL', typeFilter = 'ALL', opts = {}) 
     .map((v) => {
       const dIso = String(v.visit_date || v.date).slice(0, 10)
       const stUpper = String(v.status || 'TERJADWAL').toUpperCase()
-      const picUser = (TP.appUsers || []).find((u) => u && v.pic_email && String(u.email || '').toLowerCase() === String(v.pic_email).toLowerCase())
-      const picRoleKey = (picUser && picUser.portal_role_id) || 'manajer'
+      const picEmailLow = String(v.pic_email || '').trim().toLowerCase()
+      const picUser = (TP.appUsers || []).find((u) => u && picEmailLow && String(u.email || '').toLowerCase() === picEmailLow)
+      const mappedRole = (typeof PIC_ASSIGN !== 'undefined' && picEmailLow && PIC_ASSIGN[picEmailLow]) || ''
+      const picRoleKey = (picUser && picUser.portal_role_id) || mappedRole || (TP_SESS && TP_SESS.id !== 'klien' ? TP_SESS.id : 'pic_konten')
       return {
         id: v.id,
         _col: 'visitSchedules',

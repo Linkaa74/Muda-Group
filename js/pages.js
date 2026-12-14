@@ -15,7 +15,29 @@ const EDITORIAL_IMAGES = {
   about: '/src/assets/images/about_creative_team_1796360889479.jpg',
   fnb: '/src/assets/images/portfolio_fnb_campaign_1796360889341.jpg',
   beauty: '/src/assets/images/portfolio_beauty_campaign_1796360889667.jpg',
+  trily: '/src/assets/images/portfolio_trily_lifestyle_1797243070468.jpg',
+  intowncell: '/src/assets/images/portfolio_intowncell_tech_1797243071172.jpg',
+  kominfo: '/src/assets/images/portfolio_kominfo_literacy_1797243071663.jpg',
+  alto: '/src/assets/images/portfolio_alto_urban_1797243072043.jpg',
   studio: '/src/assets/images/portfolio_studio_production_1796360890934.jpg',
+}
+
+function mgEditorialPortfolioImg(rawUrl, idOrClient) {
+  const s = String(rawUrl || '').trim()
+  const key = String(idOrClient || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const byClient = () => {
+    if (key.includes('milkypedia')) return EDITORIAL_IMAGES.fnb
+    if (key.includes('neabeauty')) return EDITORIAL_IMAGES.beauty
+    if (key.includes('trily')) return EDITORIAL_IMAGES.trily
+    if (key.includes('intowncell')) return EDITORIAL_IMAGES.intowncell
+    if (key.includes('kominfo')) return EDITORIAL_IMAGES.kominfo
+    if (key.includes('alto')) return EDITORIAL_IMAGES.alto
+    return EDITORIAL_IMAGES.studio
+  }
+  if (!s || /^logos\//i.test(s) || /\/logos\//i.test(s) || /^brand\//i.test(s) || /\/brand\//i.test(s)) {
+    return byClient()
+  }
+  return mgResolveFrontImg(s, byClient())
 }
 
 /* ---------- Beranda ---------- */
@@ -187,7 +209,6 @@ function servicesSection() {
     Event: 'media-sosial-konten',
   }
   const primary = homeServices.slice(0, 3)
-  const secondary = homeServices.slice(3)
   return `
   <section id="layanan" class="border-y border-slate-200 bg-[#F8FAFC] py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">
@@ -203,26 +224,8 @@ function servicesSection() {
             </div>
             <h3 class="mt-5 font-display text-xl font-bold text-[#0B1F3A]">${esc(s.title)}</h3>
             <p class="mt-2 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
-            ${s.items ? `<ul class="mt-5 flex-1 space-y-2 border-t border-slate-100 pt-5 text-sm text-slate-700">${s.items.slice(0, 6).map((i) => `<li class="flex items-start gap-2.5">${ic('Check', 15, 'mt-0.5 shrink-0 text-[#0284C7]')}<span>${esc(i)}</span></li>`).join('')}${s.items.length > 6 ? `<li class="text-xs font-medium text-slate-500">+ ${s.items.length - 6} cakupan layanan lainnya</li>` : ''}</ul>` : ''}
+            ${s.items ? `<ul class="mt-5 flex-1 space-y-2 border-t border-slate-100 pt-5 text-sm text-slate-700">${s.items.slice(0, 8).map((i) => `<li class="flex items-start gap-2.5">${ic('Check', 15, 'mt-0.5 shrink-0 text-[#0284C7]')}<span>${esc(i)}</span></li>`).join('')}</ul>` : ''}
             ${slug ? `<a href="#/layanan/${slug}" class="mt-6 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-[#0F4C81] hover:underline">Lihat detail layanan ${ic('ArrowRight', 14)}</a>` : ''}
-          </article>`
-        }).join('')}
-      </div>
-      <div class="mt-6 grid gap-6 md:grid-cols-3">
-        ${secondary.map((s) => {
-          const badge = s.logo && s.darkBadge
-            ? `<span class="beerdy-badge beerdy-badge--sm"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(mgResolveFrontImg(s.logo, ''))}" alt="Logo ${esc(s.title)}" /></span>`
-            : `<span class="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[#0F4C81]">${ic(s.icon, 18)}</span>`
-          return `
-          <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
-            <div>
-              <div class="flex items-center gap-3">
-                ${badge}
-                <h3 class="font-display text-base font-bold text-[#0B1F3A]">${esc(s.title)}</h3>
-              </div>
-              <p class="mt-3 text-sm leading-relaxed text-slate-600">${esc(s.desc)}</p>
-            </div>
-            ${s.href ? `<a href="${s.href}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C81] hover:underline">${esc(s.linkLabel)} ${ic('ArrowRight', 12)}</a>` : ''}
           </article>`
         }).join('')}
       </div>
@@ -231,16 +234,15 @@ function servicesSection() {
 }
 
 function portfolioSection() {
-  const mediaList = portfolioMedia.filter((m) => !!m.src)
   const cmsList = typeof mgPortfolios === 'function' ? mgPortfolios().filter((p) => p && p.is_active !== false) : []
+  const mediaList = (typeof portfolioMedia !== 'undefined' && Array.isArray(portfolioMedia) ? portfolioMedia : []).filter((m) => m && m.src)
   const showcases = cmsList.length
     ? cmsList.map((p) => {
         const clientLabel = p.client_name || p.client_brand || p.brand || ''
         const slug = String(clientLabel).toLowerCase().replace(/[^a-z0-9]+/g, '')
         const matchedBrand = brands.find((b) => b.slug === slug)
         const fallbackHref = p.href || p.external_url || (matchedBrand ? '#/portofolio/' + matchedBrand.slug : '#kontak')
-        const rawImg = (!p.image_url || p.image_url === 'logos/milkypedia.jpg') ? EDITORIAL_IMAGES.fnb : p.image_url
-        const imgSrc = mgResolveFrontImg(rawImg, EDITORIAL_IMAGES.fnb)
+        const imgSrc = mgEditorialPortfolioImg(p.image_url, clientLabel || p.id)
         return {
           img: imgSrc,
           title: p.title || clientLabel,
@@ -251,35 +253,15 @@ function portfolioSection() {
           href: fallbackHref,
         }
       })
-    : [
-        {
-          img: EDITORIAL_IMAGES.fnb,
-          title: 'Kampanye Konten & Edukasi F&B',
-          tag: 'Milkypedia · Konten & Visual',
-          desc: 'Menawarkan perencanaan pilar konten, produksi foto serta video pendek edukatif, dan penulisan copy untuk mendorong interaksi audiens.',
-          metric: '',
-          cta: 'Lihat portofolio',
-          href: '#/portofolio/milkypedia',
-        },
-        {
-          img: EDITORIAL_IMAGES.beauty,
-          title: 'Identitas Visual & Tutorial Produk',
-          tag: 'Nea Beauty · Branding & Kecantikan',
-          desc: 'Menawarkan perancangan identitas visual klien, konten tutorial produk, ulasan terstruktur, dan penguatan kepercayaan pelanggan.',
-          metric: '',
-          cta: 'Lihat portofolio',
-          href: '#/portofolio/neabeauty',
-        },
-        {
-          img: EDITORIAL_IMAGES.studio,
-          title: 'Produksi Video & Live Streaming Studio',
-          tag: 'UPSociety Studio · Live & Video',
-          desc: 'Menawarkan pengelolaan siaran live commerce, setup studio produksi profesional, host terlatih, serta laporan performa berkala.',
-          metric: '',
-          cta: 'Lihat layanan',
-          href: '#/upsociety',
-        },
-      ]
+    : MG_PORTFOLIOS_DEFAULT.map((p) => ({
+        img: mgEditorialPortfolioImg(p.image_url, p.client_name || p.id),
+        title: p.title,
+        tag: [p.client_name, p.category].filter(Boolean).join(' · '),
+        desc: p.summary || '',
+        metric: p.metrics_highlight || '',
+        cta: p.href && p.href.startsWith('#/portofolio/') ? 'Lihat portofolio' : 'Konsultasi serupa',
+        href: p.href || '#kontak',
+      }))
   return `
   <section id="portofolio" class="bg-white py-20 lg:py-24">
     <div class="mx-auto max-w-[1200px] px-6">

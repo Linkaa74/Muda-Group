@@ -387,7 +387,7 @@
   function safeProfileImageUrl(url) {
     var s = String(url || '').trim();
     if (!s || /\s/.test(s)) return '';
-    if (s.indexOf('/uploads/') === 0 || s.indexOf('/public/assets/') === 0 || s.indexOf('images/') === 0 || s.indexOf('logos/') === 0 || s.indexOf('brand/') === 0) return s;
+    if (s.indexOf('/uploads/') === 0 || s.indexOf('/public/assets/') === 0 || s.indexOf('/src/assets/') === 0 || s.indexOf('images/') === 0 || s.indexOf('logos/') === 0 || s.indexOf('brand/') === 0) return s;
     if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
     return '';
   }

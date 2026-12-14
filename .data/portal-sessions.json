@@ -1,1 +1,47 @@
-[]
+[
+  {
+    "id": "samudra@konten.id::dev-mxn4krqn-i2frscse",
+    "user_email": "samudra@konten.id",
+    "device_id": "dev-mxn4krqn-i2frscse",
+    "role": "CONTENT_CREATOR",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.8059.12 Safari/537.36",
+    "last_seen_at": "2026-12-14T10:24:11.876Z",
+    "created_at": "2026-12-14T10:24:11.876Z"
+  },
+  {
+    "id": "samudra@konten.id::dev-mxn4m8ag-ooqh2qrs",
+    "user_email": "samudra@konten.id",
+    "device_id": "dev-mxn4m8ag-ooqh2qrs",
+    "role": "CONTENT_CREATOR",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.8059.12 Safari/537.36",
+    "last_seen_at": "2026-12-14T10:25:05.033Z",
+    "created_at": "2026-12-14T10:25:05.033Z"
+  },
+  {
+    "id": "samudra@konten.id::dev-mxn4n5zm-2ds26ng4",
+    "user_email": "samudra@konten.id",
+    "device_id": "dev-mxn4n5zm-2ds26ng4",
+    "role": "CONTENT_CREATOR",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.8059.12 Safari/537.36",
+    "last_seen_at": "2026-12-14T10:25:48.681Z",
+    "created_at": "2026-12-14T10:25:48.681Z"
+  },
+  {
+    "id": "dinda@talentvideo.id::dev-mxn4nsl4-98q94p6f",
+    "user_email": "dinda@talentvideo.id",
+    "device_id": "dev-mxn4nsl4-98q94p6f",
+    "role": "CONTENT_CREATOR",
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.8059.12 Safari/537.36",
+    "last_seen_at": "2026-12-14T10:26:17.967Z",
+    "created_at": "2026-12-14T10:26:17.967Z"
+  },
+  {
+    "id": "ariqoh@direktur.id::dev-mxn3p0zh-bt6i5c4g",
+    "user_email": "ariqoh@direktur.id",
+    "device_id": "dev-mxn3p0zh-bt6i5c4g",
+    "role": "SUPER_ADMIN",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "last_seen_at": "2026-12-14T10:26:20.401Z",
+    "created_at": "2026-12-14T10:26:20.401Z"
+  }
+]
