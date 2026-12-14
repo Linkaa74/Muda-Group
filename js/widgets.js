@@ -459,6 +459,14 @@ async function submitLogin(form) {
         rbacRole: pic ? ((typeof PORTAL_TO_CANONICAL_ROLE !== 'undefined' && PORTAL_TO_CANONICAL_ROLE[PIC_ASSIGN[emailCandidate]]) || (PIC_ASSIGN[emailCandidate] === 'direktur' ? 'SUPER_ADMIN' : (PIC_ASSIGN[emailCandidate] === 'sekretaris' ? 'SEKRETARIS' : 'PIC'))) : 'Client',
         portal_role_id: pic ? (PIC_ASSIGN[emailCandidate] || 'pic_konten') : 'klien',
       }
+      const targetRoleForLimit = targetUser.rbacRole || targetUser.portal_role_id || (pic ? 'PIC' : 'Client')
+      if (window.SBDB && typeof window.SBDB.acquirePortalSession === 'function' && (!window.PortalSchema || window.PortalSchema.isMultiDeviceManagedRole(targetUser))) {
+        const sessCheck = await window.SBDB.acquirePortalSession(targetUser.email, targetRoleForLimit)
+        if (sessCheck && sessCheck.ok === false) {
+          if (typeof window.SBDB.signOut === 'function') await window.SBDB.signOut().catch(() => {})
+          return fail(sessCheck.error || 'Batas maksimal 3 perangkat aktif bersamaan untuk akun ini telah tercapai.')
+        }
+      }
       setAccount(targetUser)
       location.hash = targetUser.role === 'pic' ? '#/pic' : '#/klien'
       return
@@ -512,6 +520,12 @@ async function submitLogin(form) {
   }) : rec.user
   const assignedId = mergedUser.portal_role_id || PIC_ASSIGN[key] || PIC_ASSIGN[mergedUser.email]
   if (pic && !assignedId) return fail('Akun ini belum memiliki jabatan. Hubungi Direktur Muda Group.')
+  if (window.SBDB && typeof window.SBDB.acquirePortalSession === 'function' && (!window.PortalSchema || window.PortalSchema.isMultiDeviceManagedRole(mergedUser))) {
+    const sessCheck = await window.SBDB.acquirePortalSession(mergedUser.email || key, mergedUser.rbacRole || assignedId || 'PIC')
+    if (sessCheck && sessCheck.ok === false) {
+      return fail(sessCheck.error || 'Batas maksimal 3 perangkat aktif bersamaan untuk akun ini telah tercapai.')
+    }
+  }
   setAccount(mergedUser)
   location.hash = pic ? '#/pic' : '#/klien'
 }
@@ -527,9 +541,13 @@ const actions = {
   },
   logout: () => {
     const wasPic = isPic()
+    const prevEmail = (TP_SESS && (TP_SESS.email || TP_SESS.username)) || (account && account.email) || ''
     TP_SESS = null
     setAccount(null)
-    if (window.SBDB && typeof window.SBDB.signOut === 'function') window.SBDB.signOut().catch(() => {})
+    if (window.SBDB) {
+      if (typeof window.SBDB.releasePortalSession === 'function' && prevEmail) window.SBDB.releasePortalSession(prevEmail, false).catch(() => {})
+      if (typeof window.SBDB.signOut === 'function') window.SBDB.signOut().catch(() => {})
+    }
     if (wasPic || location.hash === '#/klien') location.hash = '#beranda'
     toast('Anda sudah keluar.')
   },
@@ -740,3 +758,17 @@ drawHeader()
 drawFooter()
 applyLook()
 render()
+
+if (typeof TP_SESS !== 'undefined' && TP_SESS && (TP_SESS.email || TP_SESS.username) && window.SBDB && typeof window.SBDB.acquirePortalSession === 'function') {
+  const isManaged = window.PortalSchema ? window.PortalSchema.isMultiDeviceManagedRole(TP_SESS) : isPic()
+  if (isManaged) {
+    window.SBDB.acquirePortalSession(TP_SESS.email || TP_SESS.username, TP_SESS.rbacRole || TP_SESS.id || 'PIC').then((res) => {
+      if (res && res.ok === false) {
+        TP_SESS = null
+        setAccount(null)
+        location.hash = '#/masuk/pic'
+        toast(res.error || 'Sesi melebihi batas 3 perangkat aktif.')
+      }
+    }).catch(() => {})
+  }
+}

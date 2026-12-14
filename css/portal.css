@@ -5,7 +5,7 @@
    Tipografi: Plus Jakarta Sans (judul/angka) + DM Sans (teks) + tabular-nums.
    ========================================================= */
 
-.tp {
+.tp, .tp-ov, .tp-modal-bg, .inv-bg {
   --ink: #0B1F3A;
   --navy: #0F4C81;
   --deep: #0F172A;
@@ -379,7 +379,13 @@
   font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.2rem;
 }
 .tp-co:not(.tp-co--link) .tp-co-mark { background: #94A3B8; }
-.tp-co-body { flex: 1; display: flex; flex-direction: column; gap: .2rem; }
+.tp-co-mark--img,
+.tp-co:not(.tp-co--link) .tp-co-mark--img {
+  width: 96px; min-width: 96px; height: 54px; padding: 6px 10px;
+  background: #FFFFFF; border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; display: grid; place-items: center;
+}
+.tp-co-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
 .tp-co-body strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.1rem; color: var(--ink); }
 .tp-co-body > span { font-size: .92rem; color: var(--muted); line-height: 1.45; }
 .tp-co-go { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; font-size: .9rem; color: var(--navy); white-space: nowrap; transition: transform .18s; }
@@ -1721,6 +1727,58 @@ input.tp-submenu-chk {
   background: #FFFFFF;
   padding: 4px;
   flex-shrink: 0;
+}
+
+/* ---------- Portal Logo (Upsociety/Econ/Mipo) & Koleksi TTD ---------- */
+.tp-co-logo {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.tp-sig-lib-grid {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  margin-top: .75rem;
+}
+.tp-sig-lib-card {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.tp-sig-lib-card.is-default {
+  border-color: var(--navy);
+  background: #F8FAFC;
+}
+.tp-sig-lib-preview {
+  height: 76px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 8px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  padding: .35rem;
+}
+.tp-sig-lib-preview img {
+  max-width: 100%;
+  max-height: 64px;
+  object-fit: contain;
+}
+.inv-sig-img {
+  max-width: 165px;
+  max-height: 64px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: .35rem auto .2rem;
+  display: block;
 }
 
 

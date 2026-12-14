@@ -1838,6 +1838,7 @@ function extGajiExportPdf(btnEl) {
   const payroll = extComputePayroll()
   const today = extToday()
   const fname = `rekap-gaji-karyawan-${today}.pdf`
+  const activeSig = typeof tpResolveActiveSignature === 'function' ? tpResolveActiveSignature('__auto__') : null
   const payload = {
     kind: 'letter',
     filename: fname,
@@ -1858,6 +1859,13 @@ function extGajiExportPdf(btnEl) {
       rp(r.totalSalary),
     ]),
     signatures: ['Manajer Operasional, Muda Group', 'Direktur Utama'],
+    signature: activeSig ? {
+      id: activeSig.id,
+      label: activeSig.label || 'TTD Digital',
+      signer_name: activeSig.signer_name || 'Direktur Utama',
+      signer_role: activeSig.signer_role || '',
+      data_url: activeSig.signature_data_url,
+    } : null,
   }
   if (typeof tpDownloadPdf === 'function') return tpDownloadPdf(payload, fname, btnEl)
   return toast('Fitur unduh PDF belum tersedia.')

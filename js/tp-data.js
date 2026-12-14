@@ -209,6 +209,7 @@ function tpSeed() {
     uploads: [],
     workspaceChats: [],
     documentValidations: [],
+    userSignatures: [],
     plannerConfig: tpDefaultPlannerConfig(),
     accountRisk: { level: 'green', score: 100, platform: '', updatedAt: '', reason: '' },
     claimRules: [],
@@ -246,6 +247,7 @@ function tpLoad() {
         if (!Array.isArray(d.kolDetails)) d.kolDetails = []
         if (!Array.isArray(d.workspaceChats)) d.workspaceChats = []
         if (!Array.isArray(d.documentValidations)) d.documentValidations = []
+        if (!Array.isArray(d.userSignatures)) d.userSignatures = []
         if (!Array.isArray(d.appUsers) || !d.appUsers.length) d.appUsers = tpDefaultAppUsers()
         if (!d.systemConfigs || typeof d.systemConfigs !== 'object') d.systemConfigs = tpDefaultSystemConfigs()
         if (!Array.isArray(d.systemConfigs.dashboardWidgets)) d.systemConfigs.dashboardWidgets = tpDefaultSystemConfigs().dashboardWidgets
@@ -291,8 +293,8 @@ window.tpReloadFromStorage = function () {
 
 /* Anak perusahaan di halaman Daftar / Masuk (#/peran). Upsociety menuju pilihan peran internal, sedangkan Econ dan Beerdy mempertahankan tautan situs sebelumnya. */
 const TP_SUBS = [
-  { id: 'upsociety', name: 'Upsociety', mark: 'U', desc: 'Social Media Specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', active: true, href: '#/peran/upsociety', linkLabel: 'Masuk' },
-  { id: 'econ', name: 'Econ', mark: 'E', desc: '', active: false, href: 'https://miduconnect.rf.gd/volunteer-submission/', linkLabel: 'Kunjungi situs', ext: true },
-  { id: 'beerdy', name: 'Beerdy', mark: 'B', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', desc: 'Digital management tools and ecosystem.', active: false, href: 'https://beerdy.my.id/mitra', linkLabel: 'Kunjungi situs', ext: true },
-  { id: 'mipo', name: 'Mipo', mark: 'M', desc: '', active: false },
+  { id: 'upsociety', name: 'Upsociety', mark: 'U', logo: 'brand/logo-upsociety.png', darkBadge: false, desc: 'Social Media Specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', active: true, href: '#/peran/upsociety', linkLabel: 'Masuk' },
+  { id: 'econ', name: 'Econ', mark: 'E', logo: 'logos/sub-econ-navy.png', darkBadge: false, desc: '', active: false, href: 'https://miduconnect.rf.gd/volunteer-submission/', linkLabel: 'Kunjungi situs', ext: true },
+  { id: 'beerdy', name: 'Beerdy', mark: 'B', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', active: false, href: 'https://beerdy.my.id/mitra', linkLabel: 'Kunjungi situs', ext: true },
+  { id: 'mipo', name: 'Mipo', mark: 'M', logo: 'logos/sub-mipo-navy.png', darkBadge: false, desc: '', active: false },
 ]

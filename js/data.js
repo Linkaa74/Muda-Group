@@ -160,9 +160,8 @@ const MG_FRONT_DEFAULT = {
 const subsidiaries = [
   { id: 'upsociety', name: 'Upsociety', logo: 'brand/logo-upsociety.png', logoH: 'h-6', desc: 'Social media specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', is_active: true, sort_order: 1 },
   { id: 'beerdy', name: 'Beerdy', logo: '/public/assets/aistudio/20261130_011638_9df387d6.png', darkBadge: true, desc: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', linkLabel: 'Kunjungi situs', ext: true, is_active: true, sort_order: 2 },
-  { id: 'alto-indonesia', name: 'Alto Indonesia', logo: 'logos/alto.png', logoH: 'h-7', desc: 'Distributor resmi produk Alto Indonesia.', href: 'https://shopee.co.id/altoofficialstore', linkLabel: 'Kunjungi Shopee Store', ext: true, is_active: true, sort_order: 3 },
-  { id: 'econ', name: 'Econ', logo: 'logos/sub-econ-navy.png', logoH: 'h-7', href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true, is_active: true, sort_order: 4 },
-  { id: 'mipo', name: 'Mipo', logo: 'logos/sub-mipo-navy.png', logoH: 'h-7', is_active: true, sort_order: 5 },
+  { id: 'econ', name: 'Econ', logo: 'logos/sub-econ-navy.png', logoH: 'h-7', href: 'http://miduconnect.rf.gd/', linkLabel: 'Kunjungi situs', ext: true, is_active: true, sort_order: 3 },
+  { id: 'mipo', name: 'Mipo', logo: 'logos/sub-mipo-navy.png', logoH: 'h-7', is_active: true, sort_order: 4 },
 ]
 
 function mgFrontConfig() {
@@ -204,7 +203,7 @@ function mgSubsidiaries() {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length) {
-        return parsed.map((s) => ({
+        return parsed.filter((s) => s && s.id !== 'alto-indonesia').map((s) => ({
           id: s.id || String(s.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           name: s.name || '',
           mark: s.mark || String(s.name || 'M').slice(0, 1).toUpperCase(),

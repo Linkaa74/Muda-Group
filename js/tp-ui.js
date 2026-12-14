@@ -203,21 +203,6 @@ function tpShell() {
   if (TP_UI.tab === 'validasi' && typeof window.tpInitSignaturePad === 'function') {
     setTimeout(() => window.tpInitSignaturePad(), 0)
   }
-  const canSwitchRole = (typeof tpIsSuperAdmin === 'function' && tpIsSuperAdmin()) || !!(TP_SESS && TP_SESS._superAdminBackup)
-  const roleTesterHtml = canSwitchRole ? (() => {
-    const jobs = typeof PIC_JOBS !== 'undefined' ? PIC_JOBS : []
-    const brands = typeof tpClientNames === 'function' ? tpClientNames() : (typeof TP_BRANDS !== 'undefined' ? TP_BRANDS : [])
-    const curVal = klien ? ('klien:' + (TP_SESS.brand || '')) : (TP_SESS && TP_SESS.id ? TP_SESS.id : 'direktur')
-    return `
-      ${TP_SESS && TP_SESS._superAdminBackup ? `<button type="button" class="tp-btn tp-btn--warn tp-btn--sm" data-tp-act="role-restore">${ic('RotateCcw', 15)} Kembali ke Direktur</button>` : ''}
-      <label class="tp-role-tester" title="Simulasi &amp; Uji Tampilan Menu per Peran">
-        <span class="tp-sr">Uji Peran RBAC</span>
-        <select class="tp-input tp-input--sm" data-tp-act="role-switch" aria-label="Ganti Peran Uji (Super Admin)">
-          ${jobs.map((j) => `<option value="${esc(j.id)}" ${curVal === j.id ? 'selected' : ''}>Uji: ${esc(j.label)}</option>`).join('')}
-          ${brands.map((b) => `<option value="klien:${esc(b)}" ${curVal === ('klien:' + b) ? 'selected' : ''}>Uji Klien: ${esc(b)}</option>`).join('')}
-        </select>
-      </label>`
-  })() : ''
   return `
   <div class="tp-app">
     <aside class="tp-side" id="tp-side" aria-label="Menu utama">
@@ -226,6 +211,7 @@ function tpShell() {
       <nav class="tp-nav" aria-label="Navigasi dashboard">${groups}</nav>
       <div class="tp-side-foot">
         ${item('pengaturan')}
+        <a class="tp-nav-item" href="#beranda">${ic('Globe', 18)}<span>Lihat Landing Page</span></a>
         <a class="tp-nav-item" href="#/peran">${ic('ArrowLeftRight', 18)}<span>Ganti peran</span></a>
         <button type="button" class="tp-nav-item" data-tp-act="logout">${ic('LogOut', 18)}<span>Keluar</span></button>
       </div>
@@ -235,7 +221,6 @@ function tpShell() {
         <button type="button" class="tp-menu-btn" data-tp-act="menu" aria-controls="tp-side" aria-expanded="false">${ic('Menu', 22)}<span>Menu</span></button>
         <p class="tp-crumb">${esc(role)} <span aria-hidden="true">/</span> <strong>${esc(curTitle)}</strong></p>
         <div class="tp-top-r">
-          ${roleTesterHtml}
           <button type="button" class="tp-header-profile" data-tp-act="tab" data-id="pengaturan" title="Pengaturan Profil">
             ${headerAvatarHtml}
             <span class="tp-header-profile-txt"><strong>${esc(displayName)}</strong><small>${esc(displaySub)}</small></span>
@@ -1611,7 +1596,17 @@ Object.assign(TP_ACTS, {
   view: (el) => tpViewItem(el.dataset.col, el.dataset.id),
   pg: (el) => { const n = +el.dataset.id; if (!n || el.disabled) return; TP_UI.pg = n; tpRefresh() },
   'cal-day': (el) => { TP_UI.calDay = el.dataset.id; tpRefresh() },
-  logout: () => { setAccount(null); TP_SESS = null; localStorage.removeItem(TP_SESSION_KEY); location.hash = '#beranda' },
+  logout: () => {
+    const prevEmail = (typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : '') || (TP_SESS && (TP_SESS.email || TP_SESS.username)) || ''
+    setAccount(null)
+    TP_SESS = null
+    localStorage.removeItem(TP_SESSION_KEY)
+    if (window.SBDB) {
+      if (typeof window.SBDB.releasePortalSession === 'function' && prevEmail) window.SBDB.releasePortalSession(prevEmail, false).catch(() => {})
+      if (typeof window.SBDB.signOut === 'function') window.SBDB.signOut().catch(() => {})
+    }
+    location.hash = '#beranda'
+  },
   'help-toggle': () => tpHelpToggle(),
   'help-ai': () => { TP_HELP_UI.tab = 'tanya'; tpHelpToggle(true) },
   'help-clear': () => { TP_HELP_UI.msgs = []; tpHelpRender() },
@@ -1957,6 +1952,43 @@ function tpInvoiceTable(sec, idx = 0) {
     <p class="inv-tot">${esc(totals)}</p>`
 }
 const TP_INV_SECTIONS = ['Laporan Konten', 'Laporan Live', 'Insiden Live', 'KOL', 'Aset Desain', 'Kalender']
+function tpUserSignaturePool() {
+  const myEmail = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ''
+  const raw = Array.isArray(TP.userSignatures) ? TP.userSignatures.slice() : []
+  const mine = myEmail
+    ? raw.filter((s) => s && (!s.owner_email || String(s.owner_email || '').toLowerCase() === myEmail))
+    : raw
+  if (mine.length) return mine
+  try {
+    const legacy = localStorage.getItem('muda_saved_sig_' + (myEmail || (TP_SESS && TP_SESS.id) || ''))
+    if (legacy) {
+      return [{
+        id: 'legacy-sig',
+        owner_email: myEmail,
+        label: 'TTD Tersimpan',
+        signer_name: (TP_SESS && (TP_SESS.full_name || TP_SESS.name)) || tpJobLabel(),
+        signer_role: tpJobLabel(),
+        signature_data_url: legacy,
+        is_default: true,
+      }]
+    }
+  } catch { /* ignore */ }
+  return []
+}
+function tpResolveActiveSignature(sigId) {
+  if (sigId === '__none__') return null
+  const pool = tpUserSignaturePool()
+  if (!pool.length) return null
+  if (sigId && sigId !== '__auto__') {
+    const found = pool.find((s) => s && s.id === sigId)
+    if (found) return found
+  }
+  const myEmail = typeof tpCurrentEmail === 'function' ? tpCurrentEmail() : ''
+  if (window.PortalSchema && typeof window.PortalSchema.pickDefaultSignature === 'function') {
+    return window.PortalSchema.pickDefaultSignature(pool, myEmail)
+  }
+  return pool.find((s) => s && s.is_default) || pool[0] || null
+}
 function tpInvoiceHtml(job, months, opt = {}) {
   const all = tpInvoiceData(job, months)
   const secs = opt.only ? all.filter((x) => opt.only.includes(x.title)) : all
@@ -1964,7 +1996,11 @@ function tpInvoiceHtml(job, months, opt = {}) {
   const code = `${TP_JOB_CODE[job]}/${months ? months + 'B' : 'ALL'}/${todayIso.replace(/-/g, '')}`
   const from = job === 'all' ? 'Direktur Utama & Manajer Operasional' : TP_JOB_LABEL[job]
   const recipient = (opt.recipient || '').trim() || 'Direksi & Manajemen PT Muda Utama Teknologi / Klien'
-  const signer = (opt.signer || '').trim() || (job === 'all' ? 'Direktur Utama' : TP_JOB_LABEL[job])
+  const activeSig = opt.signature !== undefined ? opt.signature : tpResolveActiveSignature(opt.signatureId || '__auto__')
+  const signer = (opt.signer || '').trim() || (activeSig && activeSig.signer_name) || (job === 'all' ? 'Direktur Utama' : TP_JOB_LABEL[job])
+  const sigImgHtml = activeSig && activeSig.signature_data_url
+    ? `<img class="inv-sig-img" src="${esc(activeSig.signature_data_url)}" alt="TTD ${esc(signer)}">`
+    : ''
   const totalRows = secs.reduce((s, x) => s + x.rows.length, 0)
   const sumSec = (title, field) => {
     const s = secs.find((x) => x.title === title)
@@ -2034,7 +2070,7 @@ function tpInvoiceHtml(job, months, opt = {}) {
       <p class="rpt-place">Mojokerto, ${tpDayLong(todayIso)}</p>
       <div class="inv-sign">
         <div><p>Disusun oleh,</p><div class="inv-line"></div><p><strong>${esc(from)}</strong></p><p class="rpt-role-sub">Muda Group</p></div>
-        <div><p>Mengetahui / Disetujui oleh,</p><div class="inv-line"></div><p><strong>${esc(signer)}</strong></p><p class="rpt-role-sub">PT Muda Utama Teknologi</p></div>
+        <div><p>Mengetahui / Disetujui oleh,</p>${sigImgHtml}<div class="inv-line"></div><p><strong>${esc(signer)}</strong></p><p class="rpt-role-sub">${esc((activeSig && activeSig.signer_role) || 'PT Muda Utama Teknologi')}</p></div>
       </div>
     </section>
     <p class="inv-note">Dokumen laporan ini dihasilkan otomatis berdasarkan catatan terverifikasi pada Portal Transparansi Muda Group.</p>
@@ -2092,7 +2128,8 @@ function tpReportPdfPayload(st) {
   const code = `${TP_JOB_CODE[st.job] || 'DIR'}/${st.months ? st.months + 'B' : 'ALL'}/${todayIso.replace(/-/g, '')}`
   const from = st.job === 'all' ? 'Direktur Utama & Manajer Operasional' : (TP_JOB_LABEL[st.job] || st.job)
   const recipient = (st.recipient || '').trim() || 'Direksi & Manajemen PT Muda Utama Teknologi / Klien'
-  const signer = (st.signer || '').trim() || (st.job === 'all' ? 'Direktur Utama' : (TP_JOB_LABEL[st.job] || st.job))
+  const activeSig = tpResolveActiveSignature(st.signatureId || '__auto__')
+  const signer = (st.signer || '').trim() || (activeSig && activeSig.signer_name) || (st.job === 'all' ? 'Direktur Utama' : (TP_JOB_LABEL[st.job] || st.job))
   const totalRows = secs.reduce((s, x) => s + x.rows.length, 0)
   const sumSec = (title, field) => {
     const s = secs.find((x) => x.title === title)
@@ -2129,9 +2166,40 @@ function tpReportPdfPayload(st) {
     riskText: `${riskLabel} · ${riskObj.reason || 'Berjalan sesuai standar operasional.'}`,
     note: st.note || '',
     placeDate: `Mojokerto, ${tpDayLong(todayIso)}`,
+    signature: activeSig ? {
+      id: activeSig.id,
+      label: activeSig.label || 'TTD Digital',
+      signer_name: signer,
+      signer_role: activeSig.signer_role || '',
+      data_url: activeSig.signature_data_url,
+    } : null,
   }
 }
-function tpTemplatePdfPayload(tpl, vals) {
+function tpTemplateRenderHtml(tpl, vals, sigId) {
+  const baseHtml = tpl.doc(vals)
+  const activeSig = tpResolveActiveSignature(sigId !== undefined ? sigId : (TP_UI.tplSigId || '__auto__'))
+  if (!activeSig || !activeSig.signature_data_url) return baseHtml
+  const wrap = document.createElement('div')
+  wrap.innerHTML = baseHtml
+  const signBoxes = [...wrap.querySelectorAll('.tpl-sign > div')]
+  const targetBox = signBoxes[0]
+  if (targetBox) {
+    const img = document.createElement('img')
+    img.className = 'inv-sig-img'
+    img.src = activeSig.signature_data_url
+    img.alt = 'TTD Digital'
+    const line = targetBox.querySelector('.tpl-line')
+    if (line) targetBox.insertBefore(img, line)
+    else targetBox.prepend(img)
+  } else {
+    const extra = document.createElement('div')
+    extra.className = 'tpl-sign'
+    extra.innerHTML = `<div><img class="inv-sig-img" src="${esc(activeSig.signature_data_url)}" alt="TTD Digital"><div class="tpl-line"></div><p>${esc(activeSig.signer_name || 'Penanda Tangan')}</p></div>`
+    wrap.appendChild(extra)
+  }
+  return wrap.innerHTML
+}
+function tpTemplatePdfPayload(tpl, vals, sigId) {
   const wrap = document.createElement('div')
   wrap.innerHTML = tpl.doc(vals)
   const title = (wrap.querySelector('h1') && wrap.querySelector('h1').textContent.trim()) || tpl.title
@@ -2151,6 +2219,7 @@ function tpTemplatePdfPayload(tpl, vals) {
   })
   const signatures = [...wrap.querySelectorAll('.tpl-sign p')].map((p) => p.textContent.trim()).filter(Boolean)
   const slug = String(tpl.id || 'surat').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()
+  const activeSig = tpResolveActiveSignature(sigId !== undefined ? sigId : (TP_UI.tplSigId || '__auto__'))
   return {
     kind: 'letter',
     filename: `${slug}-${tpIsoDate(new Date())}.pdf`,
@@ -2159,11 +2228,20 @@ function tpTemplatePdfPayload(tpl, vals) {
     issuedDate: vals.tanggal ? tpDayLong(vals.tanggal) : tpDayLong(tpIsoDate(new Date())),
     blocks,
     signatures,
+    signature: activeSig ? {
+      id: activeSig.id,
+      label: activeSig.label || 'TTD Digital',
+      signer_name: activeSig.signer_name || '',
+      signer_role: activeSig.signer_role || '',
+      data_url: activeSig.signature_data_url,
+    } : null,
   }
 }
 function tpInvoiceOpen() {
   const isDir = tpIsDirektur()
-  const st = { job: isDir ? 'all' : TP_SESS.id, months: 1, only: null, note: '', signer: '', recipient: '' }
+  const sigPool = tpUserSignaturePool()
+  const defSig = tpResolveActiveSignature('__auto__')
+  const st = { job: isDir ? 'all' : TP_SESS.id, months: 1, only: null, note: '', signer: (defSig && defSig.signer_name) || '', recipient: '', signatureId: defSig ? defSig.id : '__auto__' }
   const periods = [[1, '1 bulan terakhir'], [3, '3 bulan terakhir'], [6, '6 bulan terakhir']].concat(isDir ? [[0, 'Keseluruhan']] : [])
   const bg = document.createElement('div')
   bg.className = 'tp-modal-bg inv-bg'; bg.id = 'tp-inv-bg'
@@ -2187,7 +2265,12 @@ function tpInvoiceOpen() {
           <button type="button" class="inv-link" data-inv="secall">Pilih semua seksi</button>
         </fieldset>
         <label class="inv-field">Ditujukan kepada<input class="inv-input" data-inv="recipient" placeholder="Direksi &amp; Manajemen / Nama Klien" autocomplete="off"></label>
-        <label class="inv-field">Nama penandatangan (Mengetahui)<input class="inv-input" data-inv="signer" placeholder="${esc(isDir ? 'Direktur Utama' : TP_JOB_LABEL[st.job] || '')}" autocomplete="off"></label>
+        <label class="inv-field">Nama penandatangan (Mengetahui)<input class="inv-input" data-inv="signer" value="${esc(st.signer)}" placeholder="${esc(isDir ? 'Direktur Utama' : TP_JOB_LABEL[st.job] || '')}" autocomplete="off"></label>
+        <label class="inv-field">Tanda Tangan Digital (TTD)<select class="inv-input" data-inv="sigId">
+          ${sigPool.map((s) => `<option value="${esc(s.id)}" ${st.signatureId === s.id ? 'selected' : ''}>${esc(s.label || 'TTD')} — ${esc(s.signer_name || '')}${s.is_default ? ' (Default)' : ''}</option>`).join('')}
+          <option value="__none__" ${!sigPool.length ? 'selected' : ''}>Tanpa gambar TTD (garis saja)</option>
+        </select>
+        ${!sigPool.length ? '<button type="button" class="inv-link" data-inv="open-validasi">Belum ada TTD tersimpan — Buat di menu Validasi TTD</button>' : ''}</label>
         <label class="inv-field">Evaluasi &amp; Rencana Tindak Lanjut<textarea class="inv-input" data-inv="note" rows="3" placeholder="Contoh: Fokus bulan depan pada akselerasi siaran live &amp; review naskah klaim aman."></textarea></label>
       </aside>
       <section class="inv-stage" aria-label="Pratinjau Report">
@@ -2202,7 +2285,7 @@ function tpInvoiceOpen() {
     </div>
   </div>`
   document.body.appendChild(bg)
-  const refresh = () => { bg.querySelector('#inv-preview').innerHTML = tpInvoiceHtml(st.job, st.months, { only: st.only, note: st.note, signer: st.signer, recipient: st.recipient }) }
+  const refresh = () => { bg.querySelector('#inv-preview').innerHTML = tpInvoiceHtml(st.job, st.months, { only: st.only, note: st.note, signer: st.signer, recipient: st.recipient, signatureId: st.signatureId }) }
   const close = () => { bg.remove(); document.removeEventListener('keydown', onKey) }
   const onKey = (e) => { if (e.key === 'Escape') close() }
   document.addEventListener('keydown', onKey)
@@ -2218,6 +2301,14 @@ function tpInvoiceOpen() {
     const k = e.target.dataset.inv
     if (k === 'job') { st.job = e.target.value; bg.querySelector('[data-inv="signer"]').placeholder = st.job === 'all' ? 'Direktur Utama' : (TP_JOB_LABEL[st.job] || '') }
     if (k === 'period') st.months = Number(e.target.value)
+    if (k === 'sigId') {
+      st.signatureId = e.target.value
+      const picked = tpResolveActiveSignature(st.signatureId)
+      if (picked && picked.signer_name && !bg.querySelector('[data-inv="signer"]').value.trim()) {
+        st.signer = picked.signer_name
+        bg.querySelector('[data-inv="signer"]').value = st.signer
+      }
+    }
     if (k === 'sec') syncSections()
     refresh()
   })
@@ -2230,9 +2321,10 @@ function tpInvoiceOpen() {
     const b = e.target.closest('[data-inv]')
     if (!b) return
     if (b.dataset.inv === 'close') return close()
+    if (b.dataset.inv === 'open-validasi') { close(); TP_UI.tab = 'validasi'; return tpRefresh() }
     if (b.dataset.inv === 'secall') { bg.querySelectorAll('[data-inv="sec"]').forEach((x) => { x.checked = true }); syncSections(); return refresh() }
     if (b.dataset.inv === 'pdf') { const payload = tpReportPdfPayload(st); return tpDownloadPdf(payload, payload.filename, b) }
-    if (b.dataset.inv === 'print') { const html = tpInvoiceHtml(st.job, st.months, { only: st.only, note: st.note, signer: st.signer, recipient: st.recipient }); close(); tpPrintHtml(html) }
+    if (b.dataset.inv === 'print') { const html = tpInvoiceHtml(st.job, st.months, { only: st.only, note: st.note, signer: st.signer, recipient: st.recipient, signatureId: st.signatureId }); close(); tpPrintHtml(html) }
   })
   refresh()
   bg.querySelector('[data-inv="pdf"]').focus()
@@ -2296,6 +2388,8 @@ function tpPanelTemplate() {
   const t = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]
   TP_UI.tpl = t.id
   const v = tpTplVals(t)
+  const sigPool = tpUserSignaturePool()
+  const curSig = TP_UI.tplSigId || (sigPool.length ? '__auto__' : '__none__')
   const field = ([k, l, type]) => {
     const id = `tpl-${t.id}-${k}`
     const input = type === 'textarea'
@@ -2304,7 +2398,7 @@ function tpPanelTemplate() {
     return `<label class="tp-field" for="${id}">${esc(l)}${input}</label>`
   }
   return `
-  <div class="tp-head"><div><h2 class="tp-h2">Template dokumen</h2><p class="tp-sub">Dokumen kerja sama dan perizinan yang sering dipakai. Isi kolom, lalu cetak.</p></div></div>
+  <div class="tp-head"><div><h2 class="tp-h2">Template dokumen</h2><p class="tp-sub">Dokumen kerja sama dan perizinan yang sering dipakai. Isi kolom, pilih TTD digital, lalu cetak atau unduh PDF.</p></div></div>
   <div class="tp-tpl-pick" role="tablist" aria-label="Pilih template">
     ${TP_TPL.map((x) => `<button type="button" class="tp-tpl-btn${x.id === t.id ? ' is-on' : ''}" role="tab" aria-selected="${x.id === t.id}" data-tp-act="tpl" data-id="${x.id}">${ic('FileText', 18)}<span><strong>${esc(x.title)}</strong><small>${esc(x.desc)}</small></span></button>`).join('')}
   </div>
@@ -2312,13 +2406,19 @@ function tpPanelTemplate() {
     <section class="tp-card tp-tpl-form" aria-label="Isi data template">
       <h2 class="tp-section-t">1. Isi data</h2>
       ${t.f.map(field).join('')}
+      <label class="tp-field" for="tpl-sig-pick">Tanda Tangan Digital (otomatis terpasang)
+        <select id="tpl-sig-pick" class="tp-input" data-tp-tpl-sig>
+          ${sigPool.map((s) => `<option value="${esc(s.id)}" ${curSig === s.id || (curSig === '__auto__' && s.is_default) ? 'selected' : ''}>${esc(s.label || 'TTD')} — ${esc(s.signer_name || '')}${s.is_default ? ' (Default)' : ''}</option>`).join('')}
+          <option value="__none__" ${curSig === '__none__' || !sigPool.length ? 'selected' : ''}>Tanpa gambar TTD</option>
+        </select>
+      </label>
       <div class="tp-modal-foot"><button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="tpl-reset">Kembalikan contoh</button>
         <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="tpl-pdf">${ic('Download', 18)} Unduh Surat (PDF)</button>
         <button type="button" class="tp-btn tp-btn--primary" data-tp-act="tpl-print">${ic('Printer', 18)} Cetak dokumen</button></div>
     </section>
     <section class="tp-card tp-tpl-prev" aria-label="Pratinjau dokumen">
       <h2 class="tp-section-t">2. Pratinjau</h2>
-      <div id="tpl-preview" class="tp-doc">${t.doc(v)}</div>
+      <div id="tpl-preview" class="tp-doc">${tpTemplateRenderHtml(t, v, curSig)}</div>
     </section>
   </div>`
 }
@@ -2340,8 +2440,8 @@ Object.assign(TP_ACTS, {
   tpl: (el) => { TP_UI.tpl = el.dataset.id; tpRefresh() },
   'tpl-reset': () => { TP_UI.tplVals = {}; tpRefresh() },
   'video-more': () => { TP_UI.videoMore = !TP_UI.videoMore; tpRefresh() },
-  'tpl-pdf': (el) => { const t = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]; const payload = tpTemplatePdfPayload(t, tpTplVals(t)); tpDownloadPdf(payload, payload.filename, el) },
-  'tpl-print': () => { const t = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]; tpPrintHtml(t.doc(tpTplVals(t))) },
+  'tpl-pdf': (el) => { const t = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]; const payload = tpTemplatePdfPayload(t, tpTplVals(t), TP_UI.tplSigId || '__auto__'); tpDownloadPdf(payload, payload.filename, el) },
+  'tpl-print': () => { const t = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]; tpPrintHtml(tpTemplateRenderHtml(t, tpTplVals(t), TP_UI.tplSigId || '__auto__')) },
 })
 
 document.addEventListener('input', (e) => {
@@ -2350,7 +2450,16 @@ document.addEventListener('input', (e) => {
   if (t.matches('[data-tp-tpl]')) {
     const tpl = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]
     tpTplVals(tpl)[t.dataset.tpTpl] = t.value
-    const pv = $('#tpl-preview'); if (pv) pv.innerHTML = tpl.doc(tpTplVals(tpl))
+    const pv = $('#tpl-preview'); if (pv) pv.innerHTML = tpTemplateRenderHtml(tpl, tpTplVals(tpl), TP_UI.tplSigId || '__auto__')
+  }
+})
+document.addEventListener('change', (e) => {
+  const t = e.target
+  if (!t || !t.matches) return
+  if (t.matches('[data-tp-tpl-sig]')) {
+    TP_UI.tplSigId = t.value
+    const tpl = TP_TPL.find((x) => x.id === TP_UI.tpl) || TP_TPL[0]
+    const pv = $('#tpl-preview'); if (pv) pv.innerHTML = tpTemplateRenderHtml(tpl, tpTplVals(tpl), TP_UI.tplSigId)
   }
 })
 
@@ -2685,7 +2794,7 @@ function tpPanelAdmin() {
           <span id="fc-heroThumb-status" class="tp-hint"></span>
         </div>
         <div class="tp-field"><label for="fc-about-thumb">Thumbnail Seksi Tentang (URL / Unggah)</label>
-          <input id="fc-about-thumb" name="aboutThumb" class="tp-input" value="${esc(fCfg.aboutThumb || 'images/16420.jpg')}" placeholder="images/16420.jpg atau https://...">
+          <input id="fc-about-thumb" name="aboutThumb" class="tp-input" value="${esc(fCfg.aboutThumb || '/src/assets/images/about_creative_team_1796360889479.jpg')}" placeholder="/src/assets/images/about_creative_team_1796360889479.jpg atau https://...">
           <div style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem;flex-wrap:wrap">
             <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 15)} Unggah Thumbnail Tentang<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-tp-front-img="aboutThumb" style="display:none"></label>
             <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="front-img-reset" data-key="aboutThumb">Reset Bawaan</button>
@@ -2839,7 +2948,7 @@ function tpPanelAdmin() {
         return `<div style="display:grid;gap:.55rem">${plist.map((p) => `
           <div class="tp-cfg-row">
             <div>
-              <strong>${esc(p.title)}</strong> ${p.client_brand ? tpChip('info', '', p.client_brand) : ''} ${p.is_active === false ? tpChip('mute', '', 'Disembunyikan') : tpChip('ok', 'Check', 'Tampil')}
+              <strong>${esc(p.title)}</strong> ${(p.client_name || p.client_brand) ? tpChip('info', '', p.client_name || p.client_brand) : ''} ${p.is_active === false ? tpChip('mute', '', 'Disembunyikan') : tpChip('ok', 'Check', 'Tampil')}
               <p class="tp-hint" style="margin:.15rem 0 0">${esc(p.category || 'Portofolio')}${p.summary ? ' · ' + esc(String(p.summary).slice(0, 90)) : ''}</p>
             </div>
             <div class="tp-row-actions">
@@ -2963,21 +3072,48 @@ function tpPanelChat() {
 function tpPanelValidasi() {
   const docChoices = ['Laporan Bulanan Klien', 'Berita Acara Persetujuan Laporan', 'Surat Izin Jeda Platform', 'Invoice Penagihan Klien', 'Surat Penawaran Resmi']
   const list = Array.isArray(TP.documentValidations) ? TP.documentValidations : []
+  const sigPool = tpUserSignaturePool()
   const savedKey = 'muda_saved_sig_' + (tpCurrentEmail() || (TP_SESS && TP_SESS.id) || '')
-  let hasSaved = false
-  try { hasSaved = !!localStorage.getItem(savedKey) } catch {}
+  let hasSaved = sigPool.length > 0
+  try { if (!hasSaved) hasSaved = !!localStorage.getItem(savedKey) } catch {}
   return `
   <div class="tp-head">
     <div>
-      <h2 class="tp-h2">Validasi Dokumen &amp; TTD Online</h2>
-      <p class="tp-sub">Bubuhkan tanda tangan digital resmi langsung pada kanvas atau gunakan tanda tangan tersimpan. Setiap validasi menghasilkan kode verifikasi unik.</p>
+      <h2 class="tp-h2">Validasi Dokumen &amp; Koleksi TTD Online</h2>
+      <p class="tp-sub">Simpan beberapa tanda tangan digital (TTD Utama, Paraf, dll.) untuk otomatis diterapkan di Report, Surat &amp; PDF, atau bubuhkan langsung ke dokumen.</p>
     </div>
   </div>
+  <section class="tp-card" aria-labelledby="h-sig-lib" style="margin-bottom:1.1rem">
+    <div class="tp-table-head" style="padding:0 0 .85rem;border:0">
+      <div>
+        <h3 id="h-sig-lib" class="tp-section-t">Koleksi Tanda Tangan Tersimpan (${tpNum(sigPool.length)})</h3>
+        <p class="tp-hint">Tambahkan dari kanvas di bawah atau unggah gambar PNG/JPG transparan, jadikan Default agar otomatis menempel di Report &amp; Surat PDF, atau hapus TTD yang tidak dipakai.</p>
+      </div>
+    </div>
+    <div class="tp-sig-lib-grid">
+      ${sigPool.length ? sigPool.map((s) => `
+        <article class="tp-sig-lib-card${s.is_default ? ' is-default' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap">
+            <strong>${esc(s.label || 'TTD Utama')}</strong>
+            ${s.is_default ? tpChip('ok', 'Check', 'Default Aktif') : tpChip('mute', '', 'Tersimpan')}
+          </div>
+          <p class="tp-hint" style="margin:.15rem 0 0">${esc(s.signer_name || 'Penandatangan')}${s.signer_role ? ' · ' + esc(s.signer_role) : ''}</p>
+          <div class="tp-sig-lib-preview">
+            ${s.signature_data_url ? `<img src="${esc(s.signature_data_url)}" alt="${esc(s.label || 'TTD')}">` : '<span class="tp-hint">Kosong</span>'}
+          </div>
+          <div class="tp-row-actions" style="max-width:none;justify-content:flex-start;flex-wrap:wrap">
+            <button type="button" class="tp-ib tp-ib--ghost" data-tp-act="sig-lib-use" data-id="${esc(s.id)}">${ic('Pencil', 13)}<span>Pakai di Kanvas</span></button>
+            ${!s.is_default ? `<button type="button" class="tp-ib tp-ib--edit" data-tp-act="sig-lib-default" data-id="${esc(s.id)}">${ic('Check', 13)}<span>Jadikan Default</span></button>` : ''}
+            <button type="button" class="tp-ib tp-ib--bad" data-tp-act="sig-lib-del" data-id="${esc(s.id)}">${ic('Trash2', 13)}<span>Hapus</span></button>
+          </div>
+        </article>`).join('') : tpEmpty('Belum ada TTD tersimpan. Gambar TTD di kanvas bawah lalu klik "Simpan ke Koleksi TTD" atau unggah file gambar TTD.')}
+    </div>
+  </section>
   <div class="tp-val-grid">
     <section class="tp-card" aria-labelledby="h-val-pad">
-      <h3 id="h-val-pad" class="tp-section-t" style="margin-bottom:.85rem">1. Bubuhkan Tanda Tangan &amp; Stempel Validasi</h3>
+      <h3 id="h-val-pad" class="tp-section-t" style="margin-bottom:.85rem">1. Kanvas Tanda Tangan &amp; Stempel Validasi</h3>
       <form class="tp-form" data-tp-form="validasi-sign">
-        <div class="tp-field"><label for="val-title">Nama / Judul Dokumen <span class="tp-req">(wajib)</span></label>
+        <div class="tp-field"><label for="val-title">Nama / Judul Dokumen <span class="tp-req">(wajib untuk arsip validasi)</span></label>
           <input id="val-title" name="document_title" class="tp-input" list="val-doc-list" required placeholder="Pilih atau ketik judul dokumen resmi">
           <datalist id="val-doc-list">${docChoices.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
         </div>
@@ -2993,15 +3129,22 @@ function tpPanelValidasi() {
         <div class="tp-field">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.45rem">
             <span class="tp-label-b">Kanvas Tanda Tangan Digital</span>
-            <div class="tp-row-actions" style="max-width:none">
-              ${hasSaved ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="val-use-saved">${ic('Check', 14)} Pakai TTD Tersimpan</button>` : ''}
+            <div class="tp-row-actions" style="max-width:none;flex-wrap:wrap">
+              <label class="tp-btn tp-btn--ghost tp-btn--sm" style="cursor:pointer">${ic('FileUp', 14)} Unggah Gambar TTD
+                <input type="file" accept="image/png,image/jpeg,image/webp" data-tp-sig-upload style="display:none">
+              </label>
+              ${hasSaved ? `<button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="val-use-saved">${ic('Check', 14)} Pakai TTD Default</button>` : ''}
               <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="val-clear-pad">${ic('RefreshCw', 14)} Bersihkan Kanvas</button>
             </div>
           </div>
           <div class="tp-sig-wrap">
             <canvas id="tp-sig-canvas" class="tp-sig-canvas" width="520" height="170" aria-label="Area tanda tangan digital"></canvas>
           </div>
-          <p class="tp-hint">Gunakan mouse, trackpad, atau layar sentuh untuk menandatangani kotak di atas.</p>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.55rem">
+            <input id="val-sig-label" class="tp-input tp-input--sm" style="flex:1 1 180px;max-width:260px" placeholder="Label TTD (mis. TTD Utama / Paraf)" value="TTD Utama">
+            <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" data-tp-act="sig-lib-save">${ic('Plus', 14)} Simpan ke Koleksi TTD</button>
+          </div>
+          <p class="tp-hint" style="margin-top:.35rem">Gambar dengan mouse/layar sentuh atau unggah PNG TTD, lalu simpan ke koleksi atau langsung bubuhkan validasi dokumen.</p>
         </div>
         <div class="tp-field"><label for="val-note">Catatan Verifikator (opsional)</label>
           <input id="val-note" name="note" class="tp-input" placeholder="Keterangan pengesahan atau revisi"></div>

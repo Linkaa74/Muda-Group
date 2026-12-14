@@ -29,10 +29,31 @@
   var _syncTimer = null;
   var _realtimeChannel = null;
   var _realtimeTimer = null;
+  var _pollTimer = null;
+  var _heartbeatTimer = null;
+  var _sessionEmail = '';
+  var _sessionRole = '';
+  var _pagehideBound = false;
   var _isApplyingRemote = false;
   var _sse = null;
   var _bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('muda-portal-rt') : null;
   var _lastSeenVersion = 0;
+
+  function getDeviceId() {
+    var key = 'mg_device_id_v1';
+    try {
+      var existing = localStorage.getItem(key);
+      if (existing && existing.length >= 8) return existing;
+      var created = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(key, created);
+      return created;
+    } catch (e) {
+      if (!window.__mgFallbackDeviceId) {
+        window.__mgFallbackDeviceId = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+      return window.__mgFallbackDeviceId;
+    }
+  }
 
   function emit(topic) {
     var snap = getState();
@@ -73,12 +94,38 @@
     return Boolean(key && typeof key === 'string' && key.indexOf('TEMPEL_') === -1 && key.length > 20);
   }
 
+  function isUiBusyForReload() {
+    try {
+      if (document.getElementById('tp-overlay') || document.getElementById('tp-inv-bg')) return true;
+      var active = document.activeElement;
+      if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+      if (active && active.isContentEditable) return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   function notifyWorkspaceReload(topic) {
     try {
       if (typeof window.tpReloadFromStorage === 'function') window.tpReloadFromStorage();
       if (typeof window.extReloadFromStorage === 'function') window.extReloadFromStorage();
       if (typeof window.mgReloadFrontData === 'function') window.mgReloadFrontData();
-      if (typeof window.tpRefresh === 'function') window.tpRefresh();
+      var chatStream = document.getElementById('tp-chat-stream');
+      var activeEl = document.activeElement;
+      var typingChat = Boolean(chatStream && activeEl && activeEl.id === 'tp-chat-input');
+      if (typingChat) {
+        var wasAtBottom = (chatStream.scrollHeight - chatStream.scrollTop - chatStream.clientHeight) < 80;
+        var prevDraft = activeEl.value;
+        if (typeof window.tpRefresh === 'function') window.tpRefresh();
+        var nextInp = document.getElementById('tp-chat-input');
+        if (nextInp) {
+          nextInp.value = prevDraft;
+          nextInp.focus({ preventScroll: true });
+        }
+        var nextStream = document.getElementById('tp-chat-stream');
+        if (nextStream && wasAtBottom) nextStream.scrollTop = nextStream.scrollHeight;
+      } else if (!isUiBusyForReload()) {
+        if (typeof window.tpRefresh === 'function') window.tpRefresh();
+      }
       emit(topic || 'remote');
     } catch (e) { /* ignore */ }
   }
@@ -129,7 +176,7 @@
         'content_calendar', 'visit_schedules', 'media_assets', 'app_users', 'clients', 'subsidiaries',
         'client_incidents', 'system_configs', 'finance_records',
         'kol_details', 'document_settings', 'landing_portfolios',
-        'workspace_chats', 'document_validations',
+        'workspace_chats', 'document_validations', 'user_signatures', 'portal_sessions',
         'client_recommendations', 'client_monitoring'
       ];
       var ch = state.client.channel('muda-portal-sync');
@@ -257,6 +304,7 @@
     await fetchFrontCms();
     await syncSharedFromServer('init');
     await fetchPlannerFeedback();
+    startMultiDevicePolling();
     state.ready = true;
     emit('ready');
     return state.ready;
@@ -595,6 +643,16 @@
         changedTp = true;
       }
 
+      try {
+        var sigRes = await state.client.from('user_signatures').select('*').order('is_default', { ascending: false }).order('updated_at', { ascending: false }).limit(200);
+        if (!sigRes.error && Array.isArray(sigRes.data)) {
+          tpLocal.userSignatures = window.PortalSchema
+            ? sigRes.data.map(window.PortalSchema.normalizeUserSignature).filter(Boolean)
+            : sigRes.data;
+          changedTp = true;
+        }
+      } catch (e) { /* table may not be migrated yet */ }
+
       var docRes = await state.client.from('document_settings').select('*').eq('id', 'default').maybeSingle();
       if (!docRes.error && docRes.data) {
         try { localStorage.setItem('muda_doc_settings_v1', JSON.stringify(docRes.data)); } catch (e) { /* ignore */ }
@@ -684,8 +742,8 @@
       state.syncState = 'synced';
       state.lastSyncAt = new Date().toISOString();
       state.lastError = '';
-      if (hasDiff || (res.data && res.data.length)) {
-        notifyWorkspaceReload();
+      if (hasDiff) {
+        notifyWorkspaceReload('cloud');
       }
       emit();
       return true;
@@ -1114,6 +1172,12 @@
         });
         changedTp = true;
       }
+      if (Array.isArray(data.userSignatures)) {
+        tpLocal.userSignatures = window.PortalSchema
+          ? data.userSignatures.map(window.PortalSchema.normalizeUserSignature).filter(Boolean)
+          : data.userSignatures;
+        changedTp = true;
+      }
       if (Array.isArray(data.kolDetails)) {
         tpLocal.kolDetails = data.kolDetails;
         changedTp = true;
@@ -1198,7 +1262,8 @@
             appUsers: tp.appUsers,
             systemConfigs: tp.systemConfigs,
             workspaceChats: tp.workspaceChats,
-            documentValidations: tp.documentValidations
+            documentValidations: tp.documentValidations,
+            userSignatures: tp.userSignatures
           };
         }
       }
@@ -1265,7 +1330,7 @@
     try {
       var sess = window.TP_SESS || (typeof TP_SESS !== 'undefined' ? TP_SESS : null);
       if (!sess && typeof localStorage !== 'undefined') {
-        var raw = localStorage.getItem('mg_tp_user_v1');
+        var raw = localStorage.getItem('muda_session');
         if (raw) sess = JSON.parse(raw);
       }
       if (sess && sess.id) {
@@ -1836,9 +1901,215 @@
     return true;
   }
 
+  async function fetchUserSignatures(ownerEmail) {
+    try {
+      var qs = ownerEmail ? ('?owner_email=' + encodeURIComponent(String(ownerEmail).trim().toLowerCase())) : '?all=1';
+      var res = await fetch('/api/user-signatures' + qs, {
+        cache: 'no-store',
+        headers: buildAuthHeaders()
+      });
+      if (!res.ok) return [];
+      var d = await res.json();
+      var items = Array.isArray(d && d.items) ? d.items : [];
+      var tpLocal = safeParseStorage('muda_tp_v5');
+      if (tpLocal && typeof tpLocal === 'object') {
+        tpLocal.userSignatures = items;
+        _isApplyingRemote = true;
+        try { localStorage.setItem('muda_tp_v5', JSON.stringify(tpLocal)); } finally { _isApplyingRemote = false; }
+      }
+      return items;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function saveUserSignature(sig) {
+    var norm = window.PortalSchema ? window.PortalSchema.normalizeUserSignature(sig) : sig;
+    if (!norm) return { ok: false, error: 'Format TTD tidak valid.' };
+    if (state.client && state.user) {
+      try {
+        if (norm.is_default && norm.owner_email) {
+          await state.client.from('user_signatures').update({ is_default: false }).ilike('owner_email', norm.owner_email);
+        }
+        await state.client.from('user_signatures').upsert(norm, { onConflict: 'id' });
+      } catch (e) { /* ignore if migration not yet run */ }
+    }
+    try {
+      var res = await fetch('/api/user-signatures', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify(norm)
+      });
+      broadcastLocalTab('user_signatures');
+      var data = await res.json().catch(function () { return {}; });
+      if (res.ok) return data;
+      return { ok: false, error: data.error || 'Gagal menyimpan TTD ke koleksi.' };
+    } catch (e) {
+      return { ok: true, item: norm };
+    }
+  }
+
+  async function setDefaultUserSignature(id, ownerEmail) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try {
+        if (ownerEmail) {
+          await state.client.from('user_signatures').update({ is_default: false }).ilike('owner_email', String(ownerEmail).toLowerCase());
+        }
+        await state.client.from('user_signatures').update({ is_default: true, updated_at: new Date().toISOString() }).eq('id', String(id));
+      } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/user-signatures/' + encodeURIComponent(String(id)) + '/default', {
+        method: 'PATCH',
+        headers: buildAuthHeaders()
+      });
+      broadcastLocalTab('user_signatures');
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  async function deleteUserSignature(id) {
+    if (!id) return false;
+    if (state.client && state.user) {
+      try { await state.client.from('user_signatures').delete().eq('id', String(id)); } catch (e) { /* ignore */ }
+    }
+    try {
+      await fetch('/api/user-signatures/' + encodeURIComponent(String(id)), {
+        method: 'DELETE',
+        headers: buildAuthHeaders()
+      });
+      broadcastLocalTab('user_signatures');
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  function stopPortalSessionLifecycle() {
+    if (_heartbeatTimer) {
+      clearInterval(_heartbeatTimer);
+      _heartbeatTimer = null;
+    }
+    _sessionEmail = '';
+    _sessionRole = '';
+  }
+
+  function startPortalSessionLifecycle(email, role) {
+    stopPortalSessionLifecycle();
+    var em = String(email || '').trim().toLowerCase();
+    var rl = String(role || '').trim();
+    if (!em) return;
+    if (window.PortalSchema && !window.PortalSchema.isMultiDeviceManagedRole(rl)) return;
+    _sessionEmail = em;
+    _sessionRole = rl;
+    _heartbeatTimer = setInterval(function () {
+      if (!_sessionEmail) return;
+      heartbeatPortalSession(_sessionEmail, _sessionRole).catch(function () {});
+    }, 45000);
+    if (!_pagehideBound) {
+      _pagehideBound = true;
+      window.addEventListener('pagehide', function () {
+        if (_sessionEmail) releasePortalSession(_sessionEmail, true);
+      });
+    }
+  }
+
+  async function acquirePortalSession(email, role, deviceIdOverride) {
+    var em = String(email || '').trim().toLowerCase();
+    var rl = String(role || 'PIC').trim();
+    var devId = String(deviceIdOverride || getDeviceId()).trim();
+    if (!em) return { ok: true };
+    if (window.PortalSchema && !window.PortalSchema.isMultiDeviceManagedRole(rl)) return { ok: true, unmanaged: true };
+    try {
+      var res = await fetch('/api/auth/session/acquire', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify({
+          email: em,
+          role: rl,
+          deviceId: devId,
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
+        })
+      });
+      var d = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          error: d.error || 'Batas maksimal 3 perangkat aktif bersamaan untuk akun ini telah tercapai.'
+        };
+      }
+      startPortalSessionLifecycle(em, rl);
+      return Object.assign({ ok: true, deviceId: devId }, d);
+    } catch (e) {
+      return { ok: true, offlineFallback: true };
+    }
+  }
+
+  async function heartbeatPortalSession(email, role, deviceIdOverride) {
+    var em = String(email || _sessionEmail || '').trim().toLowerCase();
+    var rl = String(role || _sessionRole || 'PIC').trim();
+    var devId = String(deviceIdOverride || getDeviceId()).trim();
+    if (!em) return { ok: true };
+    if (window.PortalSchema && !window.PortalSchema.isMultiDeviceManagedRole(rl)) return { ok: true };
+    try {
+      var res = await fetch('/api/auth/session/heartbeat', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: JSON.stringify({ email: em, role: rl, deviceId: devId })
+      });
+      var d = await res.json().catch(function () { return {}; });
+      if (res.status === 409) {
+        stopPortalSessionLifecycle();
+        return { ok: false, status: 409, error: d.error || 'Sesi perangkat melebihi batas maksimal 3 perangkat.' };
+      }
+      return Object.assign({ ok: true }, d);
+    } catch (e) {
+      return { ok: true };
+    }
+  }
+
+  async function releasePortalSession(email, useBeacon, deviceIdOverride) {
+    var em = String(email || _sessionEmail || '').trim().toLowerCase();
+    var devId = String(deviceIdOverride || getDeviceId()).trim();
+    stopPortalSessionLifecycle();
+    if (!em) return true;
+    var payload = JSON.stringify({ email: em, deviceId: devId });
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        var blob = new Blob([payload], { type: 'text/plain' });
+        navigator.sendBeacon('/api/auth/session/release', blob);
+        return true;
+      } catch (e) { /* fallback to fetch */ }
+    }
+    try {
+      await fetch('/api/auth/session/release', {
+        method: 'POST',
+        keepalive: Boolean(useBeacon),
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAuthHeaders()),
+        body: payload
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  function startMultiDevicePolling() {
+    if (_pollTimer) return;
+    var runSync = function () {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncSharedFromServer('poll').catch(function () {});
+      fetchFrontCms().catch(function () {});
+    };
+    _pollTimer = setInterval(runSync, 12000);
+    window.addEventListener('focus', runSync);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') runSync();
+    });
+  }
+
   window.SBDB = {
     getState: getState,
     onChange: onChange,
+    getDeviceId: getDeviceId,
     checkBackendHealth: checkBackendHealth,
     fetchAppUserByEmail: fetchAppUserByEmail,
     fetchFrontCms: fetchFrontCms,
@@ -1847,6 +2118,11 @@
     signUpClient: signUpClient,
     signInWithGoogleWorkspace: signInWithGoogleWorkspace,
     signOut: signOut,
+    acquirePortalSession: acquirePortalSession,
+    heartbeatPortalSession: heartbeatPortalSession,
+    releasePortalSession: releasePortalSession,
+    startPortalSessionLifecycle: startPortalSessionLifecycle,
+    stopPortalSessionLifecycle: stopPortalSessionLifecycle,
     syncFromCloud: syncFromCloud,
     syncSharedFromServer: syncSharedFromServer,
     pushWorkspaceToCloud: pushWorkspaceToCloud,
@@ -1868,6 +2144,10 @@
     clearWorkspaceChats: clearWorkspaceChats,
     saveDocumentValidation: saveDocumentValidation,
     deleteDocumentValidation: deleteDocumentValidation,
+    fetchUserSignatures: fetchUserSignatures,
+    saveUserSignature: saveUserSignature,
+    setDefaultUserSignature: setDefaultUserSignature,
+    deleteUserSignature: deleteUserSignature,
     queueSync: queueSync,
     uploadMediaToBucket: uploadMediaToBucket,
     deleteContentMedia: deleteContentMedia,

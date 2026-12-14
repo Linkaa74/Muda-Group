@@ -432,15 +432,16 @@ values
   ('trily', 'Trily', 'ACTIVE', '["Integrasi Penuh"]'::jsonb, '', '', 'Fokus fashion harian dan sesi live shopping.', 'Paket Auto Pilot · Integrasi Penuh', 0, false)
 on conflict (id) do nothing;
 
--- Seed default Subsidiaries (Anak Perusahaan)
+-- Seed default Subsidiaries (Anak Perusahaan — link portal tanpa Alto Indonesia)
 insert into public.subsidiaries (id, name, mark, logo_url, dark_badge, description, href, link_label, is_external, is_active, sort_order)
 values
   ('upsociety', 'Upsociety', 'U', 'brand/logo-upsociety.png', false, 'Social media specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', '#/upsociety', 'Lihat portofolio', false, true, 1),
   ('beerdy', 'Beerdy', 'B', '/public/assets/aistudio/20261130_011638_9df387d6.png', true, 'Digital management tools and ecosystem.', 'http://beerdy.my.id/', 'Kunjungi situs', true, true, 2),
-  ('alto-indonesia', 'Alto Indonesia', 'A', 'logos/alto.png', false, 'Distributor resmi produk Alto Indonesia.', 'https://shopee.co.id/altoofficialstore', 'Kunjungi Shopee Store', true, true, 3),
-  ('econ', 'Econ', 'E', 'logos/sub-econ-navy.png', false, '', 'http://miduconnect.rf.gd/', 'Kunjungi situs', true, true, 4),
-  ('mipo', 'Mipo', 'M', 'logos/sub-mipo-navy.png', false, '', '', '', false, true, 5)
+  ('econ', 'Econ', 'E', 'logos/sub-econ-navy.png', false, '', 'http://miduconnect.rf.gd/', 'Kunjungi situs', true, true, 3),
+  ('mipo', 'Mipo', 'M', 'logos/sub-mipo-navy.png', false, '', '', '', false, true, 4)
 on conflict (id) do nothing;
+
+delete from public.subsidiaries where id = 'alto-indonesia';
 
 -- Normalize legacy Neabeauty name cleanly & sync client_id if empty
 update public.clients set name = 'Nea Beauty' where lower(replace(name, ' ', '')) = 'neabeauty';
@@ -918,6 +919,69 @@ create policy "visit_schedules_write" on public.visit_schedules
     or (public.current_client_brand() is null and auth.role() = 'authenticated')
   );
 
+-- 18. Koleksi Tanda Tangan Digital per Akun (Dapat Ditambah, Dihapus, & Diterapkan ke Laporan/Surat)
+create table if not exists public.user_signatures (
+  id text primary key,
+  owner_email text not null,
+  label text not null default 'TTD Utama',
+  signer_name text not null default '',
+  signer_role text not null default '',
+  signature_data_url text not null,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_signatures_owner on public.user_signatures (lower(owner_email), is_default desc, updated_at desc);
+grant select, insert, update, delete on public.user_signatures to authenticated;
+alter table public.user_signatures enable row level security;
+
+drop policy if exists "user_signatures_read" on public.user_signatures;
+create policy "user_signatures_read" on public.user_signatures
+  for select using (
+    public.is_super_admin()
+    or lower(owner_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    or auth.role() = 'authenticated'
+  );
+
+drop policy if exists "user_signatures_write" on public.user_signatures;
+create policy "user_signatures_write" on public.user_signatures
+  for all using (
+    public.is_super_admin()
+    or lower(owner_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+  with check (
+    public.is_super_admin()
+    or lower(owner_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+
+-- 19. Kontrol Sesi Multi-Device (Maksimal 3 Perangkat/Orang Aktif Bersamaan per Akun PIC/Internal)
+create table if not exists public.portal_sessions (
+  id text primary key,
+  user_email text not null,
+  device_id text not null,
+  role text not null default 'PIC',
+  user_agent text not null default '',
+  last_seen_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_portal_sessions_user_device on public.portal_sessions (lower(user_email), device_id);
+create index if not exists idx_portal_sessions_last_seen on public.portal_sessions (lower(user_email), last_seen_at desc);
+grant select, insert, update, delete on public.portal_sessions to authenticated;
+alter table public.portal_sessions enable row level security;
+
+drop policy if exists "portal_sessions_self_or_admin" on public.portal_sessions;
+create policy "portal_sessions_self_or_admin" on public.portal_sessions
+  for all using (
+    public.is_super_admin()
+    or lower(user_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+  with check (
+    public.is_super_admin()
+    or lower(user_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+
 -- Enable Supabase Realtime Sync across core workspace tables
 do $$
 begin
@@ -938,8 +1002,11 @@ begin
     begin alter publication supabase_realtime add table public.document_validations; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.client_recommendations; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.client_monitoring; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.user_signatures; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.portal_sessions; exception when duplicate_object then null; end;
   end if;
 end $$;
+
 
 
 

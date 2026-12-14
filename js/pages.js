@@ -21,7 +21,10 @@ const EDITORIAL_IMAGES = {
 /* ---------- Beranda ---------- */
 function mgResolveFrontImg(raw, fallback) {
   const s = String(raw || '').trim()
-  if (!s) return fallback
+  if (!s) return fallback || ''
+  if (typeof PortalSchema !== 'undefined' && PortalSchema.resolvePortalAssetUrl) {
+    return PortalSchema.resolvePortalAssetUrl(s, fallback || '')
+  }
   return (/^https?:\/\/|^data:image\//i.test(s) || s.startsWith('/')) ? s : A(s)
 }
 
@@ -119,7 +122,7 @@ function aboutSection() {
     const href = isUps ? '#/upsociety' : s.href
     const linkLabel = isUps ? 'Lihat portofolio' : (s.linkLabel || (href ? 'Kunjungi situs' : ''))
     const rawLogo = s.logo || s.logo_url || ''
-    const logoSrc = rawLogo ? (/^https?:\/\/|^data:image\//i.test(rawLogo) || rawLogo.startsWith('/') ? rawLogo : A(rawLogo)) : ''
+    const logoSrc = rawLogo ? mgResolveFrontImg(rawLogo, '') : ''
     const mark = logoSrc
       ? (s.darkBadge
           ? `<span class="beerdy-badge"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoSrc)}" alt="Logo ${esc(s.name)}" /></span>`
@@ -208,7 +211,7 @@ function servicesSection() {
       <div class="mt-6 grid gap-6 md:grid-cols-3">
         ${secondary.map((s) => {
           const badge = s.logo && s.darkBadge
-            ? `<span class="beerdy-badge beerdy-badge--sm"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${s.logo}" alt="Logo ${esc(s.title)}" /></span>`
+            ? `<span class="beerdy-badge beerdy-badge--sm"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(mgResolveFrontImg(s.logo, ''))}" alt="Logo ${esc(s.title)}" /></span>`
             : `<span class="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[#0F4C81]">${ic(s.icon, 18)}</span>`
           return `
           <article class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6">
@@ -232,15 +235,16 @@ function portfolioSection() {
   const cmsList = typeof mgPortfolios === 'function' ? mgPortfolios().filter((p) => p && p.is_active !== false) : []
   const showcases = cmsList.length
     ? cmsList.map((p) => {
-        const slug = String(p.client_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+        const clientLabel = p.client_name || p.client_brand || p.brand || ''
+        const slug = String(clientLabel).toLowerCase().replace(/[^a-z0-9]+/g, '')
         const matchedBrand = brands.find((b) => b.slug === slug)
-        const fallbackHref = p.href || (matchedBrand ? '#/portofolio/' + matchedBrand.slug : '#kontak')
-        const rawImg = p.image_url || EDITORIAL_IMAGES.fnb
-        const imgSrc = /^https?:\/\/|^data:image\//i.test(rawImg) || rawImg.startsWith('/') ? rawImg : A(rawImg)
+        const fallbackHref = p.href || p.external_url || (matchedBrand ? '#/portofolio/' + matchedBrand.slug : '#kontak')
+        const rawImg = (!p.image_url || p.image_url === 'logos/milkypedia.jpg') ? EDITORIAL_IMAGES.fnb : p.image_url
+        const imgSrc = mgResolveFrontImg(rawImg, EDITORIAL_IMAGES.fnb)
         return {
           img: imgSrc,
-          title: p.title || p.client_name,
-          tag: [p.client_name, p.category].filter(Boolean).join(' · '),
+          title: p.title || clientLabel,
+          tag: [clientLabel, p.category].filter(Boolean).join(' · '),
           desc: p.summary || '',
           metric: p.metrics_highlight || '',
           cta: matchedBrand ? 'Lihat portofolio' : 'Konsultasi serupa',

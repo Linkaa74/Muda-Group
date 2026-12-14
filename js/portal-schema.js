@@ -1177,8 +1177,111 @@
       '</svg>';
   }
 
+  var MAX_CONCURRENT_DEVICES = 3;
+  var SESSION_TTL_MS = 120000;
+
+  function isMultiDeviceManagedRole(userOrRole) {
+    if (!userOrRole) return false;
+    if (typeof userOrRole === 'string') {
+      var upper = String(userOrRole).trim().toUpperCase().replace(/\s+/g, '_');
+      var mapped = CANONICAL_ROLE_MAP[upper] || upper;
+      return Boolean(mapped && mapped !== 'Client' && mapped !== 'CLIENT' && mapped !== 'KLIEN');
+    }
+    var canonical = canonicalRoleOf(userOrRole);
+    return Boolean(canonical && canonical !== 'Client');
+  }
+
+  function evaluateConcurrentSessions(sessions, targetDeviceId, nowMs, maxDevices) {
+    var limit = Math.max(1, Number(maxDevices) || MAX_CONCURRENT_DEVICES);
+    var now = typeof nowMs === 'number' && !isNaN(nowMs) ? nowMs : Date.now();
+    var target = String(targetDeviceId || '').trim();
+    var list = Array.isArray(sessions) ? sessions : [];
+    var active = list.filter(function (s) {
+      if (!s || !s.device_id) return false;
+      var ts = Date.parse(s.last_seen_at || s.updated_at || s.created_at || '');
+      if (isNaN(ts)) return false;
+      return (now - ts) <= SESSION_TTL_MS;
+    });
+    var alreadyActive = Boolean(target) && active.some(function (s) {
+      return String(s.device_id).trim() === target;
+    });
+    if (alreadyActive) {
+      return {
+        ok: true,
+        reused: true,
+        reason: '',
+        activeCount: active.length,
+        maxDevices: limit,
+        activeSessions: active
+      };
+    }
+    if (active.length >= limit) {
+      return {
+        ok: false,
+        reused: false,
+        reason: 'Batas maksimal ' + limit + ' perangkat/orang aktif secara bersamaan untuk akun ini telah tercapai. Keluar dari salah satu perangkat lain terlebih dahulu.',
+        activeCount: active.length,
+        maxDevices: limit,
+        activeSessions: active
+      };
+    }
+    return {
+      ok: true,
+      reused: false,
+      reason: '',
+      activeCount: active.length + (target ? 1 : 0),
+      maxDevices: limit,
+      activeSessions: active
+    };
+  }
+
+  function resolvePortalAssetUrl(raw, fallback) {
+    var s = String(raw || '').trim();
+    var fb = String(fallback || '').trim();
+    if (!s) return fb ? resolvePortalAssetUrl(fb, '') : '';
+    if (/^(data:image\/(png|jpeg|webp|gif);base64,|https?:\/\/|\/uploads\/|\/public\/|\/src\/|\/images\/|images\/)/i.test(s)) {
+      return s;
+    }
+    if (/^(brand|logos|clients|posts|upsociety)\//i.test(s)) {
+      return 'images/' + s;
+    }
+    if (/^[a-zA-Z0-9._\-]+\.(png|jpe?g|webp|gif|svg)$/i.test(s)) {
+      return 'images/' + s;
+    }
+    return s;
+  }
+
+  function normalizeUserSignature(rec) {
+    var r = rec && typeof rec === 'object' ? rec : {};
+    var sigUrl = safeSignatureDataUrl(r.signature_data_url || r.dataUrl || '');
+    if (!sigUrl) return null;
+    return {
+      id: String(r.id || ('sig-' + Date.now().toString(36))).trim().slice(0, 64),
+      owner_email: normEmail(r.owner_email || r.email || ''),
+      label: cleanDashValue(r.label || r.name, 'TTD Utama').slice(0, 80),
+      signer_name: cleanDashValue(r.signer_name || r.signerName, 'Penandatangan').slice(0, 120),
+      signer_role: cleanDashValue(r.signer_role || r.signerRole, '').slice(0, 80),
+      signature_data_url: sigUrl,
+      is_default: Boolean(r.is_default),
+      created_at: r.created_at || new Date().toISOString(),
+      updated_at: r.updated_at || new Date().toISOString()
+    };
+  }
+
+  function pickDefaultSignature(list, ownerEmail) {
+    var arr = (Array.isArray(list) ? list : []).map(normalizeUserSignature).filter(Boolean);
+    if (!arr.length) return null;
+    var target = normEmail(ownerEmail || '');
+    var mine = target ? arr.filter(function (s) { return s.owner_email === target; }) : [];
+    var pool = mine.length ? mine : arr;
+    var def = pool.find(function (s) { return s.is_default; });
+    return def || pool[0] || null;
+  }
+
   return {
     ONE_YEAR_MS: ONE_YEAR_MS,
+    MAX_CONCURRENT_DEVICES: MAX_CONCURRENT_DEVICES,
+    SESSION_TTL_MS: SESSION_TTL_MS,
     CAL_STATUS_META: CAL_STATUS_META,
     CLIENT_SCOPES: CLIENT_SCOPES,
     CONTENT_PILLARS: CONTENT_PILLARS,
@@ -1234,7 +1337,13 @@
     approveAndPurgeAnnualAssets: approveAndPurgeAnnualAssets,
     initCleanClientWorkspace: initCleanClientWorkspace,
     aggregateClientCrossModuleMetrics: aggregateClientCrossModuleMetrics,
-    buildAnalysisRowsFromPortal: buildAnalysisRowsFromPortal
+    buildAnalysisRowsFromPortal: buildAnalysisRowsFromPortal,
+    isMultiDeviceManagedRole: isMultiDeviceManagedRole,
+    evaluateConcurrentSessions: evaluateConcurrentSessions,
+    resolvePortalAssetUrl: resolvePortalAssetUrl,
+    normalizeUserSignature: normalizeUserSignature,
+    pickDefaultSignature: pickDefaultSignature
   };
 });
+
 

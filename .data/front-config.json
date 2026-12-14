@@ -1,0 +1,64 @@
+{
+  "heroKicker": "Agensi Pemasaran Digital & Teknologi",
+  "heroHeadline": "Klien yang Kuat Dibangun dengan Strategi Terukur",
+  "heroSubtitle": "Muda Group membantu bisnis tumbuh secara online melalui pengelolaan media sosial, produksi konten kreatif, SEO, iklan berbayar, dan pengembangan platform digital.",
+  "ctaPrimary": "Mulai Booking Jasa",
+  "ctaSecondary": "Lihat Portofolio",
+  "heroThumb": "hero-team-transparent.png",
+  "aboutTitle": "Tentang Muda Group",
+  "aboutSubtitle": "Menghadirkan solusi pemasaran digital, manajemen media sosial, dan teknologi bisnis yang berdampak nyata.",
+  "aboutThumb": "/src/assets/images/about_creative_team_1796360889479.jpg",
+  "visi": "Menjadi perusahaan teknologi adidaya global yang unggul, inovatif, dan berlandaskan nilai-nilai keimanan serta kemanusiaan, untuk menghadirkan kemajuan dan kebermanfaatan bagi mitra, masyarakat, dan lingkungan.",
+  "marqueeClients": [
+    {
+      "id": "mq-neabeauty",
+      "name": "Nea Beauty",
+      "logo_url": "clients/neabeauty.png",
+      "cls": "h-9 sm:h-11",
+      "is_active": true
+    },
+    {
+      "id": "mq-alto",
+      "name": "Alto",
+      "logo_url": "clients/alto.png",
+      "cls": "h-6 sm:h-8",
+      "is_active": true
+    },
+    {
+      "id": "mq-kominfo",
+      "name": "Kominfo",
+      "logo_url": "/public/assets/aistudio/logo-kominfo_869d4e21.png",
+      "cls": "h-10 sm:h-11",
+      "is_active": true
+    },
+    {
+      "id": "mq-milkypedia",
+      "name": "Milkypedia",
+      "logo_url": "/public/assets/aistudio/logo_milkypedia_077c5546.jpg",
+      "cls": "h-16 sm:h-[72px] mix-blend-multiply",
+      "is_active": true
+    },
+    {
+      "id": "mq-mojokerto",
+      "name": "Kabupaten Mojokerto",
+      "logo_url": "/public/assets/aistudio/logo_mojokerto_45c6c49f.png",
+      "cls": "h-10 sm:h-12",
+      "is_active": true
+    },
+    {
+      "id": "mq-trily",
+      "name": "Trily",
+      "logo_url": "clients/trily.png",
+      "cls": "h-10 sm:h-11",
+      "is_active": true
+    },
+    {
+      "id": "mq-intowncell",
+      "name": "Intowncell",
+      "logo_url": "clients/intowncell.png",
+      "cls": "h-9 sm:h-11",
+      "is_active": true
+    }
+  ],
+  "updatedAt": "2026-12-14T09:56:51.312Z"
+}

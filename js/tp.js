@@ -2412,13 +2412,20 @@ function tpRolePage() {
   return /\/upsociety$/.test(location.hash) ? tpRoleListPage() : tpCompanyPage()
 }
 function tpCompanyPage() {
-  const dynamicSubs = (typeof mgSubsidiaries === 'function' ? mgSubsidiaries() : TP_SUBS).filter((s) => s && s.is_active !== false)
+  const dynamicSubs = (typeof mgSubsidiaries === 'function' ? mgSubsidiaries() : TP_SUBS)
+    .filter((s) => s && s.id !== 'alto-indonesia' && s.is_active !== false)
   const cards = dynamicSubs.map((s) => {
     const isUps = String(s.name || '').toLowerCase() === 'upsociety' || s.id === 'upsociety'
     const href = isUps ? '#/peran/upsociety' : s.href
-    const logoUrl = s.logo || s.logo_url || ''
+    const rawLogo = s.logo || s.logo_url || ''
+    const logoUrl = rawLogo && window.PortalSchema && typeof window.PortalSchema.resolvePortalAssetUrl === 'function'
+      ? window.PortalSchema.resolvePortalAssetUrl(rawLogo, '')
+      : rawLogo
+    const isDarkBadge = Boolean(s.darkBadge ?? s.dark_badge)
     const markEl = logoUrl
-      ? `<span class="beerdy-badge beerdy-badge--co" aria-hidden="true"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoUrl)}" alt="Logo ${esc(s.name)}" /></span>`
+      ? (isDarkBadge
+          ? `<span class="beerdy-badge beerdy-badge--co" aria-hidden="true"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoUrl)}" alt="Logo ${esc(s.name)}" /></span>`
+          : `<span class="tp-co-mark tp-co-mark--img" aria-hidden="true"><img class="tp-co-logo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(logoUrl)}" alt="Logo ${esc(s.name)}" /></span>`)
       : `<span class="tp-co-mark" aria-hidden="true">${esc(s.mark || String(s.name || 'M').slice(0, 1).toUpperCase())}</span>`
     if (href) {
       const target = (!isUps && s.ext) ? ' target="_blank" rel="noopener noreferrer"' : ''
@@ -2745,7 +2752,7 @@ const TP_ACTS = {
   'front-img-reset': (el) => {
     const k = el.dataset.key
     if (!k || !tpIsSuperAdmin()) return
-    const defVal = k === 'heroThumb' ? 'hero-team-transparent.png' : 'images/16420.jpg'
+    const defVal = k === 'heroThumb' ? 'hero-team-transparent.png' : '/src/assets/images/about_creative_team_1796360889479.jpg'
     const inp = document.getElementById(k === 'heroThumb' ? 'fc-hero-thumb' : 'fc-about-thumb')
     if (inp) inp.value = defVal
     tpPersistFrontConfigPatch({ [k]: defVal }, 'Thumbnail dikembalikan ke gambar bawaan.')
@@ -2786,7 +2793,111 @@ const TP_ACTS = {
     if (typeof window.tpClearSignaturePad === 'function') window.tpClearSignaturePad()
   },
   'val-use-saved': () => {
-    if (typeof window.tpLoadSavedSignatureToPad === 'function') window.tpLoadSavedSignatureToPad()
+    const active = typeof tpResolveActiveSignature === 'function' ? tpResolveActiveSignature('__auto__') : null
+    if (active && active.signature_data_url && typeof tpDrawSignatureDataUrl === 'function') {
+      tpDrawSignatureDataUrl(active.signature_data_url)
+    } else if (typeof window.tpLoadSavedSignatureToPad === 'function') {
+      window.tpLoadSavedSignatureToPad()
+    }
+  },
+  'sig-lib-save': async () => {
+    if (!TP_SESS) return
+    const sigUrl = typeof window.tpGetSignaturePadDataUrl === 'function' ? window.tpGetSignaturePadDataUrl() : ''
+    if (!sigUrl) return toast('Silakan gambar TTD di kanvas atau unggah gambar TTD terlebih dahulu.')
+    const safeSig = window.PortalSchema && typeof window.PortalSchema.safeSignatureDataUrl === 'function'
+      ? window.PortalSchema.safeSignatureDataUrl(sigUrl)
+      : sigUrl
+    if (!safeSig) return toast('Format tanda tangan tidak valid.')
+    const labelInp = document.getElementById('val-sig-label')
+    const label = String((labelInp && labelInp.value) || 'TTD Utama').trim().slice(0, 80) || 'TTD Utama'
+    const myEmail = tpCurrentEmail()
+    const myPos = window.PortalSchema && typeof window.PortalSchema.positionLabelOf === 'function'
+      ? window.PortalSchema.positionLabelOf(TP_SESS, TP_SESS.position_title || tpJobLabel())
+      : (TP_SESS.position_title || tpJobLabel())
+    const signerName = TP_SESS.full_name || TP_SESS.name || tpJobLabel()
+    TP.userSignatures = Array.isArray(TP.userSignatures) ? TP.userSignatures : []
+    const mineCount = TP.userSignatures.filter((s) => s && String(s.owner_email || '').toLowerCase() === myEmail).length
+    const sigRec = {
+      id: 'sig-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      owner_email: myEmail,
+      label,
+      signer_name: signerName,
+      signer_role: myPos,
+      signature_data_url: safeSig,
+      is_default: mineCount === 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    TP.userSignatures.unshift(sigRec)
+    try {
+      if (myEmail) localStorage.setItem('muda_saved_sig_' + myEmail, safeSig)
+      if (TP_SESS.id) localStorage.setItem('muda_saved_sig_' + TP_SESS.id, safeSig)
+    } catch {}
+    if (window.SBDB && typeof window.SBDB.saveUserSignature === 'function') {
+      await window.SBDB.saveUserSignature(sigRec).catch(() => {})
+    }
+    tpLog(tpActorTag(), 'SIMPAN TTD', `Menyimpan TTD "${label}" ke koleksi tanda tangan.`)
+    tpSave(); tpRefresh(); toast(`TTD "${label}" disimpan ke koleksi.`)
+  },
+  'sig-lib-use': (el) => {
+    const id = el.dataset.id
+    const rec = (TP.userSignatures || []).find((s) => s && s.id === id)
+    if (!rec || !rec.signature_data_url) return toast('Data TTD tidak ditemukan.')
+    if (typeof tpDrawSignatureDataUrl === 'function') tpDrawSignatureDataUrl(rec.signature_data_url)
+    toast(`TTD "${rec.label || 'Tersimpan'}" dimuat ke kanvas.`)
+  },
+  'sig-lib-default': async (el) => {
+    const id = el.dataset.id
+    if (!id) return
+    const myEmail = tpCurrentEmail()
+    const target = (TP.userSignatures || []).find((s) => s && s.id === id)
+    if (!target) return
+    ;(TP.userSignatures || []).forEach((s) => {
+      if (s && (!myEmail || String(s.owner_email || '').toLowerCase() === myEmail || s.id === id)) {
+        s.is_default = s.id === id
+      }
+    })
+    try {
+      if (target.signature_data_url && myEmail) localStorage.setItem('muda_saved_sig_' + myEmail, target.signature_data_url)
+    } catch {}
+    if (window.SBDB && typeof window.SBDB.setDefaultUserSignature === 'function') {
+      await window.SBDB.setDefaultUserSignature(id, myEmail).catch(() => {})
+    }
+    tpSave(); tpRefresh(); toast(`"${target.label || 'TTD'}" dijadikan TTD Default aktif untuk Report & Surat.`)
+  },
+  'sig-lib-del': (el) => {
+    const id = el.dataset.id
+    if (!id) return
+    const pool = typeof tpUserSignaturePool === 'function' ? tpUserSignaturePool() : (TP.userSignatures || [])
+    const target = (TP.userSignatures || []).find((s) => s && s.id === id) || pool.find((s) => s && s.id === id)
+    if (!target) return
+    tpConfirm('Hapus tanda tangan dari koleksi?', `TTD <strong>${esc(target.label || 'Tersimpan')}</strong> akan dihapus permanen dan tidak lagi menempel di dokumen baru.`, 'Ya, hapus TTD', async () => {
+      const myEmail = tpCurrentEmail()
+      TP.userSignatures = (TP.userSignatures || []).filter((s) => s && s.id !== id)
+      const nextMine = TP.userSignatures.find((s) => s && (!myEmail || !s.owner_email || String(s.owner_email || '').toLowerCase() === myEmail))
+      if (nextMine && !TP.userSignatures.some((s) => s && (!myEmail || !s.owner_email || String(s.owner_email || '').toLowerCase() === myEmail) && s.is_default)) {
+        nextMine.is_default = true
+      }
+      try {
+        if (nextMine && nextMine.signature_data_url) {
+          if (myEmail) localStorage.setItem('muda_saved_sig_' + myEmail, nextMine.signature_data_url)
+          if (TP_SESS && TP_SESS.id) localStorage.setItem('muda_saved_sig_' + TP_SESS.id, nextMine.signature_data_url)
+        } else {
+          if (myEmail) localStorage.removeItem('muda_saved_sig_' + myEmail)
+          if (TP_SESS && TP_SESS.id) localStorage.removeItem('muda_saved_sig_' + TP_SESS.id)
+        }
+      } catch {}
+      tpLog(tpActorTag(), 'HAPUS KOLEKSI TTD', `Menghapus TTD "${target.label || id}" dari koleksi.`)
+      tpSave(); tpRefresh(); toast('TTD dihapus dari koleksi.')
+      if (id !== 'legacy-sig') {
+        if (nextMine && nextMine.is_default && window.SBDB && typeof window.SBDB.setDefaultUserSignature === 'function') {
+          window.SBDB.setDefaultUserSignature(nextMine.id, myEmail).catch(() => {})
+        }
+        if (window.SBDB && typeof window.SBDB.deleteUserSignature === 'function') {
+          await window.SBDB.deleteUserSignature(id).catch(() => {})
+        }
+      }
+    }, 'bad')
   },
 }
 
@@ -3065,10 +3176,30 @@ function tpResetMarqueeItems() {
   }, 'warn')
 }
 
+function tpDrawSignatureDataUrl(dataUrl) {
+  const c = document.getElementById('tp-sig-canvas')
+  if (!c || !dataUrl) return false
+  const img = new Image()
+  img.onload = () => {
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, c.width, c.height)
+    const ratio = Math.min((c.width - 16) / Math.max(1, img.width), (c.height - 16) / Math.max(1, img.height))
+    const w = img.width * ratio
+    const h = img.height * ratio
+    ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h)
+    c._hasStroke = true
+  }
+  img.src = dataUrl
+  return true
+}
+
 function tpOpenPortfolioModal(portId) {
   if (!tpIsSuperAdmin()) return toast('Hanya Direktur Utama (SUPER_ADMIN) yang dapat mengelola portofolio.')
   const list = typeof mgPortfolios === 'function' ? mgPortfolios() : []
   const item = portId ? list.find((p) => p.id === portId) : null
+  const brandVal = item ? (item.client_name || item.client_brand || '') : ''
+  const linkVal = item ? (item.href || item.external_url || '') : ''
   tpOpen(`
     <h2 id="tp-ov-title">${item ? 'Ubah Item Portofolio' : 'Tambah Item Portofolio'}</h2>
     <p class="tp-hint" style="margin-bottom:.8rem">Item yang aktif otomatis tampil pada bagian Portofolio di halaman depan website.</p>
@@ -3077,7 +3208,7 @@ function tpOpenPortfolioModal(portId) {
         <div class="tp-field"><label for="ap-title">Judul Karya / Proyek <span class="tp-req">(wajib)</span></label>
           <input id="ap-title" name="title" class="tp-input" required value="${esc(item ? item.title : '')}" placeholder="Contoh: Rebranding & Social Growth Alto"></div>
         <div class="tp-field"><label for="ap-brand">Nama Klien / Kategori</label>
-          <input id="ap-brand" name="client_brand" class="tp-input" value="${esc(item ? (item.client_brand || '') : '')}" placeholder="Contoh: Alto / F&B / Skincare"></div>
+          <input id="ap-brand" name="client_brand" class="tp-input" value="${esc(brandVal)}" placeholder="Contoh: Alto / F&B / Skincare"></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem">
         <div class="tp-field"><label for="ap-cat">Kategori Layanan</label>
@@ -3097,7 +3228,7 @@ function tpOpenPortfolioModal(portId) {
         </div>
       </div>
       <div class="tp-field"><label for="ap-link">Tautan Referensi (opsional)</label>
-        <input id="ap-link" name="external_url" class="tp-input" value="${esc(item ? (item.external_url || '') : '')}" placeholder="https://..."></div>
+        <input id="ap-link" name="external_url" class="tp-input" value="${esc(linkVal)}" placeholder="https://..."></div>
       <label class="tp-check"><input type="checkbox" name="is_active" ${(!item || item.is_active !== false) ? 'checked' : ''}><span>Tampilkan di halaman depan website</span></label>
       <div class="tp-form-actions">
         <button type="button" class="tp-btn tp-btn--ghost" data-tp-act="close">Batal</button>
@@ -3609,6 +3740,19 @@ document.addEventListener('change', (e) => {
       if (inp) inp.value = up.url
       if (st) st.textContent = `Logo "${up.fileName}" siap disimpan.`
     })
+  } else if (t.matches('[data-tp-sig-upload]')) {
+    const file = t.files && t.files[0]
+    t.value = ''
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) return toast('Ukuran gambar TTD maksimal 2 MB.')
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '')
+      if (!dataUrl.startsWith('data:image/')) return toast('Berkas harus berupa gambar PNG, JPEG, atau WebP.')
+      if (typeof tpDrawSignatureDataUrl === 'function') tpDrawSignatureDataUrl(dataUrl)
+      toast('Gambar TTD dimuat ke kanvas. Klik "Simpan ke Koleksi TTD" untuk menyimpannya.')
+    }
+    reader.readAsDataURL(file)
   }
 })
 document.addEventListener('input', (e) => {
@@ -3715,7 +3859,7 @@ document.addEventListener('submit', (e) => {
       ctaPrimary: String(f.elements.ctaPrimary.value || '').trim(),
       ctaSecondary: String(f.elements.ctaSecondary.value || '').trim(),
       heroThumb: String((f.elements.heroThumb && f.elements.heroThumb.value) || curFront.heroThumb || 'hero-team-transparent.png').trim(),
-      aboutThumb: String((f.elements.aboutThumb && f.elements.aboutThumb.value) || curFront.aboutThumb || 'images/16420.jpg').trim(),
+      aboutThumb: String((f.elements.aboutThumb && f.elements.aboutThumb.value) || curFront.aboutThumb || '/src/assets/images/about_creative_team_1796360889479.jpg').trim(),
       aboutTitle: String(f.elements.aboutTitle.value || '').trim(),
       aboutSubtitle: String(f.elements.aboutSubtitle.value || '').trim(),
       visi: String(f.elements.visi.value || '').trim(),
@@ -3862,14 +4006,18 @@ document.addEventListener('submit', (e) => {
   } else if (k === 'admin-portfolio') {
     if (!tpIsSuperAdmin()) return toast('Akses ditolak.')
     const id = String(f.dataset.id || '').trim()
+    const clientBrand = String((f.elements.client_brand && f.elements.client_brand.value) || '').trim()
+    const extUrl = String((f.elements.external_url && f.elements.external_url.value) || '').trim()
     const payload = {
       id: id || undefined,
       title: String((f.elements.title && f.elements.title.value) || '').trim(),
-      client_brand: String((f.elements.client_brand && f.elements.client_brand.value) || '').trim(),
+      client_name: clientBrand,
+      client_brand: clientBrand,
       category: String((f.elements.category && f.elements.category.value) || 'Social Media & Content').trim(),
       summary: String((f.elements.summary && f.elements.summary.value) || '').trim(),
       image_url: String((f.elements.image_url && f.elements.image_url.value) || '').trim(),
-      external_url: String((f.elements.external_url && f.elements.external_url.value) || '').trim(),
+      href: extUrl,
+      external_url: extUrl,
       sort_order: Number(f.elements.sort_order && f.elements.sort_order.value) || 0,
       is_active: Boolean(f.elements.is_active && f.elements.is_active.checked),
     }
@@ -4039,6 +4187,26 @@ document.addEventListener('submit', (e) => {
       }
       TP.documentValidations = TP.documentValidations || []
       TP.documentValidations.unshift(rec)
+      TP.userSignatures = Array.isArray(TP.userSignatures) ? TP.userSignatures : []
+      const myEmail = tpCurrentEmail()
+      const hasAnyMine = TP.userSignatures.some((s) => s && String(s.owner_email || '').toLowerCase() === myEmail)
+      if (!hasAnyMine) {
+        const libSig = {
+          id: 'sig-' + Date.now().toString(36),
+          owner_email: myEmail,
+          label: 'TTD Utama',
+          signer_name: signerName,
+          signer_role: myPos,
+          signature_data_url: safeSig,
+          is_default: true,
+          created_at: rec.validated_at,
+          updated_at: rec.validated_at,
+        }
+        TP.userSignatures.unshift(libSig)
+        if (window.SBDB && typeof window.SBDB.saveUserSignature === 'function') {
+          await window.SBDB.saveUserSignature(libSig).catch(() => {})
+        }
+      }
       try {
         if (tpCurrentEmail()) localStorage.setItem('muda_saved_sig_' + tpCurrentEmail(), safeSig)
         if (TP_SESS.id) localStorage.setItem('muda_saved_sig_' + TP_SESS.id, safeSig)

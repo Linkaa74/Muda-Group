@@ -411,3 +411,62 @@ test('position labels hide raw SQL role enums, buildChatMentionCandidates resolv
   assert.match(svg, /width="72" height="72"/);
   assert.match(svg, /<rect /);
 });
+
+test('multi-device concurrent session limit allows up to 3 active devices, renews existing, prunes stale, and rejects 4th', () => {
+  assert.equal(PortalSchema.MAX_CONCURRENT_DEVICES, 3);
+  assert.equal(PortalSchema.isMultiDeviceManagedRole('SUPER_ADMIN'), true);
+  assert.equal(PortalSchema.isMultiDeviceManagedRole('PIC'), true);
+  assert.equal(PortalSchema.isMultiDeviceManagedRole('GRAPHIC_DESIGN'), true);
+  assert.equal(PortalSchema.isMultiDeviceManagedRole('Client'), false);
+
+  const now = Date.parse('2026-12-14T02:00:00.000Z');
+  const freshTs = new Date(now - 20000).toISOString();
+  const staleTs = new Date(now - 300000).toISOString();
+
+  const threeActive = [
+    { device_id: 'dev-1', last_seen_at: freshTs },
+    { device_id: 'dev-2', last_seen_at: freshTs },
+    { device_id: 'dev-3', last_seen_at: freshTs },
+    { device_id: 'dev-stale', last_seen_at: staleTs }
+  ];
+
+  // Existing device renewal succeeds even at 3 active
+  const renewRes = PortalSchema.evaluateConcurrentSessions(threeActive, 'dev-2', now, 3);
+  assert.equal(renewRes.ok, true);
+  assert.equal(renewRes.reused, true);
+  assert.equal(renewRes.activeCount, 3);
+
+  // 4th distinct device is blocked
+  const fourthRes = PortalSchema.evaluateConcurrentSessions(threeActive, 'dev-4', now, 3);
+  assert.equal(fourthRes.ok, false);
+  assert.equal(fourthRes.activeCount, 3);
+  assert.match(fourthRes.reason, /Maksimal 3 perangkat/i);
+
+  // With only 2 fresh + 1 stale, new device 3 succeeds
+  const twoActive = [
+    { device_id: 'dev-1', last_seen_at: freshTs },
+    { device_id: 'dev-2', last_seen_at: freshTs },
+    { device_id: 'dev-stale', last_seen_at: staleTs }
+  ];
+  const thirdRes = PortalSchema.evaluateConcurrentSessions(twoActive, 'dev-3', now, 3);
+  assert.equal(thirdRes.ok, true);
+  assert.equal(thirdRes.activeCount, 3);
+});
+
+test('resolvePortalAssetUrl and user signature library helpers normalize paths and pick default signature', () => {
+  assert.equal(PortalSchema.resolvePortalAssetUrl('brand/logo-upsociety.png'), 'images/brand/logo-upsociety.png');
+  assert.equal(PortalSchema.resolvePortalAssetUrl('logos/sub-econ-navy.png'), 'images/logos/sub-econ-navy.png');
+  assert.equal(PortalSchema.resolvePortalAssetUrl('/public/assets/aistudio/20261130_011638_9df387d6.png'), '/public/assets/aistudio/20261130_011638_9df387d6.png');
+  assert.equal(PortalSchema.resolvePortalAssetUrl('hero-team-transparent.png'), 'images/hero-team-transparent.png');
+  assert.equal(PortalSchema.resolvePortalAssetUrl('', 'brand/logo-muda-group.png'), 'images/brand/logo-muda-group.png');
+
+  const sigPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const picked = PortalSchema.pickDefaultSignature([
+    { id: 's1', owner_email: 'other@pic.id', label: 'Other', signature_data_url: sigPng, is_default: true },
+    { id: 's2', owner_email: 'ariqoh@direktur.id', label: 'Paraf', signature_data_url: sigPng, is_default: false },
+    { id: 's3', owner_email: 'ariqoh@direktur.id', label: 'TTD Utama', signature_data_url: sigPng, is_default: true }
+  ], 'ariqoh@direktur.id');
+  assert.equal(picked.id, 's3');
+  assert.equal(picked.label, 'TTD Utama');
+});
+
