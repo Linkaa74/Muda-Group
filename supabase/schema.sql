@@ -438,16 +438,15 @@ values
   ('trily', 'Trily', 'ACTIVE', '["Integrasi Penuh"]'::jsonb, '', '', 'Fokus fashion harian dan sesi live shopping.', 'Paket Auto Pilot · Integrasi Penuh', 0, false)
 on conflict (id) do nothing;
 
--- Seed default Subsidiaries (Anak Perusahaan — link portal tanpa Alto Indonesia)
+-- Seed default Subsidiaries (Anak Perusahaan & Entitas; di #/peran Alto tetap disembunyikan dari link portal)
 insert into public.subsidiaries (id, name, mark, logo_url, dark_badge, description, href, link_label, is_external, is_active, sort_order)
 values
   ('upsociety', 'Upsociety', 'U', 'brand/logo-upsociety.png', false, 'Social media specialist: pengelolaan media sosial klien, perusahaan, dan kreator.', '#/upsociety', 'Lihat portofolio', false, true, 1),
   ('beerdy', 'Beerdy', 'B', '/public/assets/aistudio/20261130_011638_9df387d6.png', true, 'Digital management tools and ecosystem.', 'http://beerdy.my.id/', 'Kunjungi situs', true, true, 2),
   ('econ', 'Econ', 'E', 'logos/sub-econ-navy.png', false, '', 'http://miduconnect.rf.gd/', 'Kunjungi situs', true, true, 3),
-  ('mipo', 'Mipo', 'M', 'logos/sub-mipo-navy.png', false, '', '', '', false, true, 4)
+  ('mipo', 'Mipo', 'M', 'logos/sub-mipo-navy.png', false, '', '', '', false, true, 4),
+  ('alto-indonesia', 'Alto Indonesia', 'A', 'logos/alto.png', false, 'Distributor resmi produk Alto & pengelolaan official store.', '#/portofolio/alto', 'Lihat portofolio', false, true, 5)
 on conflict (id) do nothing;
-
-delete from public.subsidiaries where id = 'alto-indonesia';
 
 -- Normalize legacy Neabeauty name cleanly & sync client_id if empty
 update public.clients set name = 'Nea Beauty' where lower(replace(name, ' ', '')) = 'neabeauty';

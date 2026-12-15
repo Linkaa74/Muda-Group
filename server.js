@@ -557,6 +557,7 @@ const DEFAULT_SUBSIDIARIES = [
   { id: 'beerdy', name: 'Beerdy', mark: 'B', logo_url: '/public/assets/aistudio/20261130_011638_9df387d6.png', dark_badge: true, description: 'Digital management tools and ecosystem.', href: 'http://beerdy.my.id/', link_label: 'Kunjungi situs', is_external: true, is_active: true, sort_order: 2 },
   { id: 'econ', name: 'Econ', mark: 'E', logo_url: 'logos/sub-econ-navy.png', dark_badge: false, description: '', href: 'http://miduconnect.rf.gd/', link_label: 'Kunjungi situs', is_external: true, is_active: true, sort_order: 3 },
   { id: 'mipo', name: 'Mipo', mark: 'M', logo_url: 'logos/sub-mipo-navy.png', dark_badge: false, description: '', href: '', link_label: '', is_external: false, is_active: true, sort_order: 4 },
+  { id: 'alto-indonesia', name: 'Alto Indonesia', mark: 'A', logo_url: 'logos/alto.png', dark_badge: false, description: 'Distributor resmi produk Alto & pengelolaan official store.', href: '#/portofolio/alto', link_label: 'Lihat portofolio', is_external: false, is_active: true, sort_order: 5 },
 ];
 
 app.get('/api/front-config', async (req, res) => {
@@ -638,7 +639,7 @@ app.get('/api/subsidiaries', async (req, res) => {
         items = r.data;
       }
     }
-    items = (Array.isArray(items) ? items : DEFAULT_SUBSIDIARIES).filter((x) => x && x.id !== 'alto-indonesia');
+    items = (Array.isArray(items) ? items : DEFAULT_SUBSIDIARIES).filter(Boolean);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ ok: true, items });
   } catch {
@@ -2276,7 +2277,7 @@ Informasi resmi Muda Group:
   3. Event (#/layanan/media-sosial-konten): produksi media kreatif event, videotron, live streaming acara, video profile, serta dokumentasi acara profesional.
 - Anak perusahaan & ekosistem:
   - UPSociety (#/upsociety): spesialis media sosial untuk UMKM, korporasi, dan kreator. Tersedia Gratis Trial 1 bulan pertama (tanpa syarat) dan paket flat bulanan.
-  - Beerdy (http://beerdy.my.id/), Econ (http://miduconnect.rf.gd/), dan Mipo.
+  - Beerdy (http://beerdy.my.id/), Econ (http://miduconnect.rf.gd/), Mipo, dan Alto Indonesia (#/portofolio/alto).
 - Portofolio: Milkypedia, Nea Beauty, Trily, Intowncell, Kominfo, dan Alto.
 - Daftar Akun Klien (#/daftar): formulir pendaftaran khusus untuk akun klien baru (pendaftaran PIC/Pimpinan tidak dibuka untuk umum; akun PIC dikelola internal oleh Direktur).
 - Portal & Pilih Peran (#/peran): halaman pemilihan anak perusahaan (UPSociety, Beerdy, Econ, Mipo) serta pilihan peran untuk masuk ke dashboard Klien atau login PIC/Pimpinan (#/masuk/pic).
